@@ -77,7 +77,7 @@ class MainActivity : Activity() {
         fun row(vararg b: Button) = LinearLayout(this).apply {
             for (x in b) addView(x, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
-        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { call { it.stop(); "Đã dừng." } })))
+        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { call { it.stop(); "Đã dừng." } }))
         root.addView(row(btn("Xem mã nút") { toggleLog() }, btn("Thiết bị") { call { it.listDevices() } }, btn("Tắt hẳn") { killService() }))
 
         editor = EditText(this).apply {
