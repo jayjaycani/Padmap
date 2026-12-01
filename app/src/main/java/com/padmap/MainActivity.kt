@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
@@ -61,37 +62,51 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Shizuku.addRequestPermissionResultListener(permListener)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
-        status = TextView(this).apply { textSize = 14f; text = "Chưa kết nối. Mở app Shizuku và bật nó trước." }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            fitsSystemWindows = true
+            isFocusableInTouchMode = true // không tự focus vào ô cấu hình
+        }
+        status = TextView(this).apply { textSize = 15f; text = "Chưa kết nối. Bấm 'Kết nối Shizuku'." }
         root.addView(status)
 
         fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
             text = label; isAllCaps = false; setOnClickListener { onClick() }
         }
-        val row1 = LinearLayout(this)
-        row1.addView(btn("Kết nối Shizuku") { connect() })
-        row1.addView(btn("▶ Chạy") { run() })
-        row1.addView(btn("■ Dừng") { call { it.stop(); "Đã dừng." } })
-        root.addView(row1)
-        val row2 = LinearLayout(this)
-        row2.addView(btn("Xem mã nút") { toggleLog() })
-        row2.addView(btn("Thiết bị") { call { it.listDevices() } })
-        row2.addView(btn("Mặc định") { editor.setText(Config.DEFAULT) })
-        row2.addView(btn("Tắt hẳn") { killService() })
-        root.addView(row2)
+        fun row(vararg b: Button) = LinearLayout(this).apply {
+            for (x in b) addView(x, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }
+        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { call { it.stop(); "Đã dừng." } })))
+        root.addView(row(btn("Xem mã nút") { toggleLog() }, btn("Thiết bị") { call { it.listDevices() } }, btn("Tắt hẳn") { killService() }))
 
-        logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f }
-        root.addView(logView)
-
-        root.addView(TextView(this).apply { text = "Cấu hình (JSON):"; setPadding(0, 16, 0, 0) })
         editor = EditText(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
             setText(prefs.getString("config", null) ?: Config.DEFAULT)
             setHorizontallyScrolling(true)
+            visibility = View.GONE
         }
-        root.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val logScroll = ScrollView(this)
+        logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f; setPadding(0, 16, 0, 0) }
+        logScroll.addView(logView)
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        lateinit var cfgBtn: Button
+        lateinit var resetBtn: Button
+        cfgBtn = btn("Sửa cấu hình ▾") {
+            val show = editor.visibility != View.VISIBLE
+            editor.visibility = if (show) View.VISIBLE else View.GONE
+            logScroll.visibility = if (show) View.GONE else View.VISIBLE
+            resetBtn.visibility = if (show) View.VISIBLE else View.GONE
+            cfgBtn.text = if (show) "Ẩn cấu hình ▴" else "Sửa cấu hình ▾"
+        }
+        resetBtn = btn("Khôi phục mặc định") { editor.setText(Config.DEFAULT) }.apply { visibility = View.GONE }
+        root.addView(row(cfgBtn, resetBtn))
+
+        root.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        setContentView(root)
+        root.requestFocus()
 
         if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind()
     }
