@@ -281,7 +281,9 @@ class Mapper(
             return
         }
         val k = if (mag > 1f) 1f / mag else 1f
-        inj.move(12, c[0] + x * k * cfg.aimRadiusX, c[1] + y * k * cfg.aimRadiusY)
+        val px = (c[0] + x * k * cfg.aimRadiusX).coerceIn(1f, cfg.screenW - 2)
+        val py = (c[1] + y * k * cfg.aimRadiusY).coerceIn(1f, cfg.screenH - 2)
+        inj.move(12, px, py)
     }
 
     private fun aimUp() {

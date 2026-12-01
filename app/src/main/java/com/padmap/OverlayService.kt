@@ -67,6 +67,8 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            // Android 12+ chặn chạm xuyên qua lớp phủ đặc (độ đục > 0.8) -> để 0.7 cho chạm đi qua
+            alpha = 0.7f
             if (Build.VERSION.SDK_INT >= 30) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
