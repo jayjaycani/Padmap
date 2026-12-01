@@ -33,7 +33,7 @@ class MapperService() : IMapperService.Stub() {
 
     private fun log(s: String) = synchronized(logLines) {
         logLines.addLast(s)
-        while (logLines.size > 40) logLines.removeFirst()
+        while (logLines.size > 80) logLines.removeFirst()
     }
 
     override fun getLog(): String = synchronized(logLines) { logLines.joinToString("\n") }
@@ -66,10 +66,10 @@ class MapperService() : IMapperService.Stub() {
         val handler = Handler(hthread.looper)
         val m = try {
             // Handler riêng cho bộ hẹn giờ của mapper, để khi nó xóa hẹn giờ không làm mất sự kiện tay cầm
-            Mapper(cfg, injector, Handler(hthread.looper), abs) { visible, x, y ->
-                val cb = callback ?: return@Mapper
-                try { cb.onCursor(visible, x, y) } catch (_: Throwable) { callback = null }
-            }
+            Mapper(cfg, injector, Handler(hthread.looper), abs, onCursor = { visible, x, y ->
+                val cb = callback
+                if (cb != null) try { cb.onCursor(visible, x, y) } catch (_: Throwable) { callback = null }
+            }, log = { log(it) })
         } catch (e: Throwable) {
             stopInternal(); return "Lỗi khởi tạo: $e"
         }

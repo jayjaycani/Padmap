@@ -38,8 +38,8 @@ class Config(json: String) {
     val triggerThreshold = raw.optDouble("triggerThreshold", 0.3).toFloat()
     val graceMs = raw.optLong("graceMs", 40)
     val aimHold: String = raw.optString("aimHold", "lt")
-    val aimRadiusX = raw.optDouble("aimRadiusX", 0.3).toFloat() * screenW
-    val aimRadiusY = raw.optDouble("aimRadiusY", 0.6).toFloat() * screenH
+    val aimRadiusX = raw.optDouble("aimRadiusX", 0.25).toFloat() * screenW
+    val aimRadiusY = raw.optDouble("aimRadiusY", 0.45).toFloat() * screenH
     val cursorToggle: String = raw.optString("cursorToggle", "select")
     val cursorSpeed = raw.optDouble("cursorSpeed", 1.5).toFloat()
     val dashButton: String = raw.optString("dashButton", "rt")
@@ -64,7 +64,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 6
+        const val VERSION = 7
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -93,6 +93,10 @@ class Config(json: String) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimHold", "aimRadiusX", "aimRadiusY", "cursorToggle", "cursorSpeed")) j.put(k, d.get(k))
                 }
+                if (saved < 7) {
+                    j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
+                    j.put("aimRadiusX", d.get("aimRadiusX")); j.put("aimRadiusY", d.get("aimRadiusY"))
+                }
                 if (saved < 6) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     j.put("aimRadiusY", d.get("aimRadiusY"))
@@ -117,11 +121,11 @@ class Config(json: String) {
     "ck2":      [0.860, 0.344],
     "ck3":      [0.860, 0.483],
     "ck4":      [0.860, 0.622],
-    "aim":      [0.886, 0.805]
+    "aim":      [0.650, 0.450]
   },
   "aimHold": "lt",
-  "aimRadiusX": 0.3,
-  "aimRadiusY": 0.6,
+  "aimRadiusX": 0.25,
+  "aimRadiusY": 0.45,
   "cursorToggle": "select",
   "cursorSpeed": 1.5,
   "modTap": {"lt": "joystick"},

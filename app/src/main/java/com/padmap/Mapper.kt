@@ -17,6 +17,8 @@ class Mapper(
     absInfo: Map<Int, IntArray>,
     /** Báo vị trí con trỏ cho app vẽ lên màn hình: (hiện?, x, y). */
     private val onCursor: (Boolean, Float, Float) -> Unit = { _, _, _ -> },
+    /** Ghi log hành động chạm để kiểm tra lỗi. */
+    private val log: (String) -> Unit = {},
 ) {
     private val ranges = absInfo
     private val pressed = HashSet<String>()
@@ -64,13 +66,17 @@ class Mapper(
                 "a" -> if (down) {
                     // Ẩn con trỏ trước rồi mới chạm, để lớp con trỏ không chặn cú chạm
                     onCursor(false, cx, cy)
+                    cursorPendingUp = false
                     h.postDelayed({
-                        if ("a" in pressed && cursorMode) { inj.down(11, cx, cy); cursorTouch = true }
-                    }, 50)
+                        if (!cursorMode) return@postDelayed
+                        inj.down(11, cx, cy); cursorTouch = true
+                        log("► CON TRỎ chạm (${cx.toInt()}, ${cy.toInt()})")
+                        if (cursorPendingUp) { // đã nhả A trước khi kịp chạm: vẫn chạm đủ 50ms
+                            h.postDelayed({ cursorRelease() }, 50)
+                        }
+                    }, 30)
                 } else {
-                    if (cursorTouch) inj.up(11)
-                    cursorTouch = false
-                    if (cursorMode) h.postDelayed({ if (cursorMode) onCursor(true, cx, cy) }, 50)
+                    if (cursorTouch) cursorRelease() else cursorPendingUp = true
                 }
                 "b" -> if (down) setCursorMode(false)
             }
@@ -286,6 +292,7 @@ class Mapper(
         if (!aimDown) {
             if (mag < cfg.deadzone) return
             inj.down(12, c[0], c[1]); aimDown = true
+            log("► PHẠT GÓC bắt đầu kéo (${c[0].toInt()}, ${c[1].toInt()})")
             modUsed.add(cfg.aimHold) // đã dùng LT nên nhả ra không chạm joystick
             h.postDelayed({ if (aimDown) updateAim() }, cfg.joyStartDelayMs)
             return
@@ -297,7 +304,7 @@ class Mapper(
     }
 
     private fun aimUp() {
-        if (aimDown) { inj.up(12); aimDown = false }
+        if (aimDown) { inj.up(12); aimDown = false; log("► PHẠT GÓC nhấc tay") }
     }
 
     // ---------- Con trỏ ảo cho menu ----------
@@ -309,6 +316,13 @@ class Mapper(
     private var cursorTicking = false
     private var lastTick = 0L
 
+    private var cursorPendingUp = false
+
+    private fun cursorRelease() {
+        inj.up(11); cursorTouch = false; cursorPendingUp = false
+        if (cursorMode) h.postDelayed({ if (cursorMode && !cursorTouch) onCursor(true, cx, cy) }, 50)
+    }
+
     private fun setCursorMode(on: Boolean) {
         if (on == cursorMode) return
         // nhấc hết ngón đang giữ khi chuyển chế độ
@@ -318,6 +332,7 @@ class Mapper(
         if (dashHeld) dashHeld = false
         inj.upAll()
         cursorMode = on
+        log(if (on) "► BẬT con trỏ" else "► TẮT con trỏ")
         onCursor(on, cx, cy)
     }
 
