@@ -50,31 +50,62 @@ class Config(json: String) {
             )
         }
     }
+    /** Modifier bấm riêng (không kèm nút nào) thì chạm vào vị trí này. */
+    val modTap: Map<String, String> = raw.optJSONObject("modTap")?.let { o ->
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } ?: emptyMap()
     val modifiers: Set<String> = bindings.mapNotNull { it.mod }.toSet()
     val faceButtons: Set<String> = bindings.map { it.button }.toSet()
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 3
+        const val VERSION = 4
 
-        /** Các giá trị buộc cập nhật khi nâng version (giữ nguyên chỉnh sửa khác của bạn). */
-        val UPGRADES: Map<Int, Map<String, Any>> = mapOf(
-            3 to mapOf("joystickRadius" to 0.16, "joyStartDelayMs" to 30),
-        )
+        /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
+        fun upgrade(cur: String?, saved: Int): String {
+            if (cur == null || saved < 2) return DEFAULT
+            return try {
+                val j = JSONObject(cur)
+                val d = JSONObject(DEFAULT)
+                if (saved < 3) {
+                    j.put("joystickRadius", 0.16); j.put("joyStartDelayMs", 30)
+                }
+                if (saved < 4) {
+                    for (key in listOf("buttons", "axes", "pos")) {
+                        val src = d.getJSONObject(key)
+                        val dst = j.optJSONObject(key) ?: JSONObject().also { j.put(key, it) }
+                        for (k in src.keys()) if (!dst.has(k)) dst.put(k, src.get(k))
+                    }
+                    j.put("modTap", d.getJSONObject("modTap"))
+                    val b = j.getJSONArray("bindings")
+                    val db = d.getJSONArray("bindings")
+                    for (i in 0 until db.length()) {
+                        val o = db.getJSONObject(i)
+                        if (o.getString("button").startsWith("d")) b.put(o)
+                    }
+                }
+                j.toString(2)
+            } catch (_: Exception) { DEFAULT }
+        }
 
         val DEFAULT = """
 {
   "deviceName": "GameSir",
   "grab": true,
-  "buttons": {"a":304, "b":305, "x":307, "y":308, "lb":310, "rb":311, "lt":312, "rt":313, "select":314, "start":315, "l3":317, "r3":318},
-  "axes": {"lx":0, "ly":1, "rx":2, "ry":5, "lt":10, "rt":9},
+  "buttons": {"a":304, "b":305, "x":307, "y":308, "lb":310, "rb":311, "lt":312, "rt":313, "select":314, "start":315, "l3":317, "r3":318, "dup":544, "ddown":545, "dleft":546, "dright":547},
+  "axes": {"lx":0, "ly":1, "rx":2, "ry":5, "lt":10, "rt":9, "hatx":16, "haty":17},
   "pos": {
     "joystick": [0.153, 0.766],
     "pass":     [0.766, 0.823],
     "through":  [0.791, 0.600],
     "shoot":    [0.894, 0.544],
-    "dash":     [0.886, 0.805]
+    "dash":     [0.886, 0.805],
+    "ck1":      [0.860, 0.205],
+    "ck2":      [0.860, 0.344],
+    "ck3":      [0.860, 0.483],
+    "ck4":      [0.860, 0.622]
   },
+  "modTap": {"lt": "joystick"},
   "joystickRadius": 0.16,
   "joyStartDelayMs": 30,
   "swipeDist": 0.12,
@@ -101,7 +132,12 @@ class Config(json: String) {
     {"button":"b",             "target":"shoot",   "dir":"tap"},
     {"button":"b", "mod":"rb", "target":"shoot",   "dir":"down"},
     {"button":"b", "mod":"lb", "target":"shoot",   "dir":"up"},
-    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"}
+    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"},
+
+    {"button":"dleft",  "target":"ck1", "dir":"tap"},
+    {"button":"dup",    "target":"ck2", "dir":"tap"},
+    {"button":"dright", "target":"ck3", "dir":"tap"},
+    {"button":"ddown",  "target":"ck4", "dir":"tap"}
   ]
 }
 """.trimIndent()

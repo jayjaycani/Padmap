@@ -27,6 +27,11 @@ class Mapper(
         when (type) {
             Evdev.EV_KEY -> cfg.buttonCodes[code]?.let { if (value != 2) setButton(it, value != 0) }
             Evdev.EV_ABS -> cfg.axisCodes[code]?.let { name ->
+                if (name == "hatx" || name == "haty") { // D-pad dạng trục: -1 / 0 / 1
+                    val (neg, pos) = if (name == "hatx") "dleft" to "dright" else "dup" to "ddown"
+                    setButton(neg, value < 0); setButton(pos, value > 0)
+                    return
+                }
                 val r = ranges[code] ?: return
                 val span = (r[1] - r[0]).toFloat().takeIf { it > 0 } ?: return
                 val t = (value - r[0]) / span // 0..1
@@ -52,7 +57,9 @@ class Mapper(
         if (name == cfg.dashButton) {
             if (down) dashDown() else dashUp()
         }
-        if (name in cfg.modifiers && down) onModifierPressed()
+        if (name in cfg.modifiers) {
+            if (down) { modUsed.remove(name); onModifierPressed() } else onModifierReleased(name)
+        }
         if (name in cfg.faceButtons) {
             if (down) onFacePressed(name) else onFaceReleased(name)
         }
@@ -69,9 +76,22 @@ class Mapper(
     private val busyPids = HashSet<Int>()
     private var ticking = false
 
-    private fun resolve(button: String): Binding? =
-        cfg.bindings.firstOrNull { it.button == button && it.mod != null && it.mod in pressed }
-            ?: cfg.bindings.firstOrNull { it.button == button && it.mod == null }
+    private val modUsed = HashSet<String>()
+
+    private fun resolve(button: String): Binding? {
+        val withMod = cfg.bindings.firstOrNull { it.button == button && it.mod != null && it.mod in pressed }
+        if (withMod != null) { modUsed.add(withMod.mod!!); return withMod }
+        return cfg.bindings.firstOrNull { it.button == button && it.mod == null }
+    }
+
+    /** Nhả modifier mà chưa dùng cho tổ hợp nào -> chạm nhanh vào vị trí modTap (vd: LT -> giữa joystick). */
+    private fun onModifierReleased(name: String) {
+        val target = cfg.modTap[name] ?: return
+        if (name in modUsed) { modUsed.remove(name); return }
+        val p = cfg.point(target)
+        inj.down(10, p[0], p[1])
+        h.postDelayed({ inj.up(10) }, 60)
+    }
 
     private fun dirVec(dir: String): FloatArray = when (dir) {
         "up" -> floatArrayOf(0f, -1f)
