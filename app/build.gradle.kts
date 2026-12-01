@@ -11,8 +11,10 @@ android {
         applicationId = "com.padmap"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        // Mỗi lần GitHub build tự tăng số phiên bản để Shizuku nạp lại code mới
+        val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = 100 + run
+        versionName = "0.$run"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 

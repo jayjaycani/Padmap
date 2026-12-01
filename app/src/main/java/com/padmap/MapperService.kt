@@ -95,7 +95,7 @@ class MapperService() : IMapperService.Stub() {
         }
 
         val axes = abs.entries.joinToString { "${cfg.axisCodes[it.key]}=${it.key}[${it.value[0]}..${it.value[1]}]" }
-        return "Đang chạy: ${dev[1]} (${dev[0]})\nTrục: $axes\nMàn hình: ${cfg.screenW.toInt()}x${cfg.screenH.toInt()}"
+        return "PadMap ${BuildConfig.VERSION_NAME} đang chạy: ${dev[1]} (${dev[0]})\nTrục: $axes\nMàn hình: ${cfg.screenW.toInt()}x${cfg.screenH.toInt()}"
     }
 
     private fun logRaw(t: Int, c: Int, v: Int, abs: Map<Int, IntArray>) {
