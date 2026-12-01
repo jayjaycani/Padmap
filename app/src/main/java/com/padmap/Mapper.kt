@@ -15,6 +15,8 @@ class Mapper(
     private val inj: TouchInjector,
     private val h: Handler,
     absInfo: Map<Int, IntArray>,
+    /** Báo vị trí con trỏ cho app vẽ lên màn hình: (hiện?, x, y). */
+    private val onCursor: (Boolean, Float, Float) -> Unit = { _, _, _ -> },
 ) {
     private val ranges = absInfo
     private val pressed = HashSet<String>()
@@ -44,8 +46,9 @@ class Mapper(
             }
             Evdev.EV_SYN -> if (sticksDirty) {
                 sticksDirty = false
+                if (cursorMode) { scheduleCursorTick(); return }
                 updateJoystick()
-                updateFlick()
+                if (cfg.aimHold in pressed) updateAim() else updateFlick()
             }
         }
     }
@@ -53,6 +56,18 @@ class Mapper(
     private fun setButton(name: String, down: Boolean) {
         if (down == (name in pressed)) return
         if (down) pressed.add(name) else pressed.remove(name)
+
+        // ----- Chế độ con trỏ -----
+        if (name == cfg.cursorToggle) { if (down) setCursorMode(!cursorMode); return }
+        if (cursorMode) {
+            when (name) {
+                "a" -> if (down) { inj.down(11, cx, cy); cursorTouch = true } else { inj.up(11); cursorTouch = false }
+                "b" -> if (down) setCursorMode(false)
+            }
+            return
+        }
+
+        if (name == cfg.aimHold && !down) aimUp()
 
         if (name == cfg.dashButton) {
             if (down) dashDown() else dashUp()
@@ -249,10 +264,82 @@ class Mapper(
         }, t + 8)
     }
 
+    // ---------- Giữ LT + cần phải: kéo tự do biên độ lớn (phạt góc, đá phạt) ----------
+
+    private var aimDown = false
+
+    private fun updateAim() {
+        val x = axis["rx"] ?: 0f
+        val y = axis["ry"] ?: 0f
+        val mag = hypot(x, y)
+        val c = cfg.point("aim")
+        if (!aimDown) {
+            if (mag < cfg.deadzone) return
+            inj.down(12, c[0], c[1]); aimDown = true
+            modUsed.add(cfg.aimHold) // đã dùng LT nên nhả ra không chạm joystick
+            h.postDelayed({ if (aimDown) updateAim() }, cfg.joyStartDelayMs)
+            return
+        }
+        val k = if (mag > 1f) 1f / mag else 1f
+        inj.move(12, c[0] + x * k * cfg.aimRadiusX, c[1] + y * k * cfg.aimRadiusY)
+    }
+
+    private fun aimUp() {
+        if (aimDown) { inj.up(12); aimDown = false }
+    }
+
+    // ---------- Con trỏ ảo cho menu ----------
+
+    private var cursorMode = false
+    private var cursorTouch = false
+    private var cx = cfg.screenW / 2
+    private var cy = cfg.screenH / 2
+    private var cursorTicking = false
+    private var lastTick = 0L
+
+    private fun setCursorMode(on: Boolean) {
+        if (on == cursorMode) return
+        // nhấc hết ngón đang giữ khi chuyển chế độ
+        h.removeCallbacksAndMessages(null)
+        acts.clear(); busyPids.clear(); ticking = false; cursorTicking = false
+        joyState = 0; flicking = false; aimDown = false; cursorTouch = false
+        if (dashHeld) dashHeld = false
+        inj.upAll()
+        cursorMode = on
+        onCursor(on, cx, cy)
+    }
+
+    private fun scheduleCursorTick() {
+        if (!cursorTicking) {
+            cursorTicking = true; lastTick = SystemClock.uptimeMillis(); h.post(cursorTick)
+        }
+    }
+
+    private val cursorTick = object : Runnable {
+        override fun run() {
+            if (!cursorMode) { cursorTicking = false; return }
+            val now = SystemClock.uptimeMillis()
+            val dt = (now - lastTick).coerceIn(1, 50) / 1000f
+            lastTick = now
+            val x = axis["lx"] ?: 0f
+            val y = axis["ly"] ?: 0f
+            val mag = hypot(x, y)
+            if (mag < cfg.deadzone) { cursorTicking = false; return }
+            // bình phương độ gạt: gạt nhẹ đi chậm để chọn chính xác, gạt mạnh đi nhanh
+            val speed = cfg.cursorSpeed * cfg.screenH * min(mag, 1f) * min(mag, 1f)
+            cx = (cx + x / mag * speed * dt).coerceIn(0f, cfg.screenW - 1)
+            cy = (cy + y / mag * speed * dt).coerceIn(0f, cfg.screenH - 1)
+            if (cursorTouch) inj.move(11, cx, cy)
+            onCursor(true, cx, cy)
+            h.postDelayed(this, 16)
+        }
+    }
+
     fun release() {
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
-        joyState = 0; dashHeld = false; flicking = false
+        joyState = 0; dashHeld = false; flicking = false; aimDown = false
+        if (cursorMode) { cursorMode = false; onCursor(false, cx, cy) }
         inj.upAll()
     }
 }

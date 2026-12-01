@@ -23,6 +23,9 @@ class MapperService() : IMapperService.Stub() {
     private val lastAbsLogged = HashMap<Int, Int>()
 
     @Volatile private var running = false
+    @Volatile private var callback: ICursorCallback? = null
+
+    override fun setCallback(cb: ICursorCallback?) { callback = cb }
     private var fd = -1
     private var reader: Thread? = null
     private var ht: HandlerThread? = null
@@ -62,7 +65,11 @@ class MapperService() : IMapperService.Stub() {
         ht = hthread
         val handler = Handler(hthread.looper)
         val m = try {
-            Mapper(cfg, injector, handler, abs)
+            // Handler riêng cho bộ hẹn giờ của mapper, để khi nó xóa hẹn giờ không làm mất sự kiện tay cầm
+            Mapper(cfg, injector, Handler(hthread.looper), abs) { visible, x, y ->
+                val cb = callback ?: return@Mapper
+                try { cb.onCursor(visible, x, y) } catch (_: Throwable) { callback = null }
+            }
         } catch (e: Throwable) {
             stopInternal(); return "Lỗi khởi tạo: $e"
         }

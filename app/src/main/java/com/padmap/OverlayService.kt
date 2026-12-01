@@ -1,0 +1,113 @@
+package com.padmap
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+
+/** Dịch vụ nền giữ app sống và vẽ con trỏ ảo đè lên game. */
+class OverlayService : Service() {
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel("padmap", "PadMap", NotificationManager.IMPORTANCE_LOW))
+        }
+        val n = Notification.Builder(this, "padmap")
+            .setContentTitle("PadMap đang chạy")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(1, n)
+        instance = this
+        if (Settings.canDrawOverlays(this)) addCursorView()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (cursorView == null && Settings.canDrawOverlays(this)) addCursorView()
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        instance = null
+        cursorView?.let { runCatching { wm.removeView(it) } }
+        cursorView = null
+        super.onDestroy()
+    }
+
+    private val wm by lazy { getSystemService(Context.WINDOW_SERVICE) as WindowManager }
+    private var cursorView: View? = null
+    private val size = 56
+    private val lp by lazy {
+        WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 30) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+    }
+
+    private fun addCursorView() {
+        val v = object : View(this) {
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 255, 220, 0) }
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 4f
+            }
+            override fun onDraw(c: Canvas) {
+                val r = size / 2f - 4
+                c.drawCircle(size / 2f, size / 2f, r, fill)
+                c.drawCircle(size / 2f, size / 2f, r, ring)
+                c.drawCircle(size / 2f, size / 2f, 4f, ring)
+            }
+        }
+        v.visibility = View.GONE
+        runCatching { wm.addView(v, lp) }.onSuccess { cursorView = v }
+    }
+
+    fun show(visible: Boolean, x: Float, y: Float) {
+        val v = cursorView ?: return
+        v.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible) {
+            lp.x = (x - size / 2).toInt(); lp.y = (y - size / 2).toInt()
+            runCatching { wm.updateViewLayout(v, lp) }
+        }
+    }
+
+    companion object {
+        @Volatile var instance: OverlayService? = null
+        private val main = Handler(Looper.getMainLooper())
+
+        /** Binder mà service (quyền shell) gọi về để cập nhật con trỏ. */
+        val callback = object : ICursorCallback.Stub() {
+            override fun onCursor(visible: Boolean, x: Float, y: Float) {
+                main.post { instance?.show(visible, x, y) }
+            }
+        }
+    }
+}

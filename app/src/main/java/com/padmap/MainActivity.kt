@@ -2,6 +2,7 @@ package com.padmap
 
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -10,6 +11,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
+import android.net.Uri
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowInsets
@@ -146,6 +149,7 @@ class MainActivity : Activity() {
 
     private fun killService() {
         try { Shizuku.unbindUserService(args, conn, true) } catch (_: Throwable) {}
+        stopService(Intent(this, OverlayService::class.java))
         svc = null
         setStatus("Đã tắt service.")
     }
@@ -165,7 +169,17 @@ class MainActivity : Activity() {
         val (w, h) = screenSize()
         json.put("screenW", max(w, h)) // game chạy ngang
         json.put("screenH", min(w, h))
-        call { it.start(json.toString()) }
+        // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            setStatus("Bật 'Hiển thị trên ứng dụng khác' cho PadMap rồi quay lại bấm ▶ Chạy (để thấy con trỏ).")
+            if (!prefs.getBoolean("askedOverlay", false)) { prefs.edit().putBoolean("askedOverlay", true).apply(); return }
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
+        }
+        try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
+        call { it.setCallback(OverlayService.callback); it.start(json.toString()) }
     }
 
     private fun screenSize(): Pair<Int, Int> =
