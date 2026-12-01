@@ -61,7 +61,17 @@ class Mapper(
         if (name == cfg.cursorToggle) { if (down) setCursorMode(!cursorMode); return }
         if (cursorMode) {
             when (name) {
-                "a" -> if (down) { inj.down(11, cx, cy); cursorTouch = true } else { inj.up(11); cursorTouch = false }
+                "a" -> if (down) {
+                    // Ẩn con trỏ trước rồi mới chạm, để lớp con trỏ không chặn cú chạm
+                    onCursor(false, cx, cy)
+                    h.postDelayed({
+                        if ("a" in pressed && cursorMode) { inj.down(11, cx, cy); cursorTouch = true }
+                    }, 50)
+                } else {
+                    if (cursorTouch) inj.up(11)
+                    cursorTouch = false
+                    if (cursorMode) h.postDelayed({ if (cursorMode) onCursor(true, cx, cy) }, 50)
+                }
                 "b" -> if (down) setCursorMode(false)
             }
             return
@@ -331,8 +341,7 @@ class Mapper(
             val speed = cfg.cursorSpeed * cfg.screenH * min(mag, 1f) * min(mag, 1f)
             cx = (cx + x / mag * speed * dt).coerceIn(0f, cfg.screenW - 1)
             cy = (cy + y / mag * speed * dt).coerceIn(0f, cfg.screenH - 1)
-            if (cursorTouch) inj.move(11, cx, cy)
-            onCursor(true, cx, cy)
+            if (cursorTouch) inj.move(11, cx, cy) else onCursor(true, cx, cy)
             h.postDelayed(this, 16)
         }
     }

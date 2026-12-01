@@ -89,16 +89,17 @@ class OverlayService : Service() {
             }
         }
         v.visibility = View.GONE
+        lp.x = -10000; lp.y = -10000
         runCatching { wm.addView(v, lp) }.onSuccess { cursorView = v }
     }
 
     fun show(visible: Boolean, x: Float, y: Float) {
         val v = cursorView ?: return
         v.visibility = if (visible) View.VISIBLE else View.GONE
-        if (visible) {
-            lp.x = (x - size / 2).toInt(); lp.y = (y - size / 2).toInt()
-            runCatching { wm.updateViewLayout(v, lp) }
-        }
+        // Khi ẩn thì dời hẳn cửa sổ ra ngoài màn hình để không chắn chạm
+        if (visible) { lp.x = (x - size / 2).toInt(); lp.y = (y - size / 2).toInt() }
+        else { lp.x = -10000; lp.y = -10000 }
+        runCatching { wm.updateViewLayout(v, lp) }
     }
 
     companion object {
