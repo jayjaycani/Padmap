@@ -82,9 +82,16 @@ class MainActivity : Activity() {
 
         editor = EditText(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
-            // Cấu hình mặc định đổi thì thay cấu hình cũ đã lưu
-            if (prefs.getInt("cfgVersion", 0) < Config.VERSION) {
-                prefs.edit().putString("config", Config.DEFAULT).putInt("cfgVersion", Config.VERSION).apply()
+            // Nâng cấu hình đã lưu lên bản mới
+            val saved = prefs.getInt("cfgVersion", 0)
+            if (saved < Config.VERSION) {
+                val cur = prefs.getString("config", null)
+                val upgraded = if (saved < 2 || cur == null) Config.DEFAULT else try {
+                    val j = JSONObject(cur)
+                    for ((v, kv) in Config.UPGRADES) if (v > saved) for ((k, value) in kv) j.put(k, value)
+                    j.toString(2)
+                } catch (_: Exception) { Config.DEFAULT }
+                prefs.edit().putString("config", upgraded).putInt("cfgVersion", Config.VERSION).apply()
             }
             setText(prefs.getString("config", null) ?: Config.DEFAULT)
             setHorizontallyScrolling(true)

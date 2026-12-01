@@ -26,7 +26,8 @@ class Config(json: String) {
     }
 
     // Khoảng cách tính theo tỉ lệ chiều cao màn hình
-    val joystickRadius = raw.optDouble("joystickRadius", 0.09).toFloat() * screenH
+    val joystickRadius = raw.optDouble("joystickRadius", 0.16).toFloat() * screenH
+    val joyStartDelayMs = raw.optLong("joyStartDelayMs", 30)
     val swipeDist = raw.optDouble("swipeDist", 0.12).toFloat() * screenH
     val swipeTimeMs = raw.optLong("swipeTimeMs", 300)
     val flickDist = raw.optDouble("flickDist", 0.2).toFloat() * screenH
@@ -54,7 +55,12 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 2
+        const val VERSION = 3
+
+        /** Các giá trị buộc cập nhật khi nâng version (giữ nguyên chỉnh sửa khác của bạn). */
+        val UPGRADES: Map<Int, Map<String, Any>> = mapOf(
+            3 to mapOf("joystickRadius" to 0.16, "joyStartDelayMs" to 30),
+        )
 
         val DEFAULT = """
 {
@@ -69,7 +75,8 @@ class Config(json: String) {
     "shoot":    [0.894, 0.544],
     "dash":     [0.886, 0.805]
   },
-  "joystickRadius": 0.09,
+  "joystickRadius": 0.16,
+  "joyStartDelayMs": 30,
   "swipeDist": 0.12,
   "swipeTimeMs": 300,
   "flickDist": 0.2,

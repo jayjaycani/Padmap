@@ -150,20 +150,37 @@ class Mapper(
 
     // ---------- Joystick (cần trái) ----------
 
-    private var joyDown = false
+    // 0 = nhấc, 1 = vừa chạm tâm (chờ game nhận), 2 = đang kéo
+    private var joyState = 0
+    private val joyActivate = Runnable {
+        if (joyState == 1) { joyState = 2; updateJoystick() }
+    }
 
     private fun updateJoystick() {
         val x = axis["lx"] ?: 0f
         val y = axis["ly"] ?: 0f
         val mag = hypot(x, y)
         val c = cfg.point("joystick")
-        if (mag < cfg.deadzone) {
-            if (joyDown) { inj.up(0); joyDown = false }
+        // Vùng đệm: nhả khi < deadzone, chỉ bắt đầu lại khi > deadzone + 0.05
+        val threshold = if (joyState == 0) cfg.deadzone + 0.05f else cfg.deadzone
+        if (mag < threshold) {
+            if (joyState != 0) {
+                h.removeCallbacks(joyActivate)
+                inj.up(0); joyState = 0
+            }
             return
         }
-        val s = min(mag, 1f) / mag * cfg.joystickRadius
-        if (!joyDown) { inj.down(0, c[0], c[1]); joyDown = true }
-        inj.move(0, c[0] + x * s, c[1] + y * s)
+        when (joyState) {
+            0 -> { // chạm tâm trước, đợi game ghi nhận rồi mới kéo
+                inj.down(0, c[0], c[1]); joyState = 1
+                h.postDelayed(joyActivate, cfg.joyStartDelayMs)
+            }
+            1 -> {} // đang chờ, joyActivate sẽ kéo theo vị trí cần mới nhất
+            else -> {
+                val s = min(mag, 1f) / mag * cfg.joystickRadius
+                inj.move(0, c[0] + x * s, c[1] + y * s)
+            }
+        }
     }
 
     // ---------- Dash (RT) + flick skill (cần phải) ----------
@@ -215,7 +232,7 @@ class Mapper(
     fun release() {
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
-        joyDown = false; dashHeld = false; flicking = false
+        joyState = 0; dashHeld = false; flicking = false
         inj.upAll()
     }
 }
