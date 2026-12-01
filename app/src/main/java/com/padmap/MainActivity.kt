@@ -82,6 +82,10 @@ class MainActivity : Activity() {
 
         editor = EditText(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
+            // Cấu hình mặc định đổi thì thay cấu hình cũ đã lưu
+            if (prefs.getInt("cfgVersion", 0) < Config.VERSION) {
+                prefs.edit().putString("config", Config.DEFAULT).putInt("cfgVersion", Config.VERSION).apply()
+            }
             setText(prefs.getString("config", null) ?: Config.DEFAULT)
             setHorizontallyScrolling(true)
             visibility = View.GONE

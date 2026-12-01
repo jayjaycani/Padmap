@@ -29,8 +29,8 @@ class Config(json: String) {
     val joystickRadius = raw.optDouble("joystickRadius", 0.09).toFloat() * screenH
     val swipeDist = raw.optDouble("swipeDist", 0.12).toFloat() * screenH
     val swipeTimeMs = raw.optLong("swipeTimeMs", 300)
-    val flickDist = raw.optDouble("flickDist", 0.12).toFloat() * screenH
-    val flickTimeMs = raw.optLong("flickTimeMs", 40)
+    val flickDist = raw.optDouble("flickDist", 0.2).toFloat() * screenH
+    val flickTimeMs = raw.optLong("flickTimeMs", 120)
     val deadzone = raw.optDouble("deadzone", 0.15).toFloat()
     val flickThreshold = raw.optDouble("flickThreshold", 0.7).toFloat()
     val flickRearm = raw.optDouble("flickRearm", 0.3).toFloat()
@@ -53,6 +53,9 @@ class Config(json: String) {
     val faceButtons: Set<String> = bindings.map { it.button }.toSet()
 
     companion object {
+        /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
+        const val VERSION = 2
+
         val DEFAULT = """
 {
   "deviceName": "GameSir",
@@ -69,8 +72,8 @@ class Config(json: String) {
   "joystickRadius": 0.09,
   "swipeDist": 0.12,
   "swipeTimeMs": 300,
-  "flickDist": 0.12,
-  "flickTimeMs": 40,
+  "flickDist": 0.2,
+  "flickTimeMs": 120,
   "deadzone": 0.15,
   "flickThreshold": 0.7,
   "flickRearm": 0.3,
@@ -78,25 +81,20 @@ class Config(json: String) {
   "graceMs": 40,
   "dashButton": "rt",
   "bindings": [
-    {"button":"a", "target":"pass",    "dir":"tap"},
-    {"button":"x", "target":"through", "dir":"tap"},
-    {"button":"b", "target":"shoot",   "dir":"tap"},
+    {"button":"a",             "target":"pass",    "dir":"tap"},
+    {"button":"a", "mod":"rb", "target":"pass",    "dir":"left"},
+    {"button":"x",             "target":"pass",    "dir":"up"},
+    {"button":"x", "mod":"rb", "target":"pass",    "dir":"right"},
 
-    {"button":"a", "mod":"rb", "target":"pass",    "dir":"up"},
-    {"button":"x", "mod":"rb", "target":"through", "dir":"up"},
-    {"button":"b", "mod":"rb", "target":"shoot",   "dir":"up"},
+    {"button":"y",             "target":"through", "dir":"tap"},
+    {"button":"y", "mod":"rb", "target":"through", "dir":"left"},
+    {"button":"y", "mod":"lb", "target":"through", "dir":"up"},
+    {"button":"y", "mod":"lt", "target":"through", "dir":"right"},
 
-    {"button":"a", "mod":"lb", "target":"pass",    "dir":"down"},
-    {"button":"x", "mod":"lb", "target":"through", "dir":"down"},
-    {"button":"b", "mod":"lb", "target":"shoot",   "dir":"down"},
-
-    {"button":"a", "mod":"lt", "target":"pass",    "dir":"left"},
-    {"button":"x", "mod":"lt", "target":"through", "dir":"left"},
-    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"},
-
-    {"button":"y",             "target":"pass",    "dir":"right"},
-    {"button":"y", "mod":"rb", "target":"through", "dir":"right"},
-    {"button":"y", "mod":"lb", "target":"shoot",   "dir":"right"}
+    {"button":"b",             "target":"shoot",   "dir":"tap"},
+    {"button":"b", "mod":"rb", "target":"shoot",   "dir":"down"},
+    {"button":"b", "mod":"lb", "target":"shoot",   "dir":"up"},
+    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"}
   ]
 }
 """.trimIndent()

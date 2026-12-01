@@ -199,7 +199,7 @@ class Mapper(
         val c = cfg.point("dash")
         inj.up(1) // nhấc ngón đang giữ Dash (nếu có) để game nhận cú vuốt mới
         inj.down(2, c[0], c[1])
-        val steps = 4
+        val steps = 10
         val t = cfg.flickTimeMs.coerceAtLeast(steps.toLong())
         for (i in 1..steps) {
             val f = i.toFloat() / steps
