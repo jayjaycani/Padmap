@@ -1,0 +1,221 @@
+package com.padmap
+
+import android.os.Handler
+import android.os.SystemClock
+import kotlin.math.hypot
+import kotlin.math.min
+
+/**
+ * Logic map phím. Mọi hàm chạy trên cùng một HandlerThread nên không cần khóa.
+ *
+ * Pointer id: 0 = joystick, 1 = giữ Dash, 2 = flick skill, 3..9 = nút hành động.
+ */
+class Mapper(
+    private val cfg: Config,
+    private val inj: TouchInjector,
+    private val h: Handler,
+    absInfo: Map<Int, IntArray>,
+) {
+    private val ranges = absInfo
+    private val pressed = HashSet<String>()
+    private val axis = HashMap<String, Float>()
+    private var sticksDirty = false
+
+    // ---------- Đầu vào ----------
+
+    fun onEvent(type: Int, code: Int, value: Int) {
+        when (type) {
+            Evdev.EV_KEY -> cfg.buttonCodes[code]?.let { if (value != 2) setButton(it, value != 0) }
+            Evdev.EV_ABS -> cfg.axisCodes[code]?.let { name ->
+                val r = ranges[code] ?: return
+                val span = (r[1] - r[0]).toFloat().takeIf { it > 0 } ?: return
+                val t = (value - r[0]) / span // 0..1
+                if (name == "lt" || name == "rt") {
+                    setButton(name, t > cfg.triggerThreshold)
+                } else {
+                    axis[name] = t * 2f - 1f
+                    sticksDirty = true
+                }
+            }
+            Evdev.EV_SYN -> if (sticksDirty) {
+                sticksDirty = false
+                updateJoystick()
+                updateFlick()
+            }
+        }
+    }
+
+    private fun setButton(name: String, down: Boolean) {
+        if (down == (name in pressed)) return
+        if (down) pressed.add(name) else pressed.remove(name)
+
+        if (name == cfg.dashButton) {
+            if (down) dashDown() else dashUp()
+        }
+        if (name in cfg.modifiers && down) onModifierPressed()
+        if (name in cfg.faceButtons) {
+            if (down) onFacePressed(name) else onFaceReleased(name)
+        }
+    }
+
+    // ---------- Nút hành động: chạm/vuốt theo thời gian giữ ----------
+
+    private inner class Act(val button: String, var binding: Binding, val pid: Int) {
+        val start = SystemClock.uptimeMillis()
+        val c = cfg.point(binding.target)
+    }
+
+    private val acts = HashMap<String, Act>()
+    private val busyPids = HashSet<Int>()
+    private var ticking = false
+
+    private fun resolve(button: String): Binding? =
+        cfg.bindings.firstOrNull { it.button == button && it.mod != null && it.mod in pressed }
+            ?: cfg.bindings.firstOrNull { it.button == button && it.mod == null }
+
+    private fun dirVec(dir: String): FloatArray = when (dir) {
+        "up" -> floatArrayOf(0f, -1f)
+        "down" -> floatArrayOf(0f, 1f)
+        "left" -> floatArrayOf(-1f, 0f)
+        "right" -> floatArrayOf(1f, 0f)
+        else -> floatArrayOf(0f, 0f)
+    }
+
+    private fun allocPid(): Int? = (3..9).firstOrNull { it !in busyPids }?.also { busyPids.add(it) }
+
+    private fun startAct(button: String, b: Binding) {
+        val pid = allocPid() ?: return
+        val a = Act(button, b, pid)
+        acts[button] = a
+        inj.down(pid, a.c[0], a.c[1])
+        scheduleTick()
+    }
+
+    private fun onFacePressed(button: String) {
+        val b = resolve(button) ?: return
+        acts[button]?.let { finishAct(it) }
+        startAct(button, b)
+    }
+
+    private fun onFaceReleased(button: String) {
+        acts.remove(button)?.let { finishAct(it) }
+    }
+
+    /** Nhả nút: vuốt nốt quãng còn lại rồi nhấc tay. Bấm nhanh = vuốt nhanh. */
+    private fun finishAct(a: Act) {
+        acts.remove(a.button)
+        val d = dirVec(a.binding.dir)
+        if (d[0] == 0f && d[1] == 0f) {
+            inj.up(a.pid); busyPids.remove(a.pid); return
+        }
+        inj.move(a.pid, a.c[0] + d[0] * cfg.swipeDist, a.c[1] + d[1] * cfg.swipeDist)
+        h.postDelayed({ inj.up(a.pid); busyPids.remove(a.pid) }, 8)
+    }
+
+    /** Bấm modifier ngay sau nút mặt (trong graceMs) thì đổi sang thao tác đúng. */
+    private fun onModifierPressed() {
+        val now = SystemClock.uptimeMillis()
+        for (a in acts.values.toList()) {
+            if (a.binding.mod != null || now - a.start > cfg.graceMs) continue
+            val nb = resolve(a.button) ?: continue
+            if (nb == a.binding) continue
+            if (nb.target == a.binding.target) {
+                a.binding = nb
+            } else {
+                acts.remove(a.button)
+                inj.up(a.pid); busyPids.remove(a.pid)
+                startAct(a.button, nb)
+            }
+        }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            var any = false
+            for (a in acts.values) {
+                val d = dirVec(a.binding.dir)
+                if (d[0] == 0f && d[1] == 0f) continue
+                val p = min(1f, (now - a.start).toFloat() / cfg.swipeTimeMs.coerceAtLeast(1))
+                inj.move(a.pid, a.c[0] + d[0] * cfg.swipeDist * p, a.c[1] + d[1] * cfg.swipeDist * p)
+                if (p < 1f) any = true
+            }
+            if (any) h.postDelayed(this, 8) else ticking = false
+        }
+    }
+
+    private fun scheduleTick() {
+        if (!ticking) { ticking = true; h.post(tick) }
+    }
+
+    // ---------- Joystick (cần trái) ----------
+
+    private var joyDown = false
+
+    private fun updateJoystick() {
+        val x = axis["lx"] ?: 0f
+        val y = axis["ly"] ?: 0f
+        val mag = hypot(x, y)
+        val c = cfg.point("joystick")
+        if (mag < cfg.deadzone) {
+            if (joyDown) { inj.up(0); joyDown = false }
+            return
+        }
+        val s = min(mag, 1f) / mag * cfg.joystickRadius
+        if (!joyDown) { inj.down(0, c[0], c[1]); joyDown = true }
+        inj.move(0, c[0] + x * s, c[1] + y * s)
+    }
+
+    // ---------- Dash (RT) + flick skill (cần phải) ----------
+
+    private var dashHeld = false
+    private var flicking = false
+    private var flickArmed = true
+
+    private fun dashDown() {
+        dashHeld = true
+        if (!flicking) cfg.point("dash").let { inj.down(1, it[0], it[1]) }
+    }
+
+    private fun dashUp() {
+        dashHeld = false
+        inj.up(1)
+    }
+
+    private fun updateFlick() {
+        val x = axis["rx"] ?: 0f
+        val y = axis["ry"] ?: 0f
+        val mag = hypot(x, y)
+        if (mag < cfg.flickRearm) { flickArmed = true; return }
+        if (flickArmed && mag > cfg.flickThreshold) {
+            flickArmed = false
+            doFlick(x / mag, y / mag)
+        }
+    }
+
+    private fun doFlick(dx: Float, dy: Float) {
+        if (flicking) return
+        flicking = true
+        val c = cfg.point("dash")
+        inj.up(1) // nhấc ngón đang giữ Dash (nếu có) để game nhận cú vuốt mới
+        inj.down(2, c[0], c[1])
+        val steps = 4
+        val t = cfg.flickTimeMs.coerceAtLeast(steps.toLong())
+        for (i in 1..steps) {
+            val f = i.toFloat() / steps
+            h.postDelayed({ inj.move(2, c[0] + dx * cfg.flickDist * f, c[1] + dy * cfg.flickDist * f) }, t * i / steps)
+        }
+        h.postDelayed({
+            inj.up(2)
+            flicking = false
+            if (dashHeld) inj.down(1, c[0], c[1])
+        }, t + 8)
+    }
+
+    fun release() {
+        h.removeCallbacksAndMessages(null)
+        acts.clear(); busyPids.clear(); pressed.clear()
+        joyDown = false; dashHeld = false; flicking = false
+        inj.upAll()
+    }
+}

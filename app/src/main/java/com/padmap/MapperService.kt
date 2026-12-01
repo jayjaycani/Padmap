@@ -1,0 +1,130 @@
+package com.padmap
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import org.lsposed.hiddenapibypass.HiddenApiBypass
+import kotlin.concurrent.thread
+import kotlin.system.exitProcess
+
+/** Chạy trong tiến trình riêng với quyền shell (Shizuku UserService). */
+class MapperService() : IMapperService.Stub() {
+
+    constructor(@Suppress("UNUSED_PARAMETER") ctx: Context) : this()
+
+    init {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("L")
+        System.loadLibrary("evdev")
+    }
+
+    private val injector by lazy { TouchInjector() }
+    private val logLines = ArrayDeque<String>()
+    private val lastAbsLogged = HashMap<Int, Int>()
+
+    @Volatile private var running = false
+    private var fd = -1
+    private var reader: Thread? = null
+    private var ht: HandlerThread? = null
+    private var mapper: Mapper? = null
+
+    private fun log(s: String) = synchronized(logLines) {
+        logLines.addLast(s)
+        while (logLines.size > 40) logLines.removeFirst()
+    }
+
+    override fun getLog(): String = synchronized(logLines) { logLines.joinToString("\n") }
+
+    override fun listDevices(): String = Evdev.listDevices()
+
+    @Synchronized
+    override fun start(configJson: String): String {
+        stopInternal()
+        val cfg = try { Config(configJson) } catch (e: Exception) { return "Lỗi config: ${e.message}" }
+
+        val devices = Evdev.listDevices().lines().filter { it.isNotBlank() }.map { it.split("|") }
+        val pads = devices.filter { it.size >= 3 && it[2] == "1" }
+        val dev = pads.firstOrNull { it[1].contains(cfg.deviceName, ignoreCase = true) } ?: pads.firstOrNull()
+            ?: return "Không tìm thấy tay cầm. Thiết bị đang có:\n" + devices.joinToString("\n") { it.take(2).joinToString("  ") }
+
+        val f = Evdev.open(dev[0])
+        if (f < 0) return "Không mở được ${dev[0]} (errno ${-f})"
+        fd = f
+        if (cfg.grab) {
+            val g = Evdev.grab(fd, true)
+            if (g < 0) log("Cảnh báo: không grab được tay cầm (errno ${-g})")
+        }
+
+        val abs = HashMap<Int, IntArray>()
+        for (code in cfg.axisCodes.keys) Evdev.absInfo(fd, code)?.let { abs[code] = it }
+
+        val hthread = HandlerThread("mapper").apply { start() }
+        ht = hthread
+        val handler = Handler(hthread.looper)
+        val m = try {
+            Mapper(cfg, injector, handler, abs)
+        } catch (e: Throwable) {
+            stopInternal(); return "Lỗi khởi tạo: $e"
+        }
+        mapper = m
+
+        running = true
+        val myFd = fd
+        reader = thread(name = "evdev-reader") {
+            val buf = IntArray(64 * 3)
+            while (running) {
+                val n = Evdev.read(myFd, buf, 200)
+                if (n < 0) { log("Mất kết nối tay cầm (errno ${-n})"); break }
+                if (n == 0) continue
+                val copy = buf.copyOf(n * 3)
+                handler.post {
+                    for (i in 0 until n) {
+                        val t = copy[i * 3]; val c = copy[i * 3 + 1]; val v = copy[i * 3 + 2]
+                        logRaw(t, c, v, abs)
+                        try { m.onEvent(t, c, v) } catch (e: Throwable) { log("Lỗi: $e") }
+                    }
+                }
+            }
+        }
+
+        val axes = abs.entries.joinToString { "${cfg.axisCodes[it.key]}=${it.key}[${it.value[0]}..${it.value[1]}]" }
+        return "Đang chạy: ${dev[1]} (${dev[0]})\nTrục: $axes\nMàn hình: ${cfg.screenW.toInt()}x${cfg.screenH.toInt()}"
+    }
+
+    private fun logRaw(t: Int, c: Int, v: Int, abs: Map<Int, IntArray>) {
+        when (t) {
+            Evdev.EV_KEY -> if (v != 2) log("NÚT  code=$c  ${if (v != 0) "bấm" else "nhả"}")
+            Evdev.EV_ABS -> {
+                val r = abs[c]
+                val step = if (r != null) ((r[1] - r[0]) / 5).coerceAtLeast(1) else 1
+                val last = lastAbsLogged[c]
+                if (last == null || kotlin.math.abs(v - last) >= step) {
+                    lastAbsLogged[c] = v
+                    log("TRỤC code=$c  giá trị=$v" + (r?.let { "  (${it[0]}..${it[1]})" } ?: ""))
+                }
+            }
+        }
+    }
+
+    private fun stopInternal() {
+        running = false
+        reader?.join(500); reader = null
+        val h = ht
+        if (h != null) {
+            val m = mapper
+            // nhấc hết ngón ảo trên đúng thread của mapper
+            Handler(h.looper).post { m?.release() }
+            h.quitSafely(); h.join(300)
+        }
+        ht = null; mapper = null
+        if (fd >= 0) { Evdev.grab(fd, false); Evdev.close(fd); fd = -1 }
+    }
+
+    @Synchronized
+    override fun stop() = stopInternal()
+
+    override fun destroy() {
+        stopInternal()
+        exitProcess(0)
+    }
+}
