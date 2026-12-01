@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.View
+import android.view.WindowInsets
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
@@ -65,7 +66,6 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
-            fitsSystemWindows = true
             isFocusableInTouchMode = true // không tự focus vào ô cấu hình
         }
         status = TextView(this).apply { textSize = 15f; text = "Chưa kết nối. Bấm 'Kết nối Shizuku'." }
@@ -105,6 +105,15 @@ class MainActivity : Activity() {
         root.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         root.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
+        // Chừa chỗ cho thanh trạng thái / điều hướng (Android 15 vẽ tràn viền)
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = if (Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    .let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+            else @Suppress("DEPRECATION") intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            v.setPadding(24 + bars[0], 24 + bars[1], 24 + bars[2], 24 + bars[3])
+            insets
+        }
         setContentView(root)
         root.requestFocus()
 
