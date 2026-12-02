@@ -64,7 +64,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 7
+        const val VERSION = 8
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -92,6 +92,10 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimHold", "aimRadiusX", "aimRadiusY", "cursorToggle", "cursorSpeed")) j.put(k, d.get(k))
+                }
+                if (saved < 8) {
+                    val mt = j.optJSONObject("modTap") ?: JSONObject().also { j.put("modTap", it) }
+                    mt.put("lb", "pass")
                 }
                 if (saved < 7) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
@@ -128,7 +132,7 @@ class Config(json: String) {
   "aimRadiusY": 0.45,
   "cursorToggle": "select",
   "cursorSpeed": 1.5,
-  "modTap": {"lt": "joystick"},
+  "modTap": {"lt": "joystick", "lb": "pass"},
   "joystickRadius": 0.16,
   "joyStartDelayMs": 30,
   "swipeDist": 0.12,
