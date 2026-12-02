@@ -8,7 +8,10 @@ import kotlin.math.min
 /**
  * Logic map phím. Mọi hàm chạy trên cùng một HandlerThread nên không cần khóa.
  *
- * Pointer id: 0 = joystick, 1 = giữ Dash, 2 = flick skill, 3..9 = nút hành động.
+ * Pointer id: 0 = joystick, 1 = giữ Dash, 2 = flick skill, 3..9 = nút hành động,
+ * 10 = chạm nhanh modTap, 11 = ngón kéo của con trỏ (chế độ phạt góc).
+ *
+ * Chế độ (chọn bằng D-pad): normal = đá bình thường, corner = phạt góc, penalty = đá pen (chưa làm).
  */
 class Mapper(
     private val cfg: Config,
@@ -48,9 +51,8 @@ class Mapper(
             }
             Evdev.EV_SYN -> if (sticksDirty) {
                 sticksDirty = false
-                if (cursorMode) { scheduleCursorTick(); return }
                 updateJoystick()
-                if (cfg.aimHold in pressed) updateAim() else updateFlick()
+                if (mode == "corner") scheduleCursorTick() else updateFlick()
             }
         }
     }
@@ -59,31 +61,19 @@ class Mapper(
         if (down == (name in pressed)) return
         if (down) pressed.add(name) else pressed.remove(name)
 
-        // ----- Chế độ con trỏ -----
-        if (name == cfg.cursorToggle) { if (down) setCursorMode(!cursorMode); return }
-        if (cursorMode) {
-            when (name) {
-                "a" -> if (down) {
-                    // Ẩn con trỏ trước rồi mới chạm, để lớp con trỏ không chặn cú chạm
-                    onCursor(false, cx, cy)
-                    cursorPendingUp = false
-                    h.postDelayed({
-                        if (!cursorMode) return@postDelayed
-                        inj.down(11, cx, cy); cursorTouch = true
-                        log("► CON TRỎ chạm (${cx.toInt()}, ${cy.toInt()})")
-                        if (cursorPendingUp) { // đã nhả A trước khi kịp chạm: vẫn chạm đủ 50ms
-                            h.postDelayed({ cursorRelease() }, 50)
-                        }
-                    }, 30)
-                } else {
-                    if (cursorTouch) cursorRelease() else cursorPendingUp = true
-                }
-                "b" -> if (down) setCursorMode(false)
+        // ----- D-pad chọn chế độ -----
+        cfg.modes[name]?.let { if (down) setMode(it); return }
+
+        // ----- Phạt góc: RT giữ = đặt ngón tay ở con trỏ, gạt cần phải để kéo -----
+        if (mode == "corner" && name == cfg.cornerTouch) {
+            if (down) {
+                inj.down(11, cx, cy); cursorTouch = true
+                log("► PHẠT GÓC chạm (${cx.toInt()}, ${cy.toInt()})")
+            } else if (cursorTouch) {
+                inj.up(11); cursorTouch = false
             }
             return
         }
-
-        if (name == cfg.aimHold && !down) aimUp()
 
         if (name == cfg.dashButton) {
             if (down) dashDown() else dashUp()
@@ -204,7 +194,33 @@ class Mapper(
     // 0 = nhấc, 1 = vừa chạm tâm (chờ game nhận), 2 = đang kéo
     private var joyState = 0
     private val joyActivate = Runnable {
-        if (joyState == 1) { joyState = 2; updateJoystick() }
+        if (joyState == 1) { joyState = 2; jx = 0f; jy = 0f; updateJoystick() }
+    }
+
+    // Vị trí ngón ảo hiện tại (so với tâm) và vị trí cần đến
+    private var jx = 0f
+    private var jy = 0f
+    private var tx = 0f
+    private var ty = 0f
+    private var joyTicking = false
+
+    /**
+     * Ngón ảo không nhảy thẳng tới vị trí cần mà trượt tới trong joySmoothMs.
+     * Nhảy tức thì giống một cú vuốt rất nhanh, game hiểu nhầm thành thao tác đặc biệt
+     * (vd: vừa chuyền xong thì cầu thủ chuyền tự chạy lên).
+     */
+    private val joyTick = object : Runnable {
+        override fun run() {
+            if (joyState != 2) { joyTicking = false; return }
+            val c = cfg.point("joystick")
+            val step = if (cfg.joySmoothMs <= 0) Float.MAX_VALUE
+                       else cfg.joystickRadius * 8f / cfg.joySmoothMs
+            val dx = tx - jx; val dy = ty - jy
+            val d = hypot(dx, dy)
+            if (d <= step) { jx = tx; jy = ty } else { jx += dx / d * step; jy += dy / d * step }
+            inj.move(0, c[0] + jx, c[1] + jy)
+            if (jx == tx && jy == ty) joyTicking = false else h.postDelayed(this, 8)
+        }
     }
 
     private fun updateJoystick() {
@@ -216,7 +232,7 @@ class Mapper(
         val threshold = if (joyState == 0) cfg.deadzone + 0.05f else cfg.deadzone
         if (mag < threshold) {
             if (joyState != 0) {
-                h.removeCallbacks(joyActivate)
+                h.removeCallbacks(joyActivate); h.removeCallbacks(joyTick); joyTicking = false
                 inj.up(0); joyState = 0
             }
             return
@@ -229,7 +245,8 @@ class Mapper(
             1 -> {} // đang chờ, joyActivate sẽ kéo theo vị trí cần mới nhất
             else -> {
                 val s = min(mag, 1f) / mag * cfg.joystickRadius
-                inj.move(0, c[0] + x * s, c[1] + y * s)
+                tx = x * s; ty = y * s
+                if (!joyTicking) { joyTicking = true; h.post(joyTick) }
             }
         }
     }
@@ -280,60 +297,22 @@ class Mapper(
         }, t + 8)
     }
 
-    // ---------- Giữ LT + cần phải: kéo tự do biên độ lớn (phạt góc, đá phạt) ----------
+    // ---------- Chế độ & con trỏ phạt góc ----------
 
-    private var aimDown = false
-
-    private fun updateAim() {
-        val x = axis["rx"] ?: 0f
-        val y = axis["ry"] ?: 0f
-        val mag = hypot(x, y)
-        val c = cfg.point("aim")
-        if (!aimDown) {
-            if (mag < cfg.deadzone) return
-            inj.down(12, c[0], c[1]); aimDown = true
-            log("► PHẠT GÓC bắt đầu kéo (${c[0].toInt()}, ${c[1].toInt()})")
-            modUsed.add(cfg.aimHold) // đã dùng LT nên nhả ra không chạm joystick
-            h.postDelayed({ if (aimDown) updateAim() }, cfg.joyStartDelayMs)
-            return
-        }
-        val k = if (mag > 1f) 1f / mag else 1f
-        val px = (c[0] + x * k * cfg.aimRadiusX).coerceIn(1f, cfg.screenW - 2)
-        val py = (c[1] + y * k * cfg.aimRadiusY).coerceIn(1f, cfg.screenH - 2)
-        inj.move(12, px, py)
-    }
-
-    private fun aimUp() {
-        if (aimDown) { inj.up(12); aimDown = false; log("► PHẠT GÓC nhấc tay") }
-    }
-
-    // ---------- Con trỏ ảo cho menu ----------
-
-    private var cursorMode = false
+    private var mode = "normal"
     private var cursorTouch = false
-    private var cx = cfg.screenW / 2
-    private var cy = cfg.screenH / 2
+    private var cx = cfg.screenW * 0.65f
+    private var cy = cfg.screenH * 0.45f
     private var cursorTicking = false
     private var lastTick = 0L
 
-    private var cursorPendingUp = false
-
-    private fun cursorRelease() {
-        inj.up(11); cursorTouch = false; cursorPendingUp = false
-        if (cursorMode) h.postDelayed({ if (cursorMode && !cursorTouch) onCursor(true, cx, cy) }, 50)
-    }
-
-    private fun setCursorMode(on: Boolean) {
-        if (on == cursorMode) return
-        // nhấc hết ngón đang giữ khi chuyển chế độ
-        h.removeCallbacksAndMessages(null)
-        acts.clear(); busyPids.clear(); ticking = false; cursorTicking = false
-        joyState = 0; flicking = false; aimDown = false; cursorTouch = false
-        if (dashHeld) dashHeld = false
-        inj.upAll()
-        cursorMode = on
-        log(if (on) "► BẬT con trỏ" else "► TẮT con trỏ")
-        onCursor(on, cx, cy)
+    private fun setMode(m: String) {
+        if (m == mode) return
+        if (cursorTouch) { inj.up(11); cursorTouch = false }
+        if (mode == "normal" && dashHeld) { dashHeld = false; inj.up(1) }
+        mode = m
+        log("► CHẾ ĐỘ: " + when (m) { "corner" -> "PHẠT GÓC"; "penalty" -> "ĐÁ PEN (chưa làm)"; else -> "ĐÁ THƯỜNG" })
+        onCursor(m == "corner", cx, cy)
     }
 
     private fun scheduleCursorTick() {
@@ -342,21 +321,22 @@ class Mapper(
         }
     }
 
+    /** Cần phải di chuyển con trỏ: gạt nhẹ đi chậm để chọn chính xác, gạt mạnh đi nhanh. */
     private val cursorTick = object : Runnable {
         override fun run() {
-            if (!cursorMode) { cursorTicking = false; return }
+            if (mode != "corner") { cursorTicking = false; return }
             val now = SystemClock.uptimeMillis()
             val dt = (now - lastTick).coerceIn(1, 50) / 1000f
             lastTick = now
-            val x = axis["lx"] ?: 0f
-            val y = axis["ly"] ?: 0f
+            val x = axis["rx"] ?: 0f
+            val y = axis["ry"] ?: 0f
             val mag = hypot(x, y)
             if (mag < cfg.deadzone) { cursorTicking = false; return }
-            // bình phương độ gạt: gạt nhẹ đi chậm để chọn chính xác, gạt mạnh đi nhanh
             val speed = cfg.cursorSpeed * cfg.screenH * min(mag, 1f) * min(mag, 1f)
-            cx = (cx + x / mag * speed * dt).coerceIn(0f, cfg.screenW - 1)
-            cy = (cy + y / mag * speed * dt).coerceIn(0f, cfg.screenH - 1)
-            if (cursorTouch) inj.move(11, cx, cy) else onCursor(true, cx, cy)
+            cx = (cx + x / mag * speed * dt).coerceIn(1f, cfg.screenW - 2)
+            cy = (cy + y / mag * speed * dt).coerceIn(1f, cfg.screenH - 2)
+            if (cursorTouch) inj.move(11, cx, cy)
+            onCursor(true, cx, cy)
             h.postDelayed(this, 16)
         }
     }
@@ -364,8 +344,9 @@ class Mapper(
     fun release() {
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
-        joyState = 0; dashHeld = false; flicking = false; aimDown = false
-        if (cursorMode) { cursorMode = false; onCursor(false, cx, cy) }
+        joyState = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
+        if (mode == "corner") onCursor(false, cx, cy)
+        mode = "normal"
         inj.upAll()
     }
 }

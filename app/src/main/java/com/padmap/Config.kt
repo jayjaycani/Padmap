@@ -42,6 +42,12 @@ class Config(json: String) {
     val aimRadiusY = raw.optDouble("aimRadiusY", 0.45).toFloat() * screenH
     val cursorToggle: String = raw.optString("cursorToggle", "select")
     val cursorSpeed = raw.optDouble("cursorSpeed", 1.5).toFloat()
+    /** Nút D-pad -> chế độ. */
+    val modes: Map<String, String> = raw.optJSONObject("modes")?.let { o ->
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } ?: mapOf("dup" to "normal", "dright" to "corner", "ddown" to "penalty")
+    val cornerTouch: String = raw.optString("cornerTouch", "rt")
+    val joySmoothMs = raw.optLong("joySmoothMs", 60)
     val dashButton: String = raw.optString("dashButton", "rt")
 
     val bindings: List<Binding> = raw.getJSONArray("bindings").let { arr ->
@@ -64,7 +70,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 8
+        const val VERSION = 9
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -91,7 +97,15 @@ class Config(json: String) {
                 }
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
-                    for (k in listOf("aimHold", "aimRadiusX", "aimRadiusY", "cursorToggle", "cursorSpeed")) j.put(k, d.get(k))
+                    for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 9) {
+                    // D-pad giờ dùng để chọn chế độ: bỏ các nút D-pad cũ
+                    val b = j.getJSONArray("bindings")
+                    for (i in b.length() - 1 downTo 0) if (b.getJSONObject(i).getString("button").startsWith("d")) b.remove(i)
+                    j.put("modes", d.getJSONObject("modes"))
+                    j.put("cornerTouch", d.get("cornerTouch")); j.put("joySmoothMs", d.get("joySmoothMs"))
+                    j.remove("cursorToggle"); j.remove("aimHold")
                 }
                 if (saved < 8) {
                     val mt = j.optJSONObject("modTap") ?: JSONObject().also { j.put("modTap", it) }
@@ -127,10 +141,11 @@ class Config(json: String) {
     "ck4":      [0.860, 0.622],
     "aim":      [0.650, 0.450]
   },
-  "aimHold": "lt",
   "aimRadiusX": 0.25,
   "aimRadiusY": 0.45,
-  "cursorToggle": "select",
+  "modes": {"dup": "normal", "dright": "corner", "ddown": "penalty"},
+  "cornerTouch": "rt",
+  "joySmoothMs": 60,
   "cursorSpeed": 1.5,
   "modTap": {"lt": "joystick", "lb": "pass"},
   "joystickRadius": 0.16,
@@ -159,12 +174,7 @@ class Config(json: String) {
     {"button":"b",             "target":"shoot",   "dir":"tap"},
     {"button":"b", "mod":"rb", "target":"shoot",   "dir":"down"},
     {"button":"b", "mod":"lb", "target":"shoot",   "dir":"up"},
-    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"},
-
-    {"button":"dleft",  "target":"ck1", "dir":"tap"},
-    {"button":"dup",    "target":"ck2", "dir":"tap"},
-    {"button":"dright", "target":"ck3", "dir":"tap"},
-    {"button":"ddown",  "target":"ck4", "dir":"tap"}
+    {"button":"b", "mod":"lt", "target":"shoot",   "dir":"left"}
   ]
 }
 """.trimIndent()

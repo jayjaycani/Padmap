@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -76,16 +77,19 @@ class OverlayService : Service() {
     }
 
     private fun addCursorView() {
+        // Con trỏ hình mũi tên, đầu mũi tên ở góc trên-trái cửa sổ. Cửa sổ đặt lệch 2px so với
+        // điểm chạm nên không bao giờ nằm đè lên chỗ ngón ảo chạm (Android chặn chạm xuyên lớp phủ).
         val v = object : View(this) {
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 255, 220, 0) }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 220, 0) }
             val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 4f
+                color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 3f; strokeJoin = Paint.Join.ROUND
+            }
+            val arrow = Path().apply {
+                moveTo(2f, 2f); lineTo(2f, 44f); lineTo(13f, 33f); lineTo(21f, 52f)
+                lineTo(29f, 48f); lineTo(21f, 30f); lineTo(36f, 30f); close()
             }
             override fun onDraw(c: Canvas) {
-                val r = size / 2f - 4
-                c.drawCircle(size / 2f, size / 2f, r, fill)
-                c.drawCircle(size / 2f, size / 2f, r, ring)
-                c.drawCircle(size / 2f, size / 2f, 4f, ring)
+                c.drawPath(arrow, fill); c.drawPath(arrow, ring)
             }
         }
         v.visibility = View.GONE
@@ -96,8 +100,7 @@ class OverlayService : Service() {
     fun show(visible: Boolean, x: Float, y: Float) {
         val v = cursorView ?: return
         v.visibility = if (visible) View.VISIBLE else View.GONE
-        // Khi ẩn thì dời hẳn cửa sổ ra ngoài màn hình để không chắn chạm
-        if (visible) { lp.x = (x - size / 2).toInt(); lp.y = (y - size / 2).toInt() }
+        if (visible) { lp.x = x.toInt() + 2; lp.y = y.toInt() + 2 }
         else { lp.x = -10000; lp.y = -10000 }
         runCatching { wm.updateViewLayout(v, lp) }
     }
