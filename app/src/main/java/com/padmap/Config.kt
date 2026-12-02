@@ -49,6 +49,10 @@ class Config(json: String) {
     val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
+    val penRadiusX = raw.optDouble("penRadiusX", 0.25).toFloat() * screenW
+    val penRadiusY = raw.optDouble("penRadiusY", 0.4).toFloat() * screenH
+    /** Cần tụt xuống dưới tỉ lệ này so với lúc đẩy xa nhất = buông tay. */
+    val penReleaseRatio = raw.optDouble("penReleaseRatio", 0.6).toFloat()
     val dashButton: String = raw.optString("dashButton", "rt")
 
     val bindings: List<Binding> = raw.getJSONArray("bindings").let { arr ->
@@ -71,7 +75,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 12
+        const val VERSION = 13
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -99,6 +103,10 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 13) {
+                    j.getJSONObject("pos").put("pen", d.getJSONObject("pos").get("pen"))
+                    for (k in listOf("penRadiusX", "penRadiusY", "penReleaseRatio")) j.put(k, d.get(k))
                 }
                 if (saved < 12) {
                     // Kéo hết cỡ cần phải phải đủ dài để thanh lực phạt góc lên tối đa
@@ -155,8 +163,12 @@ class Config(json: String) {
     "ck2":      [0.860, 0.344],
     "ck3":      [0.860, 0.483],
     "ck4":      [0.860, 0.622],
-    "aim":      [0.670, 0.550]
+    "aim":      [0.670, 0.550],
+    "pen":      [0.500, 0.550]
   },
+  "penRadiusX": 0.25,
+  "penRadiusY": 0.4,
+  "penReleaseRatio": 0.6,
   "aimRadiusX": 0.3,
   "aimRadiusY": 0.45,
   "modes": {"dup": "normal", "dright": "corner", "ddown": "penalty"},

@@ -64,6 +64,7 @@ class Mapper(
                 sticksDirty = false
                 updateJoystick()
                 when {
+                    mode == "penalty" -> updatePen()
                     mode != "corner" -> updateFlick()
                     cornerCursor -> scheduleCursorTick()
                     else -> updateHand()
@@ -333,8 +334,9 @@ class Mapper(
         if (m == mode) return
         setCornerCursor(false)
         handUp()
+        penUp()
         mode = m
-        log("► CHẾ ĐỘ: " + when (m) { "corner" -> "PHẠT GÓC"; "penalty" -> "ĐÁ PEN (chưa làm)"; else -> "ĐÁ THƯỜNG" })
+        log("► CHẾ ĐỘ: " + when (m) { "corner" -> "PHẠT GÓC"; "penalty" -> "ĐÁ PEN"; else -> "ĐÁ THƯỜNG" })
     }
 
     private fun setCornerCursor(on: Boolean) {
@@ -381,6 +383,50 @@ class Mapper(
         }
     }
 
+    // ----- Đá pen: cần phải = kéo như vuốt tay, buông cần = thả tay (sút / đổ người) -----
+
+    private var penState = 0 // 0 = chờ, 1 = đang kéo, 2 = đã thả (chờ cần về giữa)
+    private var penPeak = 0f
+    private var penPx = 0f
+    private var penPy = 0f
+
+    private fun updatePen() {
+        val x = axis["rx"] ?: 0f
+        val y = axis["ry"] ?: 0f
+        val mag = min(hypot(x, y), 1f)
+        val c = cfg.point("pen")
+        when (penState) {
+            0 -> if (mag > cfg.deadzone + 0.05f) {
+                inj.down(13, c[0], c[1]); penState = 1; penPeak = 0f
+                log("► PEN bắt đầu kéo")
+                penMove(x, y, mag, c)
+            }
+            1 -> {
+                if (penPeak > 0.3f && mag < penPeak * cfg.penReleaseRatio) {
+                    // Cần đang bật về giữa = người chơi buông tay: thả ở vị trí xa nhất đã kéo
+                    inj.move(13, penPx, penPy)
+                    inj.up(13); penState = 2
+                    log("► PEN thả (lực ${(penPeak * 100).toInt()}%)")
+                } else penMove(x, y, mag, c)
+            }
+            else -> if (mag < cfg.deadzone) penState = 0
+        }
+    }
+
+    private fun penMove(x: Float, y: Float, mag: Float, c: FloatArray) {
+        val raw = hypot(x, y)
+        val k = if (raw > 0f) mag / raw else 0f
+        val px = (c[0] + x * k * cfg.penRadiusX).coerceIn(1f, cfg.screenW - 2)
+        val py = (c[1] + y * k * cfg.penRadiusY).coerceIn(1f, cfg.screenH - 2)
+        inj.move(13, px, py)
+        if (mag >= penPeak) { penPeak = mag; penPx = px; penPy = py }
+    }
+
+    private fun penUp() {
+        if (penState == 1) inj.up(13)
+        penState = 0
+    }
+
     private fun scheduleCursorTick() {
         if (!cursorTicking) {
             cursorTicking = true; lastTick = SystemClock.uptimeMillis(); h.post(cursorTick)
@@ -412,7 +458,7 @@ class Mapper(
         acts.clear(); busyPids.clear(); pressed.clear()
         joyState = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         if (cornerCursor) onCursor(false, cx, cy)
-        cornerCursor = false; handState = 0
+        cornerCursor = false; handState = 0; penState = 0
         mode = "normal"
         inj.upAll()
     }
