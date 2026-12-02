@@ -29,18 +29,24 @@ class TouchInjector {
         inject = m!!
     }
 
-    private val ids = ArrayList<Int>()
+    // Mã ngón trong app (0, 1, 11, 12...) -> số ngón gửi cho game.
+    // Game (Unity) chỉ nhận ngón số 0..9, nên mỗi lần chạm lấy số nhỏ nhất đang trống,
+    // giống cách màn hình cảm ứng thật đánh số ngón tay.
+    private val phys = HashMap<Int, Int>()
+    private val ids = ArrayList<Int>() // số ngón thật đang chạm, theo thứ tự
     private val xs = HashMap<Int, Float>()
     private val ys = HashMap<Int, Float>()
     private var downTime = 0L
 
-    fun isDown(id: Int) = id in ids
+    fun isDown(id: Int) = id in phys
 
     fun down(id: Int, x: Float, y: Float) {
-        if (id in ids) { move(id, x, y); return }
+        if (id in phys) { move(id, x, y); return }
+        val p = (0..9).firstOrNull { it !in ids } ?: return // đã đủ 10 ngón
+        phys[id] = p
         if (ids.isEmpty()) downTime = SystemClock.uptimeMillis()
-        ids.add(id); xs[id] = x; ys[id] = y
-        val idx = ids.indexOf(id)
+        ids.add(p); xs[p] = x; ys[p] = y
+        val idx = ids.indexOf(p)
         send(
             if (ids.size == 1) MotionEvent.ACTION_DOWN
             else MotionEvent.ACTION_POINTER_DOWN or (idx shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -48,23 +54,23 @@ class TouchInjector {
     }
 
     fun move(id: Int, x: Float, y: Float) {
-        if (id !in ids) return
-        xs[id] = x; ys[id] = y
+        val p = phys[id] ?: return
+        xs[p] = x; ys[p] = y
         send(MotionEvent.ACTION_MOVE)
     }
 
     fun up(id: Int) {
-        if (id !in ids) return
-        val idx = ids.indexOf(id)
+        val p = phys.remove(id) ?: return
+        val idx = ids.indexOf(p)
         send(
             if (ids.size == 1) MotionEvent.ACTION_UP
             else MotionEvent.ACTION_POINTER_UP or (idx shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         )
-        ids.removeAt(idx); xs.remove(id); ys.remove(id)
+        ids.removeAt(idx); xs.remove(p); ys.remove(p)
     }
 
     fun upAll() {
-        for (id in ids.toList()) up(id)
+        for (id in phys.keys.toList()) up(id)
     }
 
     private fun send(action: Int) {
