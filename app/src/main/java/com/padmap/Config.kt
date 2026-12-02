@@ -49,9 +49,12 @@ class Config(json: String) {
     val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
-    val penRadiusX = raw.optDouble("penRadiusX", 0.7).toFloat() * screenW
-    val penRadiusY = raw.optDouble("penRadiusY", 0.75).toFloat() * screenH
+    val penRadiusX = raw.optDouble("penRadiusX", 0.3).toFloat() * screenW
+    val penRadiusY = raw.optDouble("penRadiusY", 0.5).toFloat() * screenH
     /** Cần tụt xuống dưới tỉ lệ này so với lúc đẩy xa nhất = buông tay. */
+    /** Lúc thả: lướt nhanh thêm đoạn này (tỉ lệ chiều cao) trong penFlickMs rồi mới nhấc tay. */
+    val penFlickExtra = raw.optDouble("penFlickExtra", 0.15).toFloat() * screenH
+    val penFlickMs = raw.optLong("penFlickMs", 30)
     val penReleaseRatio = raw.optDouble("penReleaseRatio", 0.6).toFloat()
     val dashButton: String = raw.optString("dashButton", "rt")
 
@@ -75,7 +78,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 14
+        const val VERSION = 15
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -103,6 +106,11 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 15) {
+                    // Bắt đầu từ quả bóng như vuốt tay; chừa chỗ để lướt thêm lúc thả
+                    j.getJSONObject("pos").put("pen", d.getJSONObject("pos").get("pen"))
+                    for (k in listOf("penRadiusX", "penRadiusY", "penFlickExtra", "penFlickMs")) j.put(k, d.get(k))
                 }
                 if (saved < 14) {
                     // Pen không sút ra ngoài được: cho kéo tới tận mép màn hình (kể cả góc chéo)
@@ -168,11 +176,13 @@ class Config(json: String) {
     "ck3":      [0.860, 0.483],
     "ck4":      [0.860, 0.622],
     "aim":      [0.670, 0.550],
-    "pen":      [0.500, 0.550]
+    "pen":      [0.500, 0.650]
   },
-  "penRadiusX": 0.7,
-  "penRadiusY": 0.75,
+  "penRadiusX": 0.3,
+  "penRadiusY": 0.5,
   "penReleaseRatio": 0.6,
+  "penFlickExtra": 0.15,
+  "penFlickMs": 30,
   "aimRadiusX": 0.3,
   "aimRadiusY": 0.45,
   "modes": {"dup": "normal", "dright": "corner", "ddown": "penalty"},

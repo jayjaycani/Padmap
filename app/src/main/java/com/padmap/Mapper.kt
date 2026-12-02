@@ -403,9 +403,23 @@ class Mapper(
             }
             1 -> {
                 if (penPeak > 0.3f && mag < penPeak * cfg.penReleaseRatio) {
-                    // Cần đang bật về giữa = người chơi buông tay: thả ở vị trí xa nhất đã kéo
-                    inj.move(13, penPx, penPy)
-                    inj.up(13); penState = 2
+                    // Cần đang bật về giữa = người chơi buông tay.
+                    // Quay lại vị trí xa nhất, rồi lướt nhanh thêm một đoạn cùng hướng và nhấc tay
+                    // giống ngón tay thật đang vuốt thì rời màn hình.
+                    penState = 2
+                    val dx = penPx - c[0]; val dy = penPy - c[1]
+                    val len = hypot(dx, dy).coerceAtLeast(1f)
+                    val ext = cfg.penFlickExtra
+                    val sx = penPx; val sy = penPy
+                    inj.move(13, sx, sy)
+                    val steps = 4
+                    for (i in 1..steps) {
+                        val f = ext * i / steps
+                        val qx = (sx + dx / len * f).coerceIn(1f, cfg.screenW - 2)
+                        val qy = (sy + dy / len * f).coerceIn(1f, cfg.screenH - 2)
+                        h.postDelayed({ inj.move(13, qx, qy) }, cfg.penFlickMs * i / steps)
+                    }
+                    h.postDelayed({ inj.up(13) }, cfg.penFlickMs + 4)
                     log("► PEN thả (lực ${(penPeak * 100).toInt()}%)")
                 } else penMove(x, y, mag, c)
             }
