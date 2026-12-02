@@ -49,8 +49,8 @@ class Config(json: String) {
     val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
-    val penRadiusX = raw.optDouble("penRadiusX", 0.25).toFloat() * screenW
-    val penRadiusY = raw.optDouble("penRadiusY", 0.4).toFloat() * screenH
+    val penRadiusX = raw.optDouble("penRadiusX", 0.7).toFloat() * screenW
+    val penRadiusY = raw.optDouble("penRadiusY", 0.75).toFloat() * screenH
     /** Cần tụt xuống dưới tỉ lệ này so với lúc đẩy xa nhất = buông tay. */
     val penReleaseRatio = raw.optDouble("penReleaseRatio", 0.6).toFloat()
     val dashButton: String = raw.optString("dashButton", "rt")
@@ -75,7 +75,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 13
+        const val VERSION = 14
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -103,6 +103,10 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 14) {
+                    // Pen không sút ra ngoài được: cho kéo tới tận mép màn hình (kể cả góc chéo)
+                    j.put("penRadiusX", d.get("penRadiusX")); j.put("penRadiusY", d.get("penRadiusY"))
                 }
                 if (saved < 13) {
                     j.getJSONObject("pos").put("pen", d.getJSONObject("pos").get("pen"))
@@ -166,8 +170,8 @@ class Config(json: String) {
     "aim":      [0.670, 0.550],
     "pen":      [0.500, 0.550]
   },
-  "penRadiusX": 0.25,
-  "penRadiusY": 0.4,
+  "penRadiusX": 0.7,
+  "penRadiusY": 0.75,
   "penReleaseRatio": 0.6,
   "aimRadiusX": 0.3,
   "aimRadiusY": 0.45,
