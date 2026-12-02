@@ -1,0 +1,22 @@
+# PadMap – Kế hoạch bản app hoàn chỉnh
+
+Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite, máy 3120x1440.
+
+## Định hướng
+- **Bộ phím chính tập trung cho eFootball (PES)** — đây là cấu hình mặc định đi kèm app.
+- **Người dùng tùy chỉnh được cho game khác**, không bị giới hạn trong các thao tác của eFootball.
+
+## Việc cần làm
+1. **Trình chỉnh layout**: hiện các điểm đè lên màn hình game, người dùng kéo thả vào đúng vị trí nút.
+2. **Màn Bố trí nút**: liệt kê mọi thao tác (Chuyền/Chọc khe/Sút × Chạm/Vuốt lên/xuống/trái/phải, Dash, Flick, Joystick…), mỗi thao tác hiện tổ hợp đang gán hoặc "+ Gán"; một thao tác gán được nhiều tổ hợp; báo trùng và đề nghị đổi chỗ.
+3. **Thao tác tự tạo (cho game khác)**:
+   - Chạm vào 1 điểm bất kỳ
+   - Vuốt ngang / dọc / lên / xuống từ 1 điểm
+   - Vuốt từ điểm A tới điểm B
+   - Nhấn giữ theo nút
+4. **Dò nút tay cầm**: tự nhận mã nút/trục cho mọi loại tay cầm (Xbox, PS, 8BitDo…).
+5. **Màn Độ nhạy**: thanh kéo tên tiếng Việt thay cho JSON.
+6. **Nhiều bộ phím** (theo từng game), xuất/nhập để chia sẻ.
+7. **Nhúng phần kích hoạt Shizuku vào app** (vẫn cần bật Gỡ lỗi không dây; không root thì không bỏ được bước này).
+
+Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
