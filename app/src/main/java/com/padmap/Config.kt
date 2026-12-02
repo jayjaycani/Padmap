@@ -46,6 +46,7 @@ class Config(json: String) {
     val modes: Map<String, String> = raw.optJSONObject("modes")?.let { o ->
         o.keys().asSequence().associateWith { o.getString(it) }
     } ?: mapOf("dup" to "normal", "dright" to "corner", "ddown" to "penalty")
+    val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
     val dashButton: String = raw.optString("dashButton", "rt")
@@ -70,7 +71,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 9
+        const val VERSION = 10
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -98,6 +99,12 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 10) {
+                    j.put("cornerCursorToggle", d.get("cornerCursorToggle"))
+                    val pos = j.getJSONObject("pos")
+                    if (!pos.has("aim")) pos.put("aim", d.getJSONObject("pos").get("aim"))
+                    for (k in listOf("aimRadiusX", "aimRadiusY")) if (!j.has(k)) j.put(k, d.get(k))
                 }
                 if (saved < 9) {
                     // D-pad giờ dùng để chọn chế độ: bỏ các nút D-pad cũ
@@ -144,6 +151,7 @@ class Config(json: String) {
   "aimRadiusX": 0.25,
   "aimRadiusY": 0.45,
   "modes": {"dup": "normal", "dright": "corner", "ddown": "penalty"},
+  "cornerCursorToggle": "lt",
   "cornerTouch": "rt",
   "joySmoothMs": 60,
   "cursorSpeed": 1.5,

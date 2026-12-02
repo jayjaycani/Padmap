@@ -52,7 +52,11 @@ class Mapper(
             Evdev.EV_SYN -> if (sticksDirty) {
                 sticksDirty = false
                 updateJoystick()
-                if (mode == "corner") scheduleCursorTick() else updateFlick()
+                when {
+                    mode != "corner" -> updateFlick()
+                    cornerCursor -> scheduleCursorTick()
+                    else -> updateHand()
+                }
             }
         }
     }
@@ -64,15 +68,21 @@ class Mapper(
         // ----- D-pad chọn chế độ -----
         cfg.modes[name]?.let { if (down) setMode(it); return }
 
-        // ----- Phạt góc: RT giữ = đặt ngón tay ở con trỏ, gạt cần phải để kéo -----
-        if (mode == "corner" && name == cfg.cornerTouch) {
-            if (down) {
-                inj.down(11, cx, cy); cursorTouch = true
-                log("► PHẠT GÓC chạm (${cx.toInt()}, ${cy.toInt()})")
-            } else if (cursorTouch) {
-                inj.up(11); cursorTouch = false
+        // ----- Phạt góc: LT bật/tắt con trỏ, RT chạm tại con trỏ -----
+        if (mode == "corner") {
+            if (name == cfg.cornerCursorToggle) {
+                if (down) setCornerCursor(!cornerCursor)
+                return
             }
-            return
+            if (cornerCursor && name == cfg.cornerTouch) {
+                if (down) {
+                    inj.down(11, cx, cy); cursorTouch = true
+                    log("► CON TRỎ chạm (${cx.toInt()}, ${cy.toInt()})")
+                } else if (cursorTouch) {
+                    inj.up(11); cursorTouch = false
+                }
+                return
+            }
         }
 
         if (name == cfg.dashButton) {
@@ -306,13 +316,58 @@ class Mapper(
     private var cursorTicking = false
     private var lastTick = 0L
 
+    private var cornerCursor = false
+
     private fun setMode(m: String) {
         if (m == mode) return
-        if (cursorTouch) { inj.up(11); cursorTouch = false }
-        if (mode == "normal" && dashHeld) { dashHeld = false; inj.up(1) }
+        setCornerCursor(false)
+        handUp()
         mode = m
         log("► CHẾ ĐỘ: " + when (m) { "corner" -> "PHẠT GÓC"; "penalty" -> "ĐÁ PEN (chưa làm)"; else -> "ĐÁ THƯỜNG" })
-        onCursor(m == "corner", cx, cy)
+    }
+
+    private fun setCornerCursor(on: Boolean) {
+        if (on == cornerCursor) return
+        if (cursorTouch) { inj.up(11); cursorTouch = false }
+        handUp()
+        cornerCursor = on
+        onCursor(on, cx, cy)
+        log(if (on) "► BẬT con trỏ" else "► TẮT con trỏ")
+    }
+
+    // ----- Tay ảo: cần phải kéo ngón tay trực tiếp, gạt tới đâu ngón tới đó -----
+
+    private var handState = 0 // 0 = nhấc, 1 = vừa chạm, 2 = đang kéo
+    private val handActivate = Runnable { if (handState == 1) { handState = 2; updateHand() } }
+
+    private fun updateHand() {
+        val x = axis["rx"] ?: 0f
+        val y = axis["ry"] ?: 0f
+        val mag = hypot(x, y)
+        val c = cfg.point("aim")
+        val threshold = if (handState == 0) cfg.deadzone + 0.05f else cfg.deadzone
+        if (mag < threshold) { handUp(); return }
+        when (handState) {
+            0 -> {
+                inj.down(12, c[0], c[1]); handState = 1
+                log("► TAY ẢO chạm (${c[0].toInt()}, ${c[1].toInt()})")
+                h.postDelayed(handActivate, cfg.joyStartDelayMs)
+            }
+            1 -> {}
+            else -> {
+                val k = if (mag > 1f) 1f / mag else 1f
+                val px = (c[0] + x * k * cfg.aimRadiusX).coerceIn(1f, cfg.screenW - 2)
+                val py = (c[1] + y * k * cfg.aimRadiusY).coerceIn(1f, cfg.screenH - 2)
+                inj.move(12, px, py)
+            }
+        }
+    }
+
+    private fun handUp() {
+        if (handState != 0) {
+            h.removeCallbacks(handActivate)
+            inj.up(12); handState = 0
+        }
     }
 
     private fun scheduleCursorTick() {
@@ -324,7 +379,7 @@ class Mapper(
     /** Cần phải di chuyển con trỏ: gạt nhẹ đi chậm để chọn chính xác, gạt mạnh đi nhanh. */
     private val cursorTick = object : Runnable {
         override fun run() {
-            if (mode != "corner") { cursorTicking = false; return }
+            if (mode != "corner" || !cornerCursor) { cursorTicking = false; return }
             val now = SystemClock.uptimeMillis()
             val dt = (now - lastTick).coerceIn(1, 50) / 1000f
             lastTick = now
@@ -345,7 +400,8 @@ class Mapper(
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
         joyState = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
-        if (mode == "corner") onCursor(false, cx, cy)
+        if (cornerCursor) onCursor(false, cx, cy)
+        cornerCursor = false; handState = 0
         mode = "normal"
         inj.upAll()
     }
