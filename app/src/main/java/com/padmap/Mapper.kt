@@ -24,6 +24,10 @@ class Mapper(
     private val log: (String) -> Unit = {},
 ) {
     private val ranges = absInfo
+    /** Cò có trục độ nhấn hoạt động (thì bỏ qua tín hiệu nút của cò đó). */
+    private val triggerAxes: Set<String> = cfg.axisCodes.filter { (code, name) ->
+        (name == "lt" || name == "rt") && absInfo.containsKey(code)
+    }.values.toSet()
     private val pressed = HashSet<String>()
     private val axis = HashMap<String, Float>()
     private var sticksDirty = false
@@ -32,7 +36,12 @@ class Mapper(
 
     fun onEvent(type: Int, code: Int, value: Int) {
         when (type) {
-            Evdev.EV_KEY -> cfg.buttonCodes[code]?.let { if (value != 2) setButton(it, value != 0) }
+            Evdev.EV_KEY -> cfg.buttonCodes[code]?.let { name ->
+                // LT/RT gửi cả tín hiệu nút lẫn độ nhấn. Có trục độ nhấn thì bỏ qua tín hiệu nút,
+                // nếu không nhả cò sẽ bị tính thành bấm 2 lần.
+                if (name in triggerAxes) return
+                if (value != 2) setButton(name, value != 0)
+            }
             Evdev.EV_ABS -> cfg.axisCodes[code]?.let { name ->
                 if (name == "hatx" || name == "haty") { // D-pad dạng trục: -1 / 0 / 1
                     val (neg, pos) = if (name == "hatx") "dleft" to "dright" else "dup" to "ddown"
@@ -43,7 +52,9 @@ class Mapper(
                 val span = (r[1] - r[0]).toFloat().takeIf { it > 0 } ?: return
                 val t = (value - r[0]) / span // 0..1
                 if (name == "lt" || name == "rt") {
-                    setButton(name, t > cfg.triggerThreshold)
+                    // Bấm khi vượt ngưỡng, chỉ tính nhả khi xuống dưới 60% ngưỡng (chống rung)
+                    val on = if (name in pressed) t > cfg.triggerThreshold * 0.6f else t > cfg.triggerThreshold
+                    setButton(name, on)
                 } else {
                     axis[name] = t * 2f - 1f
                     sticksDirty = true

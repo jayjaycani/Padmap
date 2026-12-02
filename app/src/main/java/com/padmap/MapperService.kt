@@ -21,6 +21,8 @@ class MapperService() : IMapperService.Stub() {
     private val injector by lazy { TouchInjector() }
     private val logLines = ArrayDeque<String>()
     private val lastAbsLogged = HashMap<Int, Int>()
+    /** Mã trục của 2 cần analog: không ghi log (quá nhiều dòng). */
+    @Volatile private var stickCodes: Set<Int> = emptySet()
 
     @Volatile private var running = false
     @Volatile private var callback: ICursorCallback? = null
@@ -58,6 +60,7 @@ class MapperService() : IMapperService.Stub() {
             if (g < 0) log("Cảnh báo: không grab được tay cầm (errno ${-g})")
         }
 
+        stickCodes = cfg.axisCodes.filterValues { it in setOf("lx", "ly", "rx", "ry") }.keys
         val abs = HashMap<Int, IntArray>()
         for (code in cfg.axisCodes.keys) Evdev.absInfo(fd, code)?.let { abs[code] = it }
 
@@ -101,7 +104,7 @@ class MapperService() : IMapperService.Stub() {
     private fun logRaw(t: Int, c: Int, v: Int, abs: Map<Int, IntArray>) {
         when (t) {
             Evdev.EV_KEY -> if (v != 2) log("NÚT  code=$c  ${if (v != 0) "bấm" else "nhả"}")
-            Evdev.EV_ABS -> {
+            Evdev.EV_ABS -> if (c !in stickCodes) {
                 val r = abs[c]
                 val step = if (r != null) ((r[1] - r[0]) / 5).coerceAtLeast(1) else 1
                 val last = lastAbsLogged[c]
