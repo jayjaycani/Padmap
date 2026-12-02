@@ -1,0 +1,330 @@
+package com.padmap
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+
+/**
+ * Màn "Bố trí nút": liệt kê mọi thao tác, gán tổ hợp bằng cách bấm thật trên tay cầm,
+ * thêm thao tác tự tạo (chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, nhấn giữ).
+ */
+class BindingsActivity : Activity() {
+    private lateinit var cfg: JSONObject
+    private lateinit var list: LinearLayout
+
+    // ----- Bắt tổ hợp từ tay cầm -----
+    private var onCombo: ((String) -> Unit)? = null
+    private var waitDialog: AlertDialog? = null
+    private val held = LinkedHashSet<String>()
+    private val gesture = ArrayList<String>()
+
+    /** D-pad lên/phải/xuống chọn chế độ, RT là Dash: không gán được. */
+    private val reserved = mapOf(
+        "dup" to "D-pad ↑ dùng để chọn chế độ Đá thường",
+        "dright" to "D-pad → dùng để chọn chế độ Phạt góc",
+        "ddown" to "D-pad ↓ dùng để chọn chế độ Đá pen",
+        "rt" to "RT đang dùng cho Dash",
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cfg = ConfigStore.load(this)
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
+        val pad = Ui.dp(this, 20f)
+        Ui.fitInsets(root, pad)
+        root.addView(Ui.title(this, "Bố trí nút"))
+        root.addView(Ui.text(this, "Bấm vào một thao tác để gán tổ hợp. Map phím tạm dừng khi ở màn này.", 13f, Ui.MUTED))
+
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(list) }
+        root.addView(scroll, Ui.lp(h = 0, weight = 1f, top = Ui.dp(this, 8f)))
+
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bottom.addView(Ui.button(this, "Mặc định") { confirmReset() }, Ui.lp(w = 0, weight = 1f))
+        bottom.addView(LinearLayout(this), Ui.lp(w = Ui.dp(this, 10f)))
+        bottom.addView(Ui.button(this, "+ Thêm thao tác", primary = true) { addCustom() }, Ui.lp(w = 0, weight = 1f))
+        root.addView(bottom, Ui.lp(top = Ui.dp(this, 10f)))
+
+        setContentView(root)
+        render()
+    }
+
+    private fun save() = ConfigStore.save(this, cfg)
+
+    // ---------- Danh sách ----------
+
+    private fun render() {
+        list.removeAllViews()
+        val acts = ConfigStore.actions(cfg)
+        val groups = LinkedHashMap<String, MutableList<JSONObject>>()
+        for (i in 0 until acts.length()) {
+            val a = acts.getJSONObject(i)
+            groups.getOrPut(a.optString("group", "Khác")) { ArrayList() }.add(a)
+        }
+        for ((g, items) in groups) {
+            list.addView(Ui.header(this, g))
+            val card = Ui.card(this)
+            items.forEachIndexed { i, a -> card.addView(row(a, i < items.size - 1)) }
+            list.addView(card)
+        }
+        list.addView(Ui.header(this, "Cố định"))
+        val fixed = Ui.card(this)
+        for ((k, v) in listOf(
+            "Cần trái" to "Joystick", "RT" to "Dash (giữ)", "Cần phải" to "Flick skill · tay ảo phạt góc · sút pen",
+            "D-pad ↑ → ↓" to "Chọn chế độ: thường · phạt góc · pen", "LT (phạt góc)" to "Bật / tắt con trỏ",
+        )) fixed.addView(infoRow(k, v))
+        list.addView(fixed)
+    }
+
+    private fun describe(a: JSONObject): String {
+        val custom = a.optBoolean("custom", false)
+        val kind = when (a.optString("dir", "tap")) {
+            "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
+            "to" -> "Vuốt từ A tới B"; else -> "Chạm (giữ nút = giữ tay)"
+        }
+        return if (custom) "Tự tạo · $kind" else kind
+    }
+
+    private fun row(a: JSONObject, divider: Boolean) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = Ui.dp(context, 58f)
+        val p = Ui.dp(context, 14f)
+        setPadding(p, Ui.dp(context, 8f), p, Ui.dp(context, 8f))
+        if (divider) background = android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.ColorDrawable(Ui.LINE),
+            android.graphics.drawable.ColorDrawable(Ui.CARD))).apply { setLayerInset(1, 0, 0, 0, 1) }
+
+        val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        left.addView(Ui.text(context, a.optString("name", "?"), 15f))
+        left.addView(Ui.text(context, describe(a), 12f, Ui.MUTED))
+        addView(left, Ui.lp(w = 0, weight = 1f))
+
+        val right = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val combos = ConfigStore.combos(a)
+        if (combos.isEmpty()) right.addView(Ui.chip(context, "+ Gán", dashed = true))
+        else combos.forEachIndexed { i, c ->
+            if (i > 0) right.addView(Ui.text(context, " hoặc ", 11f, Ui.MUTED))
+            right.addView(Ui.chip(context, ConfigStore.pretty(c)))
+        }
+        addView(right, Ui.lp(w = WRAP_CONTENT))
+        setOnClickListener { edit(a) }
+    }
+
+    private fun infoRow(k: String, v: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        val p = Ui.dp(context, 14f)
+        setPadding(p, Ui.dp(context, 10f), p, Ui.dp(context, 10f))
+        addView(Ui.text(context, k, 14f, Ui.ACCENT, true), Ui.lp(w = Ui.dp(context, 110f)))
+        addView(Ui.text(context, v, 14f, Ui.MUTED), Ui.lp(w = 0, weight = 1f))
+    }
+
+    // ---------- Sửa một thao tác ----------
+
+    private fun edit(a: JSONObject) {
+        val custom = a.optBoolean("custom", false)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(context, 20f); setPadding(p, Ui.dp(context, 8f), p, 0)
+        }
+        var nameField: EditText? = null
+        var kindGroup: RadioGroup? = null
+        val kinds = listOf("tap" to "Chạm / giữ", "up" to "Vuốt lên", "down" to "Vuốt xuống",
+            "left" to "Vuốt trái", "right" to "Vuốt phải", "to" to "Vuốt từ A tới B")
+
+        if (custom) {
+            nameField = EditText(this).apply {
+                setText(a.optString("name")); inputType = InputType.TYPE_CLASS_TEXT; hint = "Tên thao tác"
+            }
+            box.addView(Ui.text(this, "Tên", 13f, Ui.MUTED)); box.addView(nameField)
+            box.addView(Ui.text(this, "Kiểu chạm", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
+            val rg = RadioGroup(this)
+            val cur = a.optString("dir", "tap")
+            kinds.forEachIndexed { i, kind ->
+                val rb = RadioButton(this)
+                rb.text = kind.second
+                rb.id = 1000 + i
+                rg.addView(rb)
+                if (cur == kind.first) rg.check(rb.id)
+            }
+            kindGroup = rg
+            box.addView(rg)
+            box.addView(Ui.text(this, "Vị trí chạm: chỉnh ở màn \"Chỉnh vị trí\".", 12f, Ui.MUTED))
+        }
+
+        box.addView(Ui.text(this, "Tổ hợp nút", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, Ui.dp(context, 4f)) })
+        val comboBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(comboBox)
+
+        fun refreshCombos() {
+            comboBox.removeAllViews()
+            val combos = ConfigStore.combos(a)
+            if (combos.isEmpty()) comboBox.addView(Ui.text(this, "Chưa gán", 14f, Ui.MUTED))
+            for (c in combos) {
+                comboBox.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    addView(Ui.chip(context, ConfigStore.pretty(c)), Ui.lp(w = WRAP_CONTENT))
+                    addView(LinearLayout(context), Ui.lp(w = 0, weight = 1f))
+                    addView(TextView(context).apply {
+                        text = "Bỏ"; setTextColor(Ui.ACCENT); textSize = 14f
+                        setPadding(Ui.dp(context, 16f), Ui.dp(context, 12f), 0, Ui.dp(context, 12f))
+                        setOnClickListener { ConfigStore.setCombos(a, ConfigStore.combos(a) - c); save(); refreshCombos() }
+                    })
+                })
+            }
+        }
+        refreshCombos()
+        box.addView(Ui.button(this, "+ Bấm tổ hợp trên tay cầm") {
+            capture { combo -> assign(a, combo) { refreshCombos() } }
+        }, Ui.lp(top = Ui.dp(this, 8f)))
+        box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 12f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
+
+        val b = AlertDialog.Builder(this)
+            .setTitle(a.optString("name"))
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Xong") { _, _ ->
+                if (custom) {
+                    nameField?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { a.put("name", it) }
+                    val checked = kindGroup?.checkedRadioButtonId ?: -1
+                    if (checked >= 1000) a.put("dir", kinds[checked - 1000].first)
+                }
+                save(); render()
+            }
+        if (custom) b.setNeutralButton("Xóa thao tác") { _, _ -> removeAction(a) }
+        b.show()
+    }
+
+    /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
+    private fun assign(a: JSONObject, combo: String, done: () -> Unit) {
+        combo.split("+").firstOrNull { it in reserved }?.let { toast(reserved[it]!!); return }
+        if (combo in ConfigStore.combos(a)) { done(); return }
+        val acts = ConfigStore.actions(cfg)
+        val owner = (0 until acts.length()).map { acts.getJSONObject(it) }
+            .firstOrNull { it !== a && combo in ConfigStore.combos(it) }
+        val doIt = {
+            owner?.let { ConfigStore.setCombos(it, ConfigStore.combos(it) - combo) }
+            ConfigStore.setCombos(a, ConfigStore.combos(a) + combo)
+            save(); done(); render()
+        }
+        if (owner == null) doIt()
+        else AlertDialog.Builder(this)
+            .setTitle("Tổ hợp đã được dùng")
+            .setMessage("${ConfigStore.pretty(combo)} đang dùng cho \"${owner.optString("name")}\". Chuyển sang thao tác này?")
+            .setPositiveButton("Chuyển") { _, _ -> doIt() }
+            .setNegativeButton("Thôi", null)
+            .show()
+    }
+
+    private fun removeAction(a: JSONObject) {
+        val acts = ConfigStore.actions(cfg)
+        for (i in acts.length() - 1 downTo 0) if (acts.getJSONObject(i) === a) acts.remove(i)
+        cfg.optJSONObject("pos")?.let { pos -> a.optString("at").takeIf { it.startsWith("c") }?.let { pos.remove(it) }
+            a.optString("to").takeIf { it.startsWith("c") }?.let { pos.remove(it) } }
+        save(); render()
+    }
+
+    private fun addCustom() {
+        val acts = ConfigStore.actions(cfg)
+        val n = (0 until acts.length()).count { acts.getJSONObject(it).optBoolean("custom", false) } + 1
+        val id = "c" + System.currentTimeMillis().toString(36)
+        val pos = cfg.optJSONObject("pos") ?: JSONObject().also { cfg.put("pos", it) }
+        pos.put(id, org.json.JSONArray(listOf(0.5, 0.5)))
+        pos.put(id + "_to", org.json.JSONArray(listOf(0.6, 0.5)))
+        val a = JSONObject().put("id", id).put("name", "Thao tác $n").put("group", "Tự tạo").put("custom", true)
+            .put("mode", "all").put("at", id).put("to", id + "_to").put("dir", "tap").put("combos", org.json.JSONArray())
+        acts.put(a); save(); render(); edit(a)
+    }
+
+    private fun confirmReset() {
+        AlertDialog.Builder(this)
+            .setTitle("Khôi phục bộ phím mặc định?")
+            .setMessage("Các tổ hợp đã gán và thao tác tự tạo sẽ bị thay bằng bộ phím eFootball mặc định. Vị trí các điểm giữ nguyên.")
+            .setPositiveButton("Khôi phục") { _, _ ->
+                cfg.put("actions", JSONObject(Config.DEFAULT).getJSONArray("actions"))
+                save(); render()
+            }
+            .setNegativeButton("Thôi", null).show()
+    }
+
+    // ---------- Đọc tay cầm ----------
+
+    private fun capture(cb: (String) -> Unit) {
+        onCombo = cb; held.clear(); gesture.clear()
+        waitDialog = AlertDialog.Builder(this)
+            .setTitle("Bấm trên tay cầm")
+            .setMessage("Bấm một nút, hoặc giữ nút phụ rồi bấm nút chính…")
+            .setNegativeButton("Hủy") { _, _ -> onCombo = null }
+            .setOnCancelListener { onCombo = null }
+            .show()
+    }
+
+    private fun press(n: String) {
+        if (held.add(n)) gesture.add(n)
+    }
+
+    private fun release(n: String) {
+        held.remove(n)
+        val cb = onCombo
+        if (cb != null && gesture.isNotEmpty()) {
+            val combo = if (gesture.size == 1) gesture[0] else gesture.first() + "+" + gesture.last()
+            gesture.clear()
+            onCombo = null
+            waitDialog?.dismiss(); waitDialog = null
+            cb(combo)
+        }
+        if (held.isEmpty()) gesture.clear()
+    }
+
+    private fun keyName(code: Int): String? = when (code) {
+        KeyEvent.KEYCODE_BUTTON_A -> "a"; KeyEvent.KEYCODE_BUTTON_B -> "b"
+        KeyEvent.KEYCODE_BUTTON_X -> "x"; KeyEvent.KEYCODE_BUTTON_Y -> "y"
+        KeyEvent.KEYCODE_BUTTON_L1 -> "lb"; KeyEvent.KEYCODE_BUTTON_R1 -> "rb"
+        KeyEvent.KEYCODE_BUTTON_L2 -> "lt"; KeyEvent.KEYCODE_BUTTON_R2 -> "rt"
+        KeyEvent.KEYCODE_BUTTON_THUMBL -> "l3"; KeyEvent.KEYCODE_BUTTON_THUMBR -> "r3"
+        KeyEvent.KEYCODE_BUTTON_SELECT -> "select"; KeyEvent.KEYCODE_BUTTON_START -> "start"
+        KeyEvent.KEYCODE_DPAD_UP -> "dup"; KeyEvent.KEYCODE_DPAD_DOWN -> "ddown"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "dleft"; KeyEvent.KEYCODE_DPAD_RIGHT -> "dright"
+        else -> null
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        val fromPad = e.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+            e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+        val n = keyName(e.keyCode)
+        // Phím D-pad của điện thoại/bàn phím thì để mặc định; nút tay cầm thì giữ lại (B không thành Back)
+        if (n == null || (n.startsWith("d") && !fromPad)) return super.dispatchKeyEvent(e)
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(n)
+        else if (e.action == KeyEvent.ACTION_UP) release(n)
+        return true
+    }
+
+    private var ltOn = false
+    private var rtOn = false
+
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return super.dispatchGenericMotionEvent(e)
+        val lt = maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))
+        val rt = maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
+        if (!ltOn && lt > 0.5f) { ltOn = true; press("lt") } else if (ltOn && lt < 0.3f) { ltOn = false; release("lt") }
+        if (!rtOn && rt > 0.5f) { rtOn = true; press("rt") } else if (rtOn && rt < 0.3f) { rtOn = false; release("rt") }
+        return true
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}

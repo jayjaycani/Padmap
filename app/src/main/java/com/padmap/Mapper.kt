@@ -9,7 +9,7 @@ import kotlin.math.min
  * Logic map phím. Mọi hàm chạy trên cùng một HandlerThread nên không cần khóa.
  *
  * Pointer id: 0 = joystick, 1 = giữ Dash, 2 = flick skill, 3..9 = nút hành động,
- * 10 = chạm nhanh modTap, 11 = ngón kéo của con trỏ (chế độ phạt góc).
+ * 11 = ngón kéo của con trỏ (chế độ phạt góc).
  *
  * Chế độ (chọn bằng D-pad): normal = đá bình thường, corner = phạt góc, penalty = đá pen (chưa làm).
  */
@@ -101,7 +101,8 @@ class Mapper(
             if (down) dashDown() else dashUp()
         }
         if (name in cfg.modifiers) {
-            if (down) { modUsed.remove(name); onModifierPressed() } else onModifierReleased(name)
+            if (down) { modUsed.remove(name); onModifierPressed() }
+            else if (name in cfg.soloOnRelease) onModifierReleased(name)
         }
         if (name in cfg.faceButtons) {
             if (down) onFacePressed(name) else onFaceReleased(name)
@@ -112,7 +113,8 @@ class Mapper(
 
     private inner class Act(val button: String, var binding: Binding, val pid: Int) {
         val start = SystemClock.uptimeMillis()
-        val c = cfg.point(binding.target)
+        val c = binding.action.at
+        val v get() = binding.action.vec
     }
 
     private val acts = HashMap<String, Act>()
@@ -121,27 +123,30 @@ class Mapper(
 
     private val modUsed = HashSet<String>()
 
+    private fun inMode(b: Binding) = b.action.mode == "all" || b.action.mode == mode
+
     private fun resolve(button: String): Binding? {
-        val withMod = cfg.bindings.firstOrNull { it.button == button && it.mod != null && it.mod in pressed }
+        val withMod = cfg.bindings.firstOrNull { it.button == button && it.mod != null && it.mod in pressed && inMode(it) }
         if (withMod != null) { modUsed.add(withMod.mod!!); return withMod }
-        return cfg.bindings.firstOrNull { it.button == button && it.mod == null }
+        return cfg.bindings.firstOrNull { it.button == button && it.mod == null && inMode(it) }
     }
 
-    /** Nhả modifier mà chưa dùng cho tổ hợp nào -> chạm nhanh vào vị trí modTap (vd: LT -> giữa joystick). */
+    /** Nhả nút giữ kèm (LB, LT…) mà chưa dùng cho tổ hợp nào -> chạy thao tác gán cho nút đó bấm riêng. */
     private fun onModifierReleased(name: String) {
-        val target = cfg.modTap[name] ?: return
         if (name in modUsed) { modUsed.remove(name); return }
-        val p = cfg.point(target)
-        inj.down(10, p[0], p[1])
-        h.postDelayed({ inj.up(10) }, 60)
+        val b = cfg.bindings.firstOrNull { it.button == name && it.mod == null && inMode(it) } ?: return
+        quickAct(b.action)
     }
 
-    private fun dirVec(dir: String): FloatArray = when (dir) {
-        "up" -> floatArrayOf(0f, -1f)
-        "down" -> floatArrayOf(0f, 1f)
-        "left" -> floatArrayOf(-1f, 0f)
-        "right" -> floatArrayOf(1f, 0f)
-        else -> floatArrayOf(0f, 0f)
+    /** Chạm nhanh (hoặc vuốt nhanh nếu có hướng) rồi nhấc tay. */
+    private fun quickAct(a: ActionDef) {
+        val pid = allocPid() ?: return
+        inj.down(pid, a.at[0], a.at[1])
+        val moving = a.vec[0] != 0f || a.vec[1] != 0f
+        if (moving) for (i in 1..4) {
+            h.postDelayed({ inj.move(pid, a.at[0] + a.vec[0] * i / 4, a.at[1] + a.vec[1] * i / 4) }, 10L * i)
+        }
+        h.postDelayed({ inj.up(pid); busyPids.remove(pid) }, if (moving) 48 else 60)
     }
 
     private fun allocPid(): Int? = (3..9).firstOrNull { it !in busyPids }?.also { busyPids.add(it) }
@@ -167,11 +172,11 @@ class Mapper(
     /** Nhả nút: vuốt nốt quãng còn lại rồi nhấc tay. Bấm nhanh = vuốt nhanh. */
     private fun finishAct(a: Act) {
         acts.remove(a.button)
-        val d = dirVec(a.binding.dir)
-        if (d[0] == 0f && d[1] == 0f) {
+        val v = a.v
+        if (v[0] == 0f && v[1] == 0f) {
             inj.up(a.pid); busyPids.remove(a.pid); return
         }
-        inj.move(a.pid, a.c[0] + d[0] * cfg.swipeDist, a.c[1] + d[1] * cfg.swipeDist)
+        inj.move(a.pid, a.c[0] + v[0], a.c[1] + v[1])
         h.postDelayed({ inj.up(a.pid); busyPids.remove(a.pid) }, 8)
     }
 
@@ -182,7 +187,7 @@ class Mapper(
             if (a.binding.mod != null || now - a.start > cfg.graceMs) continue
             val nb = resolve(a.button) ?: continue
             if (nb == a.binding) continue
-            if (nb.target == a.binding.target) {
+            if (nb.action.at.contentEquals(a.binding.action.at)) {
                 a.binding = nb
             } else {
                 acts.remove(a.button)
@@ -197,10 +202,10 @@ class Mapper(
             val now = SystemClock.uptimeMillis()
             var any = false
             for (a in acts.values) {
-                val d = dirVec(a.binding.dir)
-                if (d[0] == 0f && d[1] == 0f) continue
+                val v = a.v
+                if (v[0] == 0f && v[1] == 0f) continue
                 val p = min(1f, (now - a.start).toFloat() / cfg.swipeTimeMs.coerceAtLeast(1))
-                inj.move(a.pid, a.c[0] + d[0] * cfg.swipeDist * p, a.c[1] + d[1] * cfg.swipeDist * p)
+                inj.move(a.pid, a.c[0] + v[0] * p, a.c[1] + v[1] * p)
                 if (p < 1f) any = true
             }
             if (any) h.postDelayed(this, 8) else ticking = false

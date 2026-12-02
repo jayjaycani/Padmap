@@ -2,7 +2,18 @@ package com.padmap
 
 import org.json.JSONObject
 
-data class Binding(val button: String, val mod: String?, val target: String, val dir: String)
+/** Một thao tác đã quy ra pixel: chạm/vuốt từ [at] theo vector [vec] (0 = chạm). */
+class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mode: String)
+
+/** Một tổ hợp nút -> thao tác. mod = nút giữ kèm (RB, LB, LT…), null nếu bấm riêng. */
+data class Binding(val button: String, val mod: String?, val action: ActionDef)
+
+/** Hướng vuốt theo tên. */
+fun dirOf(d: String): FloatArray = when (d) {
+    "up" -> floatArrayOf(0f, -1f); "down" -> floatArrayOf(0f, 1f)
+    "left" -> floatArrayOf(-1f, 0f); "right" -> floatArrayOf(1f, 0f)
+    else -> floatArrayOf(0f, 0f)
+}
 
 class Config(json: String) {
     val raw = JSONObject(json)
@@ -58,34 +69,48 @@ class Config(json: String) {
     val penReleaseRatio = raw.optDouble("penReleaseRatio", 0.6).toFloat()
     val dashButton: String = raw.optString("dashButton", "rt")
 
-    val bindings: List<Binding> = raw.getJSONArray("bindings").let { arr ->
-        (0 until arr.length()).map {
-            val b = arr.getJSONObject(it)
-            Binding(
-                b.getString("button"),
-                b.optString("mod", "").ifEmpty { null },
-                b.getString("target"),
-                b.optString("dir", "tap"),
-            )
+    /**
+     * Danh sách thao tác (người dùng xem và sửa được trong màn Bố trí nút):
+     * {id, name, group, mode, at: "tên điểm", dir: tap|up|down|left|right|to, to: "tên điểm", combos: ["a","rb+a"]}
+     */
+    val bindings: List<Binding> = run {
+        val arr = raw.optJSONArray("actions") ?: return@run emptyList()
+        val out = ArrayList<Binding>()
+        for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            val at = try { point(a.getString("at")) } catch (_: Exception) { continue }
+            val dir = a.optString("dir", "tap")
+            val vec = if (dir == "to") {
+                val t = try { point(a.getString("to")) } catch (_: Exception) { at }
+                floatArrayOf(t[0] - at[0], t[1] - at[1])
+            } else dirOf(dir).let { floatArrayOf(it[0] * swipeDist, it[1] * swipeDist) }
+            val def = ActionDef(a.optString("id", "a$i"), at, vec, a.optString("mode", "all"))
+            val combos = a.optJSONArray("combos") ?: continue
+            for (c in 0 until combos.length()) {
+                val parts = combos.getString(c).split("+").map { it.trim() }.filter { it.isNotEmpty() }
+                when (parts.size) {
+                    1 -> out.add(Binding(parts[0], null, def))
+                    2 -> out.add(Binding(parts[1], parts[0], def))
+                }
+            }
         }
+        out
     }
-    /** Modifier bấm riêng (không kèm nút nào) thì chạm vào vị trí này. */
-    val modTap: Map<String, String> = raw.optJSONObject("modTap")?.let { o ->
-        o.keys().asSequence().associateWith { o.getString(it) }
-    } ?: emptyMap()
     val modifiers: Set<String> = bindings.mapNotNull { it.mod }.toSet()
-    val faceButtons: Set<String> = bindings.map { it.button }.toSet()
+    /** Nút bấm riêng mà cũng là nút giữ kèm: chỉ chạy lúc nhả nếu không dùng cho tổ hợp. */
+    val soloOnRelease: Set<String> = bindings.filter { it.mod == null && it.button in modifiers }.map { it.button }.toSet()
+    val faceButtons: Set<String> = bindings.map { it.button }.toSet() - soloOnRelease
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 15
+        const val VERSION = 16
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
             if (cur == null || saved < 2) return DEFAULT
             return try {
                 val j = JSONObject(cur)
-                val d = JSONObject(DEFAULT)
+                val d = JSONObject(DEFAULT_OLD)
                 if (saved < 3) {
                     j.put("joystickRadius", 0.16); j.put("joyStartDelayMs", 30)
                 }
@@ -155,11 +180,44 @@ class Config(json: String) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     j.put("aimRadiusY", d.get("aimRadiusY"))
                 }
+                if (saved < 16) toActions(j)
                 j.toString(2)
             } catch (_: Exception) { DEFAULT }
         }
 
-        val DEFAULT = """
+        private val TARGET_NAME = mapOf("pass" to "Chuyền", "through" to "Chọc khe", "shoot" to "Sút")
+        private val DIR_NAME = linkedMapOf("tap" to "Chạm", "up" to "Vuốt lên", "down" to "Vuốt xuống",
+            "left" to "Vuốt trái", "right" to "Vuốt phải")
+
+        /** Chuyển kiểu cũ (bindings + modTap) sang danh sách thao tác, giữ nguyên tổ hợp đã gán. */
+        fun toActions(j: JSONObject) {
+            if (j.has("actions")) return
+            val combos = LinkedHashMap<String, MutableList<String>>()
+            j.optJSONArray("bindings")?.let { b ->
+                for (i in 0 until b.length()) {
+                    val o = b.getJSONObject(i)
+                    val t = o.getString("target"); if (t !in TARGET_NAME) continue
+                    val key = t + "_" + o.optString("dir", "tap")
+                    val mod = o.optString("mod", "")
+                    combos.getOrPut(key) { ArrayList() }.add(if (mod.isEmpty()) o.getString("button") else "$mod+${o.getString("button")}")
+                }
+            }
+            val mt = j.optJSONObject("modTap")
+            mt?.optString("lb", "")?.takeIf { it == "pass" }?.let { combos.getOrPut("pass_tap") { ArrayList() }.add("lb") }
+            val actions = org.json.JSONArray()
+            for ((t, tn) in TARGET_NAME) for ((d, dn) in DIR_NAME) {
+                actions.put(JSONObject().put("id", "${t}_$d").put("name", "$tn · $dn").put("group", tn)
+                    .put("mode", "all").put("at", t).put("dir", d)
+                    .put("combos", org.json.JSONArray(combos["${t}_$d"] ?: emptyList<String>())))
+            }
+            val jt = if (mt?.optString("lt", "") == "joystick") listOf("lt") else emptyList()
+            actions.put(JSONObject().put("id", "joy_tap").put("name", "Chạm giữa joystick").put("group", "Khác")
+                .put("mode", "all").put("at", "joystick").put("dir", "tap").put("combos", org.json.JSONArray(jt)))
+            j.put("actions", actions)
+            j.remove("bindings"); j.remove("modTap")
+        }
+
+        private val DEFAULT_OLD = """
 {
   "deviceName": "GameSir",
   "grab": true,
@@ -221,5 +279,8 @@ class Config(json: String) {
   ]
 }
 """.trimIndent()
+
+        /** Cấu hình mặc định = bộ phím eFootball, dưới dạng danh sách thao tác. */
+        val DEFAULT: String by lazy { JSONObject(DEFAULT_OLD).also { toActions(it) }.toString(2) }
     }
 }

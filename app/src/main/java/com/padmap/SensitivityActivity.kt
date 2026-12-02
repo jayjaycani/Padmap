@@ -1,0 +1,117 @@
+package com.padmap
+
+import android.app.Activity
+import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/** Màn "Độ nhạy": thanh kéo cho các thông số chính, thay cho sửa JSON. */
+class SensitivityActivity : Activity() {
+    private lateinit var cfg: JSONObject
+
+    /** key, tên, min, max, bước, đơn vị ("%" = tỉ lệ màn hình, "ms"), mặc định, giải thích */
+    private class Item(val key: String, val name: String, val min: Double, val max: Double, val step: Double,
+                       val unit: String, val def: Double, val hint: String)
+
+    private val groups = listOf(
+        "Joystick (cần trái)" to listOf(
+            Item("joystickRadius", "Biên độ", 0.05, 0.30, 0.01, "%", 0.16, "Kéo xa hơn = cầu thủ chạy nhanh hơn khi gạt hết cỡ"),
+            Item("joySmoothMs", "Độ mượt", 0.0, 200.0, 10.0, "ms", 60.0, "Cao hơn = đỡ bị hiểu nhầm là flick sau khi chuyền"),
+            Item("deadzone", "Vùng chết", 0.05, 0.40, 0.01, "%", 0.15, "Tăng nếu cần bị trôi khi để yên"),
+        ),
+        "Vuốt bằng nút" to listOf(
+            Item("swipeDist", "Độ dài vuốt", 0.05, 0.30, 0.01, "%", 0.12, "Độ dài các cú vuốt chuyền, sút, chọc khe"),
+            Item("swipeTimeMs", "Thời gian vuốt hết", 50.0, 800.0, 10.0, "ms", 300.0, "Giữ nút bằng chừng này thì vuốt hết quãng"),
+        ),
+        "Flick skill (cần phải)" to listOf(
+            Item("flickDist", "Độ dài flick", 0.05, 0.40, 0.01, "%", 0.20, "Dài hơn nếu game không nhận flick"),
+            Item("flickTimeMs", "Thời gian flick", 20.0, 300.0, 10.0, "ms", 120.0, "Thấp hơn = flick nhanh và gắt hơn"),
+        ),
+        "Phạt góc" to listOf(
+            Item("aimRadiusX", "Biên độ ngang", 0.05, 0.50, 0.01, "%", 0.30, "Gạt hết cỡ phải đủ để thanh lực đầy"),
+            Item("aimRadiusY", "Biên độ dọc", 0.10, 0.70, 0.01, "%", 0.45, ""),
+            Item("cursorSpeed", "Tốc độ con trỏ", 0.3, 4.0, 0.1, "x", 1.5, ""),
+        ),
+        "Đá pen" to listOf(
+            Item("penRadiusX", "Biên độ ngang", 0.10, 0.70, 0.01, "%", 0.30, "Độ dài vạch ngắm khi đẩy cần hết cỡ"),
+            Item("penRadiusY", "Biên độ dọc", 0.10, 0.80, 0.01, "%", 0.50, ""),
+            Item("penFlickExtra", "Đoạn lướt khi thả", 0.0, 0.40, 0.01, "%", 0.15, "Tăng nếu cú sút còn yếu"),
+            Item("penReleaseRatio", "Độ nhạy buông cần", 0.2, 0.9, 0.05, "x", 0.6, "Thấp hơn = phải buông hẳn mới sút"),
+        ),
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cfg = ConfigStore.load(this)
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
+        Ui.fitInsets(root, Ui.dp(this, 20f))
+        root.addView(Ui.title(this, "Độ nhạy"))
+        root.addView(Ui.text(this, "Thay đổi được lưu ngay và áp dụng khi PadMap đang chạy.", 13f, Ui.MUTED))
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for ((g, items) in groups) {
+            body.addView(Ui.header(this, g))
+            val card = Ui.card(this)
+            for (it in items) card.addView(slider(it))
+            body.addView(card)
+        }
+        root.addView(ScrollView(this).apply { addView(body) }, Ui.lp(h = 0, weight = 1f, top = Ui.dp(this, 8f)))
+
+        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bottom.addView(Ui.button(this, "Mặc định") {
+            for ((_, items) in groups) for (it in items) cfg.put(it.key, it.def)
+            ConfigStore.save(this, cfg); recreate()
+        }, Ui.lp(w = 0, weight = 1f))
+        bottom.addView(LinearLayout(this), Ui.lp(w = Ui.dp(this, 10f)))
+        bottom.addView(Ui.button(this, "Xong", primary = true) { finish() }, Ui.lp(w = 0, weight = 1f))
+        root.addView(bottom, Ui.lp(top = Ui.dp(this, 10f)))
+        setContentView(root)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ConfigStore.save(this, cfg)
+        Thread { Bridge.reload(this) }.start()
+    }
+
+    private fun format(it: Item, v: Double): String = when (it.unit) {
+        "%" -> "${(v * 100).roundToInt()}%"
+        "ms" -> "${v.roundToInt()} ms"
+        else -> String.format("%.2fx", v)
+    }
+
+    private fun slider(it: Item) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val p = Ui.dp(context, 14f)
+        setPadding(p, Ui.dp(context, 10f), p, Ui.dp(context, 10f))
+        val steps = ((it.max - it.min) / it.step).roundToInt()
+        val cur = cfg.optDouble(it.key, it.def).coerceIn(it.min, it.max)
+
+        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(Ui.text(context, it.name, 15f), Ui.lp(w = 0, weight = 1f))
+        val value: TextView = Ui.text(context, format(it, cur), 14f, Ui.ACCENT, true)
+        top.addView(value, Ui.lp(w = android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(top)
+
+        addView(SeekBar(context).apply {
+            max = steps
+            progress = ((cur - it.min) / it.step).roundToInt()
+            contentDescription = it.name
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, prog: Int, fromUser: Boolean) {
+                    val v = Math.round((it.min + prog * it.step) * 1000) / 1000.0
+                    cfg.put(it.key, v)
+                    value.text = format(it, v)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        }, Ui.lp(top = Ui.dp(context, 4f)))
+        if (it.hint.isNotEmpty()) addView(Ui.text(context, it.hint, 12f, Ui.MUTED))
+    }
+}

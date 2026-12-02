@@ -42,12 +42,16 @@ class OverlayService : Service() {
         if (Settings.canDrawOverlays(this)) addCursorView()
     }
 
+    private val layoutEditor by lazy { LayoutEditor(this) }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (cursorView == null && Settings.canDrawOverlays(this)) addCursorView()
+        if (intent?.action == ACTION_EDIT && Settings.canDrawOverlays(this)) layoutEditor.showFloater()
         return START_STICKY
     }
 
     override fun onDestroy() {
+        layoutEditor.hideAll()
         instance = null
         cursorView?.let { runCatching { wm.removeView(it) } }
         cursorView = null
@@ -106,6 +110,7 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_EDIT = "com.padmap.EDIT_LAYOUT"
         @Volatile var instance: OverlayService? = null
         private val main = Handler(Looper.getMainLooper())
 

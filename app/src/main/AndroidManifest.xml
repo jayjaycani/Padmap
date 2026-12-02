@@ -20,6 +20,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".BindingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".SensitivityActivity" android:exported="false" />
+
         <service
             android:name=".OverlayService"
             android:exported="false"

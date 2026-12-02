@@ -29,7 +29,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 class MainActivity : Activity() {
-    private var svc: IMapperService? = null
+    private var svc: IMapperService?
+        get() = Bridge.svc
+        set(v) { Bridge.svc = v }
     private val ui = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("padmap", MODE_PRIVATE) }
     private lateinit var status: TextView
@@ -80,19 +82,17 @@ class MainActivity : Activity() {
         fun row(vararg b: Button) = LinearLayout(this).apply {
             for (x in b) addView(x, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
-        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { call { it.stop(); "Đã dừng." } }))
+        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { Bridge.running = false; call { it.stop(); "Đã dừng." } }))
         root.addView(row(btn("Xem mã nút") { toggleLog() }, btn("Thiết bị") { call { it.listDevices() } }, btn("Tắt hẳn") { killService() }))
+        root.addView(row(
+            btn("Bố trí nút") { openBindings() },
+            btn("Chỉnh vị trí") { openLayoutEditor() },
+            btn("Độ nhạy") { startActivity(Intent(this, SensitivityActivity::class.java)) },
+        ))
 
         editor = EditText(this).apply {
             typeface = Typeface.MONOSPACE; textSize = 12f
-            // Nâng cấu hình đã lưu lên bản mới
-            val saved = prefs.getInt("cfgVersion", 0)
-            if (saved < Config.VERSION) {
-                val cur = prefs.getString("config", null)
-                val upgraded = Config.upgrade(cur, saved)
-                prefs.edit().putString("config", upgraded).putInt("cfgVersion", Config.VERSION).apply()
-            }
-            setText(prefs.getString("config", null) ?: Config.DEFAULT)
+            setText(ConfigStore.loadText(this@MainActivity))
             setHorizontallyScrolling(true)
             visibility = View.GONE
         }
@@ -130,6 +130,38 @@ class MainActivity : Activity() {
         if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Màn khác có thể vừa sửa cấu hình: hiện bản mới, và nạp lại nếu đang chạy
+        if (::editor.isInitialized) editor.setText(ConfigStore.loadText(this))
+        if (prefs.getBoolean("resumeAfterEdit", false)) {
+            prefs.edit().putBoolean("resumeAfterEdit", false).apply()
+            Bridge.running = true
+            Thread { Bridge.reload(this)?.let { setStatus(it) } }.start()
+        }
+    }
+
+    /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */
+    private fun openBindings() {
+        val s = svc
+        if (s != null && Bridge.running) {
+            prefs.edit().putBoolean("resumeAfterEdit", true).apply()
+            Bridge.running = false
+            Thread { try { s.stop() } catch (_: Throwable) {} }.start()
+        }
+        startActivity(Intent(this, BindingsActivity::class.java))
+    }
+
+    private fun openLayoutEditor() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            setStatus("Bật 'Hiển thị trên ứng dụng khác' cho PadMap rồi bấm lại 'Chỉnh vị trí'.")
+            return
+        }
+        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
+        setStatus("Mở game, rồi bấm nút ✎ màu cam nổi trên màn hình để chỉnh vị trí các điểm.")
+    }
+
     override fun onDestroy() {
         Shizuku.removeRequestPermissionResultListener(permListener)
         polling = false
@@ -151,6 +183,7 @@ class MainActivity : Activity() {
         try { Shizuku.unbindUserService(args, conn, true) } catch (_: Throwable) {}
         stopService(Intent(this, OverlayService::class.java))
         svc = null
+        Bridge.running = false
         setStatus("Đã tắt service.")
     }
 
@@ -164,11 +197,9 @@ class MainActivity : Activity() {
 
     private fun run() {
         val text = editor.text.toString()
-        val json = try { JSONObject(text) } catch (e: Exception) { setStatus("JSON sai: ${e.message}"); return }
-        prefs.edit().putString("config", text).apply()
-        val (w, h) = screenSize()
-        json.put("screenW", max(w, h)) // game chạy ngang
-        json.put("screenH", min(w, h))
+        try { JSONObject(text) } catch (e: Exception) { setStatus("JSON sai: ${e.message}"); return }
+        ConfigStore.saveText(this, text)
+        val prepared = ConfigStore.prepared(this, text)
         // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -179,7 +210,8 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
         }
         try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
-        call { it.setCallback(OverlayService.callback); it.start(json.toString()) }
+        Bridge.running = true
+        call { it.setCallback(OverlayService.callback); it.start(prepared) }
     }
 
     private fun screenSize(): Pair<Int, Int> =
