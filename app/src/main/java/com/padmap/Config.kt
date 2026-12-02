@@ -38,8 +38,8 @@ class Config(json: String) {
     val triggerThreshold = raw.optDouble("triggerThreshold", 0.3).toFloat()
     val graceMs = raw.optLong("graceMs", 40)
     val aimHold: String = raw.optString("aimHold", "lt")
-    val aimRadiusX = raw.optDouble("aimRadiusX", 0.12).toFloat() * screenW
-    val aimRadiusY = raw.optDouble("aimRadiusY", 0.28).toFloat() * screenH
+    val aimRadiusX = raw.optDouble("aimRadiusX", 0.3).toFloat() * screenW
+    val aimRadiusY = raw.optDouble("aimRadiusY", 0.45).toFloat() * screenH
     val cursorToggle: String = raw.optString("cursorToggle", "select")
     val cursorSpeed = raw.optDouble("cursorSpeed", 1.5).toFloat()
     /** Nút D-pad -> chế độ. */
@@ -71,7 +71,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 11
+        const val VERSION = 12
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -99,6 +99,10 @@ class Config(json: String) {
                 if (saved < 5) {
                     j.getJSONObject("pos").put("aim", d.getJSONObject("pos").get("aim"))
                     for (k in listOf("aimRadiusX", "aimRadiusY", "cursorSpeed")) d.opt(k)?.let { j.put(k, it) }
+                }
+                if (saved < 12) {
+                    // Kéo hết cỡ cần phải phải đủ dài để thanh lực phạt góc lên tối đa
+                    j.put("aimRadiusX", d.get("aimRadiusX")); j.put("aimRadiusY", d.get("aimRadiusY"))
                 }
                 if (saved < 11) {
                     // Chỉnh theo video kéo tay: bắt đầu ~(0.67, 0.55), biên độ ngang ~±0.12, dọc ~±0.28
@@ -153,8 +157,8 @@ class Config(json: String) {
     "ck4":      [0.860, 0.622],
     "aim":      [0.670, 0.550]
   },
-  "aimRadiusX": 0.12,
-  "aimRadiusY": 0.28,
+  "aimRadiusX": 0.3,
+  "aimRadiusY": 0.45,
   "modes": {"dup": "normal", "dright": "corner", "ddown": "penalty"},
   "cornerCursorToggle": "lt",
   "cornerTouch": "rt",
