@@ -36,7 +36,6 @@ class BindingsActivity : Activity() {
         "dup" to "D-pad ↑ dùng để chọn chế độ Đá thường",
         "dright" to "D-pad → dùng để chọn chế độ Phạt góc",
         "ddown" to "D-pad ↓ dùng để chọn chế độ Đá pen",
-        "rt" to "RT đang dùng cho Dash",
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +83,7 @@ class BindingsActivity : Activity() {
         list.addView(Ui.header(this, "Cố định"))
         val fixed = Ui.card(this)
         for ((k, v) in listOf(
-            "Cần trái" to "Joystick", "RT" to "Dash (giữ)", "Cần phải" to "Flick skill · tay ảo phạt góc · sút pen",
+            "Cần trái" to "Joystick", "Cần phải" to "Flick skill · tay ảo phạt góc · sút pen",
             "D-pad ↑ → ↓" to "Chọn chế độ: thường · phạt góc · pen", "LT (phạt góc)" to "Bật / tắt con trỏ",
         )) fixed.addView(infoRow(k, v))
         list.addView(fixed)
@@ -96,7 +95,9 @@ class BindingsActivity : Activity() {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
             "to" -> "Vuốt từ A tới B"; else -> "Chạm (giữ nút = giữ tay)"
         }
-        return if (custom) "Tự tạo · $kind" else kind
+        if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy"
+        val own = if (a.has("dist") || a.has("timeMs")) " · độ nhạy riêng" else ""
+        return (if (custom) "Tự tạo · $kind" else kind) + own
     }
 
     private fun row(a: JSONObject, divider: Boolean) = LinearLayout(this).apply {
@@ -194,6 +195,24 @@ class BindingsActivity : Activity() {
         box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 12f, Ui.MUTED)
             .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
 
+        if (a.optString("id") != "dash" && (custom || a.optString("dir", "tap") != "tap")) {
+            box.addView(Ui.text(this, "Độ nhạy riêng", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) })
+            val sens = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(sens)
+            fun buildSens() {
+                sens.removeAllViews()
+                if (a.optString("dir", "tap") != "to")
+                    sens.addView(ownSlider(a, "dist", "swipeDist", "Độ dài vuốt", 0.03, 0.40, 0.01, "%", 0.12))
+                sens.addView(ownSlider(a, "timeMs", "swipeTimeMs", "Thời gian vuốt hết", 30.0, 800.0, 10.0, "ms", 300.0))
+                sens.addView(Ui.button(this, "Về độ nhạy chung") {
+                    a.remove("dist"); a.remove("timeMs"); buildSens()
+                }, Ui.lp(top = Ui.dp(this, 4f)))
+            }
+            buildSens()
+            box.addView(Ui.text(this, "Chưa chỉnh thì thao tác này dùng độ nhạy chung ở màn Độ nhạy.", 12f, Ui.MUTED)
+                .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
+        }
+
         val b = AlertDialog.Builder(this)
             .setTitle(a.optString("name"))
             .setView(ScrollView(this).apply { addView(box) })
@@ -209,9 +228,41 @@ class BindingsActivity : Activity() {
         b.show()
     }
 
+    /** Thanh kéo độ nhạy riêng: chưa kéo thì hiện giá trị chung kèm chữ "(chung)". */
+    private fun ownSlider(a: JSONObject, key: String, globalKey: String, label: String,
+                          min: Double, max: Double, step: Double, unit: String, def: Double) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, Ui.dp(context, 6f), 0, 0)
+            val global = cfg.optDouble(globalKey, def)
+            fun fmt(v: Double) = if (unit == "%") "${Math.round(v * 100)}%" else "${Math.round(v)} ms"
+            fun show(v: Double, own: Boolean) = fmt(v) + if (own) "" else " (chung)"
+            val cur = (if (a.has(key)) a.getDouble(key) else global).coerceIn(min, max)
+            val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            top.addView(Ui.text(context, label, 14f), Ui.lp(w = 0, weight = 1f))
+            val value = Ui.text(context, show(cur, a.has(key)), 14f, Ui.ACCENT, true)
+            top.addView(value, Ui.lp(w = WRAP_CONTENT))
+            addView(top)
+            addView(android.widget.SeekBar(context).apply {
+                this.max = Math.round((max - min) / step).toInt()
+                progress = Math.round((cur - min) / step).toInt()
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        val v = Math.round((min + p * step) * 1000) / 1000.0
+                        if (unit == "ms") a.put(key, v.toLong()) else a.put(key, v)
+                        value.text = show(v, true)
+                    }
+                    override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                    override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+                })
+            })
+        }
+
     /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
     private fun assign(a: JSONObject, combo: String, done: () -> Unit) {
         combo.split("+").firstOrNull { it in reserved }?.let { toast(reserved[it]!!); return }
+        if (a.optString("id") == "dash" && combo.contains("+")) { toast("Dash chỉ gán được 1 nút (giữ nút đó để chạy)"); return }
         if (combo in ConfigStore.combos(a)) { done(); return }
         val acts = ConfigStore.actions(cfg)
         val owner = (0 until acts.length()).map { acts.getJSONObject(it) }
@@ -302,7 +353,8 @@ class BindingsActivity : Activity() {
     private fun release(n: String) {
         held.remove(n)
         val cb = onCombo
-        if (cb != null && gesture.isNotEmpty()) {
+        // Chờ nhả hết mới chốt: cò LT/RT nhả lệch nhịp không làm mất nút còn lại
+        if (cb != null && gesture.isNotEmpty() && held.isEmpty()) {
             val combo = if (gesture.size == 1) gesture[0] else gesture.first() + "+" + gesture.last()
             gesture.clear()
             onCombo = null
@@ -331,6 +383,8 @@ class BindingsActivity : Activity() {
         val n = keyName(e.keyCode) ?: return false
         // Phím D-pad của điện thoại/bàn phím thì để mặc định; nút tay cầm thì giữ lại (B không thành Back)
         if (n.startsWith("d") && !fromPad) return false
+        // Cò LT/RT gửi cả phím lẫn trục: đã có trục thì bỏ phím để khỏi nhả sớm
+        if (n in axisSeen) return true
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(n)
         else if (e.action == KeyEvent.ACTION_UP) release(n)
         return true
@@ -338,6 +392,7 @@ class BindingsActivity : Activity() {
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (handleKey(e)) true else super.dispatchKeyEvent(e)
 
+    private val axisSeen = HashSet<String>()
     private var ltOn = false
     private var rtOn = false
 
@@ -349,6 +404,8 @@ class BindingsActivity : Activity() {
         if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
         val lt = maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
+        if (lt > 0.05f) axisSeen.add("lt")
+        if (rt > 0.05f) axisSeen.add("rt")
         if (!ltOn && lt > 0.5f) { ltOn = true; press("lt") } else if (ltOn && lt < 0.3f) { ltOn = false; release("lt") }
         if (!rtOn && rt > 0.5f) { rtOn = true; press("rt") } else if (rtOn && rt < 0.3f) { rtOn = false; release("rt") }
         return true

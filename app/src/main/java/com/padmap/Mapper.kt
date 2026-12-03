@@ -101,8 +101,18 @@ class Mapper(
             if (down) dashDown() else dashUp()
         }
         if (name in cfg.modifiers) {
-            if (down) { modUsed.remove(name); onModifierPressed() }
-            else if (name in cfg.soloOnRelease) onModifierReleased(name)
+            if (down) {
+                modUsed.remove(name)
+                // Tổ hợp hai nút phụ (vd LT + RB): nút bấm sau là nút chính
+                if (name !in cfg.faceButtons) {
+                    cfg.bindings.firstOrNull { it.button == name && it.mod != null && it.mod != name && it.mod in pressed && inMode(it) }
+                        ?.let { b -> modUsed.add(b.mod!!); modUsed.add(name); acts[name]?.let { finishAct(it) }; startAct(name, b) }
+                }
+                onModifierPressed()
+            } else {
+                acts[name]?.let { finishAct(it) }
+                if (name in cfg.soloOnRelease) onModifierReleased(name) else modUsed.remove(name)
+            }
         }
         if (name in cfg.faceButtons) {
             if (down) onFacePressed(name) else onFaceReleased(name)
@@ -204,7 +214,7 @@ class Mapper(
             for (a in acts.values) {
                 val v = a.v
                 if (v[0] == 0f && v[1] == 0f) continue
-                val p = min(1f, (now - a.start).toFloat() / cfg.swipeTimeMs.coerceAtLeast(1))
+                val p = min(1f, (now - a.start).toFloat() / a.binding.action.timeMs.coerceAtLeast(1))
                 inj.move(a.pid, a.c[0] + v[0] * p, a.c[1] + v[1] * p)
                 if (p < 1f) any = true
             }

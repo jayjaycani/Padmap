@@ -3,7 +3,7 @@ package com.padmap
 import org.json.JSONObject
 
 /** Một thao tác đã quy ra pixel: chạm/vuốt từ [at] theo vector [vec] (0 = chạm). */
-class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mode: String)
+class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mode: String, val timeMs: Long)
 
 /** Một tổ hợp nút -> thao tác. mod = nút giữ kèm (RB, LB, LT…), null nếu bấm riêng. */
 data class Binding(val button: String, val mod: String?, val action: ActionDef)
@@ -67,7 +67,6 @@ class Config(json: String) {
     val penFlickExtra = raw.optDouble("penFlickExtra", 0.15).toFloat() * screenH
     val penFlickMs = raw.optLong("penFlickMs", 30)
     val penReleaseRatio = raw.optDouble("penReleaseRatio", 0.6).toFloat()
-    val dashButton: String = raw.optString("dashButton", "rt")
 
     /**
      * Danh sách thao tác (người dùng xem và sửa được trong màn Bố trí nút):
@@ -79,12 +78,16 @@ class Config(json: String) {
         for (i in 0 until arr.length()) {
             val a = arr.getJSONObject(i)
             val at = try { point(a.getString("at")) } catch (_: Exception) { continue }
+            if (a.optString("id") == "dash") continue // Dash xử lý riêng (giữ nút = giữ tay)
             val dir = a.optString("dir", "tap")
+            // Độ nhạy riêng của từng thao tác; không đặt thì theo độ nhạy chung
+            val dist = if (a.has("dist")) a.getDouble("dist").toFloat() * screenH else swipeDist
             val vec = if (dir == "to") {
                 val t = try { point(a.getString("to")) } catch (_: Exception) { at }
                 floatArrayOf(t[0] - at[0], t[1] - at[1])
-            } else dirOf(dir).let { floatArrayOf(it[0] * swipeDist, it[1] * swipeDist) }
-            val def = ActionDef(a.optString("id", "a$i"), at, vec, a.optString("mode", "all"))
+            } else dirOf(dir).let { floatArrayOf(it[0] * dist, it[1] * dist) }
+            val def = ActionDef(a.optString("id", "a$i"), at, vec, a.optString("mode", "all"),
+                a.optLong("timeMs", swipeTimeMs))
             val combos = a.optJSONArray("combos") ?: continue
             for (c in 0 until combos.length()) {
                 val parts = combos.getString(c).split("+").map { it.trim() }.filter { it.isNotEmpty() }
@@ -96,6 +99,18 @@ class Config(json: String) {
         }
         out
     }
+    /** Nút Dash: nút đơn đầu tiên gán cho thao tác "dash" (RT mặc định). */
+    val dashButton: String = run {
+        val arr = raw.optJSONArray("actions")
+        if (arr != null) for (i in 0 until arr.length()) {
+            val a = arr.getJSONObject(i)
+            if (a.optString("id") != "dash") continue
+            val c = a.optJSONArray("combos") ?: return@run ""
+            for (k in 0 until c.length()) if (!c.getString(k).contains("+")) return@run c.getString(k)
+            return@run ""
+        }
+        raw.optString("dashButton", "rt")
+    }
     val modifiers: Set<String> = bindings.mapNotNull { it.mod }.toSet()
     /** Nút bấm riêng mà cũng là nút giữ kèm: chỉ chạy lúc nhả nếu không dùng cho tổ hợp. */
     val soloOnRelease: Set<String> = bindings.filter { it.mod == null && it.button in modifiers }.map { it.button }.toSet()
@@ -103,7 +118,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 16
+        const val VERSION = 17
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -181,6 +196,7 @@ class Config(json: String) {
                     j.put("aimRadiusY", d.get("aimRadiusY"))
                 }
                 if (saved < 16) toActions(j)
+                if (saved < 17) addDash(j)
                 j.toString(2)
             } catch (_: Exception) { DEFAULT }
         }
@@ -215,6 +231,20 @@ class Config(json: String) {
                 .put("mode", "all").put("at", "joystick").put("dir", "tap").put("combos", org.json.JSONArray(jt)))
             j.put("actions", actions)
             j.remove("bindings"); j.remove("modTap")
+            addDash(j)
+        }
+
+        /** Dash thành một thao tác thường: đổi nút được, RT dùng làm nút phụ cho tổ hợp được. */
+        fun addDash(j: JSONObject) {
+            val old = j.optJSONArray("actions") ?: return
+            for (i in 0 until old.length()) if (old.getJSONObject(i).optString("id") == "dash") return
+            val btn = j.optString("dashButton", "rt").ifEmpty { "rt" }
+            val out = org.json.JSONArray()
+            out.put(JSONObject().put("id", "dash").put("name", "Dash (giữ để chạy nhanh)").put("group", "Di chuyển")
+                .put("mode", "all").put("at", "dash").put("dir", "tap").put("combos", org.json.JSONArray(listOf(btn))))
+            for (i in 0 until old.length()) out.put(old.get(i))
+            j.put("actions", out)
+            j.remove("dashButton")
         }
 
         private val DEFAULT_OLD = """

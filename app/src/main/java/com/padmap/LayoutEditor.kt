@@ -70,6 +70,8 @@ class LayoutEditor(private val ctx: Context) {
     private class Pt(val key: String, val label: String, var fx: Float, var fy: Float, val linkTo: String?) {
         /** Các thao tác dùng điểm này: (tên, hướng, tổ hợp). */
         val acts = ArrayList<Triple<String, String, String>>()
+        /** Độ dài vuốt riêng (tỉ lệ), -1 = theo độ nhạy chung. */
+        val dists = ArrayList<Float>()
     }
 
     private fun points(cfg: JSONObject): List<Pt> {
@@ -99,6 +101,7 @@ class LayoutEditor(private val ctx: Context) {
             val p = out.firstOrNull { it.key == a.optString("at") } ?: continue
             val combos = ConfigStore.combos(a).joinToString(" hoặc ") { ConfigStore.pretty(it) }
             p.acts.add(Triple(a.optString("name"), a.optString("dir", "tap"), combos.ifEmpty { "chưa gán" }))
+            p.dists.add(if (a.has("dist")) a.getDouble("dist").toFloat() else -1f)
         }
         return out
     }
@@ -174,9 +177,10 @@ class LayoutEditor(private val ctx: Context) {
                 if (portrait) return
                 for (p in pts) p.linkTo?.let { k -> pts.firstOrNull { it.key == k }?.let { q -> drawArrow(c, sx(p), sy(p), sx(q), sy(q)) } }
                 // Mũi tên = hướng và độ dài vuốt của từng thao tác
-                for (p in pts) for ((_, dir, _) in p.acts) {
-                    val v = dirOf(dir); if (v[0] == 0f && v[1] == 0f) continue
-                    drawArrow(c, sx(p) + v[0] * dot, sy(p) + v[1] * dot, sx(p) + v[0] * swipe, sy(p) + v[1] * swipe)
+                for (p in pts) p.acts.forEachIndexed { i, (_, dir, _) ->
+                    val v = dirOf(dir); if (v[0] == 0f && v[1] == 0f) return@forEachIndexed
+                    val len = p.dists[i].let { if (it > 0) it * minOf(sw, sh) else swipe }
+                    drawArrow(c, sx(p) + v[0] * dot, sy(p) + v[1] * dot, sx(p) + v[0] * len, sy(p) + v[1] * len)
                 }
                 for (p in pts) {
                     val x = sx(p); val y = sy(p)

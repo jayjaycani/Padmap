@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             cfgBtn.text = if (show) "Ẩn cấu hình ▴" else "Sửa cấu hình ▾"
         }
         resetBtn = btn("Khôi phục mặc định") { editor.setText(Config.DEFAULT) }.apply { visibility = View.GONE }
-        root.addView(row(cfgBtn, resetBtn))
+        // Sửa cấu hình thô đã ẩn: người dùng chỉnh qua Bố trí nút / Chỉnh vị trí / Độ nhạy
 
         root.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         root.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -196,9 +196,7 @@ class MainActivity : Activity() {
     }
 
     private fun run() {
-        val text = editor.text.toString()
-        try { JSONObject(text) } catch (e: Exception) { setStatus("JSON sai: ${e.message}"); return }
-        ConfigStore.saveText(this, text)
+        val text = ConfigStore.loadText(this)
         val prepared = ConfigStore.prepared(this, text)
         // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
         if (!Settings.canDrawOverlays(this)) {
