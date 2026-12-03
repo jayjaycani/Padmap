@@ -28,7 +28,6 @@ class BindingsActivity : Activity() {
 
     // ----- Bắt tổ hợp từ tay cầm -----
     private var onCombo: ((String) -> Unit)? = null
-    private var waitDialog: AlertDialog? = null
     private val held = LinkedHashSet<String>()
     private val gesture = ArrayList<String>()
 
@@ -142,16 +141,16 @@ class BindingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             val p = Ui.dp(context, 20f); setPadding(p, Ui.dp(context, 8f), p, 0)
         }
-        var nameField: EditText? = null
+        val nameField: EditText
         var kindGroup: RadioGroup? = null
         val kinds = listOf("tap" to "Chạm / giữ", "up" to "Vuốt lên", "down" to "Vuốt xuống",
             "left" to "Vuốt trái", "right" to "Vuốt phải", "to" to "Vuốt từ A tới B")
 
+        nameField = EditText(this).apply {
+            setText(a.optString("name")); inputType = InputType.TYPE_CLASS_TEXT; hint = "Tên thao tác (vd: Sút xoáy)"
+        }
+        box.addView(Ui.text(this, "Tên (đổi tùy ý)", 13f, Ui.MUTED)); box.addView(nameField)
         if (custom) {
-            nameField = EditText(this).apply {
-                setText(a.optString("name")); inputType = InputType.TYPE_CLASS_TEXT; hint = "Tên thao tác"
-            }
-            box.addView(Ui.text(this, "Tên", 13f, Ui.MUTED)); box.addView(nameField)
             box.addView(Ui.text(this, "Kiểu chạm", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
             val rg = RadioGroup(this)
             val cur = a.optString("dir", "tap")
@@ -199,8 +198,8 @@ class BindingsActivity : Activity() {
             .setTitle(a.optString("name"))
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Xong") { _, _ ->
+                nameField.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { a.put("name", it) }
                 if (custom) {
-                    nameField?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { a.put("name", it) }
                     val checked = kindGroup?.checkedRadioButtonId ?: -1
                     if (checked >= 1000) a.put("dir", kinds[checked - 1000].first)
                 }
@@ -264,14 +263,36 @@ class BindingsActivity : Activity() {
 
     // ---------- Đọc tay cầm ----------
 
+    /**
+     * Khung chờ bấm tổ hợp. Phải tự đọc tay cầm: nếu dùng hộp thoại thường, Android cho tay cầm
+     * điều khiển hộp thoại (A chọn, B thoát, cần analog di chuyển) và app không nhận được nút.
+     */
+    private inner class CaptureDialog : android.app.Dialog(this@BindingsActivity) {
+        override fun dispatchKeyEvent(e: KeyEvent): Boolean =
+            if (handleKey(e)) true else super.dispatchKeyEvent(e)
+        override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean =
+            if (handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
+    }
+
+    private var waitDialog: android.app.Dialog? = null
+
     private fun capture(cb: (String) -> Unit) {
         onCombo = cb; held.clear(); gesture.clear()
-        waitDialog = AlertDialog.Builder(this)
-            .setTitle("Bấm trên tay cầm")
-            .setMessage("Bấm một nút, hoặc giữ nút phụ rồi bấm nút chính…")
-            .setNegativeButton("Hủy") { _, _ -> onCombo = null }
-            .setOnCancelListener { onCombo = null }
-            .show()
+        val d = CaptureDialog()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(context, 24f); setPadding(p, p, p, p)
+            background = Ui.bg(Ui.CARD, 16f, Ui.LINE, context)
+            addView(Ui.text(context, "Bấm trên tay cầm", 18f, Ui.TEXT, true))
+            addView(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 14f, Ui.MUTED)
+                .apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 16f)) })
+            addView(Ui.button(context, "Hủy") { d.dismiss() })
+        }
+        d.setContentView(box)
+        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        d.setOnDismissListener { onCombo = null; waitDialog = null }
+        waitDialog = d
+        d.show()
     }
 
     private fun press(n: String) {
@@ -303,22 +324,29 @@ class BindingsActivity : Activity() {
         else -> null
     }
 
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+    /** Nút tay cầm -> ghi nhận; trả true nếu đã xử lý. */
+    private fun handleKey(e: KeyEvent): Boolean {
         val fromPad = e.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
             e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
-        val n = keyName(e.keyCode)
+        val n = keyName(e.keyCode) ?: return false
         // Phím D-pad của điện thoại/bàn phím thì để mặc định; nút tay cầm thì giữ lại (B không thành Back)
-        if (n == null || (n.startsWith("d") && !fromPad)) return super.dispatchKeyEvent(e)
+        if (n.startsWith("d") && !fromPad) return false
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(n)
         else if (e.action == KeyEvent.ACTION_UP) release(n)
         return true
     }
 
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (handleKey(e)) true else super.dispatchKeyEvent(e)
+
     private var ltOn = false
     private var rtOn = false
 
-    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
-        if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return super.dispatchGenericMotionEvent(e)
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean =
+        if (handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
+
+    /** Cò LT/RT dạng trục; cần analog bị nuốt luôn để không điều khiển giao diện. */
+    private fun handleMotion(e: MotionEvent): Boolean {
+        if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
         val lt = maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))
         val rt = maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
         if (!ltOn && lt > 0.5f) { ltOn = true; press("lt") } else if (ltOn && lt < 0.3f) { ltOn = false; release("lt") }
