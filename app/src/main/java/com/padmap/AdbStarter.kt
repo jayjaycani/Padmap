@@ -64,7 +64,8 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
 
         /** Ghép nối bằng mã 6 số hiện trong mục Gỡ lỗi không dây. */
         fun pair(ctx: Context, host: String, port: Int, code: String): Boolean {
-            val ok = get(ctx).pair(host, port, code.trim())
+            val ok = try { get(ctx).pair(host, port, code.trim()) }
+                catch (e: Throwable) { if (host == "127.0.0.1") throw e else get(ctx).pair("127.0.0.1", port, code.trim()) }
             if (ok) setPaired(ctx)
             return ok
         }
