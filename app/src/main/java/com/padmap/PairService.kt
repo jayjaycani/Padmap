@@ -65,7 +65,7 @@ class PairService : Service() {
                 if (!AdbStarter.pair(this, pairHost, port, code)) "Sai mã. Mở lại hộp ghép nối và nhập mã mới."
                 else when (val r = Starter.ensure(this)) {
                     null -> null
-                    else -> "Đã ghép nối. Mở PadMap và bấm Kích hoạt." + if (r.length > 20) "\n$r" else ""
+                    else -> "Đã ghép nối. Mở PadMap và bấm Kích hoạt." + (SetupActivity.explain(r)?.let { "\n$it" } ?: "")
                 }
             } catch (e: Throwable) { "Ghép nối lỗi: ${e.message ?: e}" }
             main.post {

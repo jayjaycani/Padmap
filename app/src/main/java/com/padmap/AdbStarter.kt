@@ -70,35 +70,63 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
             return ok
         }
 
-        /** Kết nối ADB rồi chạy server. Ném lỗi nếu chưa bật Gỡ lỗi không dây / chưa ghép nối. */
-        fun launch(ctx: Context) {
+        private const val LOG = "/data/local/tmp/padmap.log"
+
+        /**
+         * Kết nối ADB rồi chạy server. Trả về SocketMapper nếu chạy được, hoặc ném lỗi kèm thông tin chẩn đoán.
+         * Ném lỗi khác nếu chưa bật Gỡ lỗi không dây / chưa ghép nối.
+         */
+        fun launch(ctx: Context): SocketMapper {
             val m = get(ctx)
             if (!m.isConnected && !m.autoConnect(ctx, 6000)) throw IllegalStateException("not connected")
             setPaired(ctx)
-            val ai = ctx.applicationInfo
-            val run = "app_process /system/bin --nice-name=padmap_server com.padmap.Server " +
-                "${SocketMapper.token(ctx)} ${ai.nativeLibraryDir}"
-            val cmd = "pkill -x padmap_server; sleep 0.3; export CLASSPATH=${ai.sourceDir}; " +
-                "if command -v setsid >/dev/null; then setsid nohup $run >/dev/null 2>&1 </dev/null & " +
-                "else nohup $run >/dev/null 2>&1 </dev/null & fi; echo started"
-            val st = m.openStream("shell:$cmd")
             try {
-                val inp = st.openInputStream()
-                val buf = ByteArray(256)
-                val end = System.currentTimeMillis() + 3000
-                // Đọc tới khi lệnh in "started" (hoặc hết giờ) để chắc lệnh đã chạy
-                val sb = StringBuilder()
-                while (System.currentTimeMillis() < end) {
-                    val n = inp.read(buf); if (n <= 0) break
-                    sb.append(String(buf, 0, n)); if (sb.contains("started")) break
+                val ai = ctx.applicationInfo
+                val run = "app_process /system/bin --nice-name=padmap_server com.padmap.Server " +
+                    "${SocketMapper.token(ctx)} ${ai.nativeLibraryDir}"
+                val cmd = "pkill -x padmap_server; sleep 0.3; export CLASSPATH=${ai.sourceDir}; " +
+                    "if command -v setsid >/dev/null; then setsid nohup $run >$LOG 2>&1 </dev/null & " +
+                    "else nohup $run >$LOG 2>&1 </dev/null & fi; echo started"
+                val st = m.openStream("shell:$cmd")
+                try {
+                    readFor(st, 3000, "started")
+                    // Giữ phiên ADB mở cho tới khi server trả lời, tránh bị tắt theo phiên
+                    repeat(30) {
+                        Thread.sleep(200)
+                        SocketMapper.connect(ctx)?.let { return it }
+                    }
+                } finally {
+                    try { st.close() } catch (_: Throwable) {}
                 }
+                // Không lên: lấy log để biết lý do
+                val diag = try {
+                    val d = m.openStream("shell:echo '--- log:'; cat $LOG 2>&1 | tail -n 25; echo '--- pid:'; pidof padmap_server; " +
+                        "echo '--- lib:'; ls ${ai.nativeLibraryDir} 2>&1")
+                    try { readFor(d, 4000, null) } finally { try { d.close() } catch (_: Throwable) {} }
+                } catch (e: Throwable) { "không đọc được log: $e" }
+                throw LaunchFailed(diag.trim())
             } finally {
-                try { st.close() } catch (_: Throwable) {}
+                try { m.disconnect() } catch (_: Throwable) {}
             }
-            try { m.disconnect() } catch (_: Throwable) {}
+        }
+
+        private fun readFor(st: io.github.muntashirakon.adb.AdbStream, ms: Long, until: String?): String {
+            val inp = st.openInputStream()
+            val buf = ByteArray(1024)
+            val sb = StringBuilder()
+            val end = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < end) {
+                val n = try { inp.read(buf) } catch (_: Throwable) { -1 }
+                if (n <= 0) break
+                sb.append(String(buf, 0, n))
+                if (until != null && sb.contains(until)) break
+            }
+            return sb.toString()
         }
     }
 }
+
+class LaunchFailed(val diag: String) : Exception(diag)
 
 /** Kích hoạt: nối vào server nếu đang chạy, không thì tự khởi động qua ADB. Gọi ngoài luồng giao diện. */
 object Starter {
@@ -112,17 +140,14 @@ object Starter {
         if (Bridge.svc != null && Bridge.svc !is SocketMapper) return null // đang dùng Shizuku
         SocketMapper.connect(ctx)?.let { Bridge.svc = it; return null }
         if (Build.VERSION.SDK_INT < 30) return "Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ."
-        try {
-            AdbStarter.launch(ctx)
+        return try {
+            Bridge.svc = AdbStarter.launch(ctx); null
+        } catch (e: LaunchFailed) {
+            "PadMap chưa khởi động được. Chụp màn hình này gửi lại nhé:\n" + e.diag
         } catch (e: io.github.muntashirakon.adb.AdbPairingRequiredException) {
-            return NEED_PAIR
+            NEED_PAIR
         } catch (e: Throwable) {
-            return if (AdbStarter.paired(ctx)) NEED_WIRELESS else NEED_PAIR
+            if (AdbStarter.paired(ctx)) NEED_WIRELESS else NEED_PAIR
         }
-        repeat(25) {
-            Thread.sleep(200)
-            SocketMapper.connect(ctx)?.let { Bridge.svc = it; return null }
-        }
-        return "Đã gửi lệnh khởi động nhưng PadMap chưa phản hồi. Thử lại một lần nữa."
     }
 }

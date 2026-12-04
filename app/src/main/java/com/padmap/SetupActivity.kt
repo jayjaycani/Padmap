@@ -34,11 +34,11 @@ class SetupActivity : Activity() {
 
         body.addView(step(1, "Bật Tùy chọn nhà phát triển",
             "Cài đặt → Thông tin điện thoại → Thông tin phần mềm → chạm 7 lần vào \"Số hiệu bản tạo\" (Build number).",
-            "Mở Thông tin điện thoại") { open(Settings.ACTION_DEVICE_INFO_SETTINGS) })
+            "Mở Thông tin điện thoại") { open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number") })
 
         body.addView(step(2, "Bật Gỡ lỗi không dây",
             "Trong Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" (Wireless debugging) và chọn Cho phép.",
-            "Mở Tùy chọn nhà phát triển") { open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) })
+            "Tới Gỡ lỗi không dây") { openWireless() })
 
         val s3 = step(3, "Ghép nối (chỉ lần đầu)",
             "Bấm nút dưới, rồi trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã ghép nối\". " +
@@ -78,8 +78,14 @@ class SetupActivity : Activity() {
             layoutParams = Ui.lp(top = Ui.dp(context, 14f))
         }
 
-    private fun open(action: String) {
-        try { startActivity(Intent(action)) } catch (_: Throwable) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    /** Mở trang Cài đặt; [highlight] = khóa của mục cần cuộn tới và nháy sáng. */
+    private fun open(action: String, highlight: String? = null) {
+        val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (highlight != null) {
+            i.putExtra(":settings:fragment_args_key", highlight)
+            i.putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", highlight) })
+        }
+        try { startActivity(i) } catch (_: Throwable) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
 
     private fun setStatus(s: String) = ui.post { status.text = s }
@@ -93,8 +99,11 @@ class SetupActivity : Activity() {
         }
         startForegroundService(Intent(this, PairService::class.java))
         setStatus("Đang chờ mã ghép nối… Mở Gỡ lỗi không dây → Ghép nối thiết bị bằng mã ghép nối.")
-        open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+        openWireless()
     }
+
+    /** Mở thẳng mục Gỡ lỗi không dây và cho nó nháy sáng để người dùng thấy ngay. */
+    private fun openWireless() = open(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, "toggle_adb_wireless")
 
     private fun manualPair() {
         val code = codeField.text.toString().trim()

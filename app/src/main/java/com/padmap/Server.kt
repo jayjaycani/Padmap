@@ -19,6 +19,16 @@ object Server {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            System.err.println("PadMap: lỗi ở luồng ${t.name}: ${e.stackTraceToString()}"); System.err.flush(); exitProcess(3)
+        }
+        System.err.println("PadMap server ${BuildConfig.VERSION_NAME} bắt đầu, uid=${android.os.Process.myUid()}")
+        try { run(args) } catch (e: Throwable) {
+            System.err.println("PadMap: lỗi khởi động: ${e.stackTraceToString()}"); System.err.flush(); exitProcess(4)
+        }
+    }
+
+    private fun run(args: Array<String>) {
         val token = args.getOrNull(0) ?: exitProcess(1)
         args.getOrNull(1)?.let { dir -> try { System.load("$dir/libevdev.so") } catch (_: Throwable) {} }
         Looper.prepareMainLooper()
@@ -28,6 +38,7 @@ object Server {
         } catch (e: Throwable) {
             System.err.println("PadMap: không mở được cổng $PORT: $e"); exitProcess(2)
         }
+        System.err.println("PadMap: đang nghe cổng $PORT"); System.err.flush()
         thread(name = "padmap-accept") {
             while (true) {
                 val s = try { ss.accept() } catch (_: Throwable) { break }
