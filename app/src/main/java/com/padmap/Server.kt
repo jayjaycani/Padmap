@@ -1,0 +1,90 @@
+package com.padmap
+
+import android.os.Looper
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import kotlin.concurrent.thread
+import kotlin.system.exitProcess
+
+/**
+ * Tiến trình chạy với quyền shell, do PadMap tự khởi động qua Gỡ lỗi không dây (không cần Shizuku):
+ *   CLASSPATH=<apk> app_process /system/bin --nice-name=padmap_server com.padmap.Server <token> <libDir>
+ * App nói chuyện với nó qua cổng TCP nội bộ 127.0.0.1, có mã bí mật để app khác không điều khiển được.
+ */
+object Server {
+    const val PORT = 41837
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val token = args.getOrNull(0) ?: exitProcess(1)
+        args.getOrNull(1)?.let { dir -> try { System.load("$dir/libevdev.so") } catch (_: Throwable) {} }
+        Looper.prepareMainLooper()
+        val svc = MapperService()
+        val ss = try {
+            ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))
+        } catch (e: Throwable) {
+            System.err.println("PadMap: không mở được cổng $PORT: $e"); exitProcess(2)
+        }
+        thread(name = "padmap-accept") {
+            while (true) {
+                val s = try { ss.accept() } catch (_: Throwable) { break }
+                thread(name = "padmap-client") { handle(s, token, svc) }
+            }
+        }
+        Looper.loop()
+    }
+
+    private fun handle(s: Socket, token: String, svc: MapperService) {
+        try {
+            s.tcpNoDelay = true
+            val inp = DataInputStream(s.getInputStream().buffered())
+            val out = DataOutputStream(s.getOutputStream().buffered())
+            s.soTimeout = 5000
+            if (Wire.readStr(inp) != token) { s.close(); return }
+            s.soTimeout = 0
+            fun reply(id: Int, text: String) = synchronized(out) {
+                out.writeInt(0); out.writeInt(id); Wire.writeStr(out, text); out.flush()
+            }
+            reply(0, BuildConfig.VERSION_CODE.toString())
+            val cb = object : ICursorCallback.Stub() {
+                override fun onCursor(visible: Boolean, x: Float, y: Float) = synchronized(out) {
+                    out.writeInt(1); out.writeBoolean(visible); out.writeFloat(x); out.writeFloat(y); out.flush()
+                }
+            }
+            while (true) {
+                val id = inp.readInt()
+                val cmd = Wire.readStr(inp)
+                val arg = Wire.readStr(inp)
+                val r = try {
+                    when (cmd) {
+                        "start" -> svc.start(arg)
+                        "stop" -> { svc.stop(); "Đã dừng." }
+                        "log" -> svc.log
+                        "devices" -> svc.listDevices()
+                        "cb" -> { svc.setCallback(cb); "" }
+                        "destroy" -> { reply(id, "bye"); svc.destroy(); "" }
+                        else -> "?"
+                    }
+                } catch (e: Throwable) { "Lỗi: $e" }
+                reply(id, r)
+            }
+        } catch (_: Throwable) {
+            try { s.close() } catch (_: Throwable) {}
+        }
+    }
+}
+
+/** Đóng gói chuỗi có độ dài (writeUTF giới hạn 64KB). */
+object Wire {
+    fun writeStr(o: DataOutputStream, s: String) {
+        val b = s.toByteArray(Charsets.UTF_8); o.writeInt(b.size); o.write(b)
+    }
+    fun readStr(i: DataInputStream): String {
+        val n = i.readInt()
+        if (n < 0 || n > 8 shl 20) throw java.io.IOException("bad length $n")
+        val b = ByteArray(n); i.readFully(b); return String(b, Charsets.UTF_8)
+    }
+}

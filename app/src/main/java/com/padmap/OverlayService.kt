@@ -34,7 +34,7 @@ class OverlayService : Service() {
         }
         val n = Notification.Builder(this, "padmap")
             .setContentTitle("PadMap đang chạy")
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat)
             .build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)

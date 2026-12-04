@@ -5,10 +5,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Tự kích hoạt qua Gỡ lỗi không dây (thay Shizuku) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
         android:label="PadMap"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/PadMap">
 
         <activity
             android:name=".MainActivity"
@@ -22,6 +29,16 @@
 
         <activity android:name=".BindingsActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SensitivityActivity" android:exported="false" />
+        <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".PairService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Nhập mã ghép nối Gỡ lỗi không dây để kích hoạt PadMap" />
+        </service>
 
         <service
             android:name=".OverlayService"

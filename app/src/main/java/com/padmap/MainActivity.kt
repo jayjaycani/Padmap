@@ -5,28 +5,25 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import android.net.Uri
-import android.util.DisplayMetrics
+import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
-import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import org.json.JSONObject
 import rikka.shizuku.Shizuku
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private var svc: IMapperService?
@@ -34,132 +31,181 @@ class MainActivity : Activity() {
         set(v) { Bridge.svc = v }
     private val ui = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("padmap", MODE_PRIVATE) }
-    private lateinit var status: TextView
-    private lateinit var editor: EditText
+
+    private lateinit var dot: View
+    private lateinit var stateTitle: TextView
+    private lateinit var stateText: TextView
+    private lateinit var mainBtn: Button
     private lateinit var logView: TextView
+    private var busy = false
     private var polling = false
 
+    // ----- Shizuku: vẫn giữ làm phương án dự phòng (mục Công cụ) -----
     private val args by lazy {
         Shizuku.UserServiceArgs(ComponentName(packageName, MapperService::class.java.name))
-            .daemon(true) // vẫn chạy khi bạn chuyển sang game
-            .processNameSuffix("mapper")
-            .debuggable(BuildConfig.DEBUG)
-            .version(BuildConfig.VERSION_CODE)
+            .daemon(true).processNameSuffix("mapper").debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE)
     }
-
     private val conn = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             if (binder != null && binder.pingBinder()) {
-                svc = IMapperService.Stub.asInterface(binder)
-                setStatus("Đã kết nối Shizuku. Bấm ▶ Chạy.")
+                svc = IMapperService.Stub.asInterface(binder); refresh("Đã kết nối qua Shizuku.")
             }
         }
-        override fun onServiceDisconnected(name: ComponentName?) {
-            svc = null
-            setStatus("Mất kết nối service.")
-        }
+        override fun onServiceDisconnected(name: ComponentName?) { svc = null; refresh("Mất kết nối Shizuku.") }
     }
-
-    private val permListener = Shizuku.OnRequestPermissionResultListener { _, result ->
-        if (result == PackageManager.PERMISSION_GRANTED) bind() else setStatus("Bạn đã từ chối quyền Shizuku.")
+    private val permListener = Shizuku.OnRequestPermissionResultListener { _, r ->
+        if (r == PackageManager.PERMISSION_GRANTED) bindShizuku() else refresh("Bạn đã từ chối quyền Shizuku.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Shizuku.addRequestPermissionResultListener(permListener)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
-            isFocusableInTouchMode = true // không tự focus vào ô cấu hình
-        }
-        status = TextView(this).apply { textSize = 15f; text = "Chưa kết nối. Bấm 'Kết nối Shizuku'." }
-        root.addView(status)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        Ui.fitInsets(body, Ui.dp(this, 20f))
 
-        fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
-            text = label; isAllCaps = false; setOnClickListener { onClick() }
-        }
-        fun row(vararg b: Button) = LinearLayout(this).apply {
-            for (x in b) addView(x, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        }
-        root.addView(row(btn("Kết nối Shizuku") { connect() }, btn("▶ Chạy") { run() }, btn("■ Dừng") { Bridge.running = false; call { it.stop(); "Đã dừng." } }))
-        root.addView(row(btn("Xem mã nút") { toggleLog() }, btn("Thiết bị") { call { it.listDevices() } }, btn("Tắt hẳn") { killService() }))
-        root.addView(row(
-            btn("Bố trí nút") { openBindings() },
-            btn("Chỉnh vị trí") { openLayoutEditor() },
-            btn("Độ nhạy") { startActivity(Intent(this, SensitivityActivity::class.java)) },
-        ))
+        // ---- Đầu trang: logo + tên ----
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+        }, LinearLayout.LayoutParams(Ui.dp(this, 52f), Ui.dp(this, 52f)))
+        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 12f), 0, 0, 0) }
+        names.addView(Ui.text(this, "PadMap", 24f, Ui.TEXT, true))
+        names.addView(Ui.text(this, "Tay cầm thành cảm ứng · bản ${BuildConfig.VERSION_NAME}", 13f, Ui.MUTED))
+        head.addView(names)
+        body.addView(head)
 
-        editor = EditText(this).apply {
-            typeface = Typeface.MONOSPACE; textSize = 12f
-            setText(ConfigStore.loadText(this@MainActivity))
-            setHorizontallyScrolling(true)
-            visibility = View.GONE
+        // ---- Thẻ trạng thái + nút chính ----
+        val card = Ui.card(this).apply {
+            val p = Ui.dp(context, 18f); setPadding(p, p, p, p)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(34, 28, 22), Ui.CARD)).apply {
+                cornerRadius = Ui.dp(context, 18f).toFloat(); setStroke(Ui.dp(context, 1f), Color.rgb(70, 52, 34))
+            }
         }
-        val logScroll = ScrollView(this)
-        logView = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f; setPadding(0, 16, 0, 0) }
-        logScroll.addView(logView)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        dot = View(this)
+        row.addView(dot, LinearLayout.LayoutParams(Ui.dp(this, 12f), Ui.dp(this, 12f)))
+        stateTitle = Ui.text(this, "", 18f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 10f), 0, 0, 0) }
+        row.addView(stateTitle)
+        card.addView(row)
+        stateText = Ui.text(this, "", 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 14f)) }
+        card.addView(stateText)
+        mainBtn = Ui.button(this, "", primary = true) { onMain() }.apply { minHeight = Ui.dp(context, 54f); textSize = 17f }
+        card.addView(mainBtn)
+        body.addView(card, Ui.lp(top = Ui.dp(this, 18f)))
 
-        lateinit var cfgBtn: Button
-        lateinit var resetBtn: Button
-        cfgBtn = btn("Sửa cấu hình ▾") {
-            val show = editor.visibility != View.VISIBLE
-            editor.visibility = if (show) View.VISIBLE else View.GONE
-            logScroll.visibility = if (show) View.GONE else View.VISIBLE
-            resetBtn.visibility = if (show) View.VISIBLE else View.GONE
-            cfgBtn.text = if (show) "Ẩn cấu hình ▴" else "Sửa cấu hình ▾"
+        // ---- Tùy chỉnh ----
+        body.addView(Ui.header(this, "Tùy chỉnh"))
+        val tiles = Ui.card(this)
+        tiles.addView(tile(R.drawable.ic_pad, "Bố trí nút", "Gán nút, tổ hợp, đổi tên thao tác", true) { openBindings() })
+        tiles.addView(tile(R.drawable.ic_move, "Chỉnh vị trí", "Kéo điểm chạm khớp với nút trong game", true) { openLayoutEditor() })
+        tiles.addView(tile(R.drawable.ic_tune, "Độ nhạy", "Joystick, vuốt, flick, phạt góc, pen", false) {
+            startActivity(Intent(this, SensitivityActivity::class.java))
+        })
+        body.addView(tiles)
+
+        // ---- Công cụ ----
+        body.addView(Ui.header(this, "Công cụ"))
+        val tools = Ui.card(this)
+        tools.addView(tile(R.drawable.ic_bolt, "Hướng dẫn kích hoạt", "Gỡ lỗi không dây · ghép nối lần đầu", true) {
+            startActivity(Intent(this, SetupActivity::class.java))
+        })
+        tools.addView(tile(R.drawable.ic_tool, "Xem mã nút", "Hiện tín hiệu tay cầm để kiểm tra", true) { toggleLog() })
+        tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
+            call { it.listDevices() }
+        })
+        tools.addView(tile(R.drawable.ic_tool, "Dùng Shizuku", "Nếu đã có Shizuku hoặc máy Android 10 trở xuống", true) { connectShizuku() })
+        tools.addView(tile(R.drawable.ic_tool, "Tắt hẳn PadMap", "Dừng tiến trình nền", false) { killService() })
+        body.addView(tools)
+
+        logView = TextView(this).apply {
+            typeface = Typeface.MONOSPACE; textSize = 12f; setTextColor(Ui.MUTED)
+            setPadding(0, Ui.dp(context, 12f), 0, 0); visibility = View.GONE
         }
-        resetBtn = btn("Khôi phục mặc định") { editor.setText(Config.DEFAULT) }.apply { visibility = View.GONE }
-        // Sửa cấu hình thô đã ẩn: người dùng chỉnh qua Bố trí nút / Chỉnh vị trí / Độ nhạy
+        body.addView(logView)
 
-        root.addView(logScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        root.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        refresh(null)
+    }
 
-        // Chừa chỗ cho thanh trạng thái / điều hướng (Android 15 vẽ tràn viền)
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            val bars = if (Build.VERSION.SDK_INT >= 30)
-                insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                    .let { intArrayOf(it.left, it.top, it.right, it.bottom) }
-            else @Suppress("DEPRECATION") intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            v.setPadding(24 + bars[0], 24 + bars[1], 24 + bars[2], 24 + bars[3])
-            insets
+    private fun tile(icon: Int, title: String, sub: String, divider: Boolean, onClick: () -> Unit) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            val p = Ui.dp(context, 14f); setPadding(p, Ui.dp(context, 12f), p, Ui.dp(context, 12f))
+            if (divider) background = android.graphics.drawable.LayerDrawable(arrayOf(
+                android.graphics.drawable.ColorDrawable(Ui.LINE),
+                android.graphics.drawable.ColorDrawable(Ui.CARD))).apply { setLayerInset(1, 0, 0, 0, 1) }
+            val ic = ImageView(context).apply {
+                setImageResource(icon)
+                val ip = Ui.dp(context, 9f); setPadding(ip, ip, ip, ip)
+                background = Ui.bg(Ui.ACCENT_SOFT, 12f, null, context)
+            }
+            addView(ic, LinearLayout.LayoutParams(Ui.dp(context, 42f), Ui.dp(context, 42f)))
+            val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 14f), 0, 0, 0) }
+            col.addView(Ui.text(context, title, 16f, Ui.TEXT, true))
+            col.addView(Ui.text(context, sub, 13f, Ui.MUTED))
+            addView(col, Ui.lp(w = 0, weight = 1f))
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_chev) },
+                LinearLayout.LayoutParams(Ui.dp(context, 22f), Ui.dp(context, 22f)))
+            isClickable = true
+            foreground = context.getDrawable(android.R.drawable.list_selector_background)
+            setOnClickListener { onClick() }
         }
-        setContentView(root)
-        root.requestFocus()
 
-        if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind()
+    // ---------- Trạng thái ----------
+
+    private fun refresh(msg: String?) = ui.post {
+        val s = svc
+        val (color, title, def, btn) = when {
+            busy -> Quad(Ui.ACCENT, "Đang kích hoạt…", "Chờ vài giây.", "Đang kích hoạt…")
+            s == null -> Quad(Color.rgb(120, 128, 140), "Chưa kích hoạt",
+                "Bấm Kích hoạt. Lần đầu cần bật Gỡ lỗi không dây và ghép nối (làm một lần).", "Kích hoạt")
+            Bridge.running -> Quad(Color.rgb(76, 214, 120), "Đang chạy", "Mở game và chơi bằng tay cầm.", "■  Dừng")
+            else -> Quad(Color.rgb(255, 196, 70), "Sẵn sàng", "Kết nối tay cầm rồi bấm Bắt đầu.", "▶  Bắt đầu")
+        }
+        dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        stateTitle.text = title
+        stateText.text = msg ?: def
+        mainBtn.text = btn
+        mainBtn.isEnabled = !busy
+    }
+
+    private data class Quad(val a: Int, val b: String, val c: String, val d: String)
+
+    private fun onMain() {
+        when {
+            svc == null -> activate(thenStart = true)
+            Bridge.running -> { Bridge.running = false; call { it.stop(); "Đã dừng." } }
+            else -> run()
+        }
+    }
+
+    /** Nối tới PadMap nền; nếu chưa chạy thì tự khởi động qua Gỡ lỗi không dây. */
+    private fun activate(thenStart: Boolean, silent: Boolean = false) {
+        if (busy) return
+        busy = !silent; refresh(null)
+        thread {
+            val r = Starter.ensure(this)
+            busy = false
+            when {
+                r == null -> { refresh(if (thenStart) null else "Đã kích hoạt."); if (thenStart) ui.post { run() } }
+                silent -> refresh(null)
+                r == Starter.NEED_PAIR -> { refresh("Cần ghép nối lần đầu."); ui.post { startActivity(Intent(this, SetupActivity::class.java)) } }
+                else -> refresh(SetupActivity.explain(r))
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        // Màn khác có thể vừa sửa cấu hình: hiện bản mới, và nạp lại nếu đang chạy
-        if (::editor.isInitialized) editor.setText(ConfigStore.loadText(this))
+        if (svc == null) activate(thenStart = false, silent = true)
         if (prefs.getBoolean("resumeAfterEdit", false)) {
             prefs.edit().putBoolean("resumeAfterEdit", false).apply()
             Bridge.running = true
-            Thread { Bridge.reload(this)?.let { setStatus(it) } }.start()
+            thread { Bridge.reload(this)?.let { refresh(it) } }
         }
-    }
-
-    /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */
-    private fun openBindings() {
-        val s = svc
-        if (s != null && Bridge.running) {
-            prefs.edit().putBoolean("resumeAfterEdit", true).apply()
-            Bridge.running = false
-            Thread { try { s.stop() } catch (_: Throwable) {} }.start()
-        }
-        startActivity(Intent(this, BindingsActivity::class.java))
-    }
-
-    private fun openLayoutEditor() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            setStatus("Bật 'Hiển thị trên ứng dụng khác' cho PadMap rồi bấm lại 'Chỉnh vị trí'.")
-            return
-        }
-        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
-        setStatus("Mở game, rồi bấm nút ✎ màu cam nổi trên màn hình để chỉnh vị trí các điểm.")
+        refresh(null)
     }
 
     override fun onDestroy() {
@@ -168,40 +214,60 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun setStatus(s: String) = ui.post { status.text = s }
-
-    private fun connect() {
-        if (!Shizuku.pingBinder()) { setStatus("Shizuku chưa chạy. Mở app Shizuku → Start (qua Wireless debugging)."); return }
-        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind() else Shizuku.requestPermission(1)
+    /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */
+    private fun openBindings() {
+        val s = svc
+        if (s != null && Bridge.running) {
+            prefs.edit().putBoolean("resumeAfterEdit", true).apply()
+            Bridge.running = false
+            thread { try { s.stop() } catch (_: Throwable) {} }
+        }
+        startActivity(Intent(this, BindingsActivity::class.java))
     }
 
-    private fun bind() {
-        try { Shizuku.bindUserService(args, conn) } catch (e: Throwable) { setStatus("Lỗi bind: $e") }
+    private fun openLayoutEditor() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            refresh("Bật \"Hiển thị trên ứng dụng khác\" cho PadMap rồi bấm lại Chỉnh vị trí.")
+            return
+        }
+        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
+        refresh("Mở game, rồi bấm nút ✎ màu cam nổi trên màn hình để chỉnh vị trí.")
+    }
+
+    private fun connectShizuku() {
+        if (!Shizuku.pingBinder()) { refresh("Shizuku chưa chạy. Mở app Shizuku → Start."); return }
+        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bindShizuku() else Shizuku.requestPermission(1)
+    }
+
+    private fun bindShizuku() {
+        try { Shizuku.bindUserService(args, conn) } catch (e: Throwable) { refresh("Lỗi Shizuku: $e") }
     }
 
     private fun killService() {
+        val s = svc
+        thread { try { s?.destroy() } catch (_: Throwable) {} }
         try { Shizuku.unbindUserService(args, conn, true) } catch (_: Throwable) {}
         stopService(Intent(this, OverlayService::class.java))
         svc = null
         Bridge.running = false
-        setStatus("Đã tắt service.")
+        refresh("Đã tắt PadMap.")
     }
 
     private fun call(block: (IMapperService) -> String) {
-        val s = svc ?: run { setStatus("Chưa kết nối. Bấm 'Kết nối Shizuku'."); return }
-        Thread {
-            val r = try { block(s) } catch (e: Throwable) { "Lỗi: $e" }
-            setStatus(r)
-        }.start()
+        val s = svc ?: run { refresh("Chưa kích hoạt. Bấm Kích hoạt trước."); return }
+        thread {
+            val r = try { block(s) } catch (e: Throwable) { "Lỗi: ${e.message ?: e}" }
+            refresh(r)
+        }
     }
 
     private fun run() {
-        val text = ConfigStore.loadText(this)
-        val prepared = ConfigStore.prepared(this, text)
+        val prepared = ConfigStore.prepared(this, ConfigStore.loadText(this))
         // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            setStatus("Bật 'Hiển thị trên ứng dụng khác' cho PadMap rồi quay lại bấm ▶ Chạy (để thấy con trỏ).")
+            refresh("Bật \"Hiển thị trên ứng dụng khác\" cho PadMap rồi bấm Bắt đầu lại (để thấy con trỏ).")
             if (!prefs.getBoolean("askedOverlay", false)) { prefs.edit().putBoolean("askedOverlay", true).apply(); return }
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -209,30 +275,23 @@ class MainActivity : Activity() {
         }
         try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
         Bridge.running = true
+        refresh("Đang khởi động…")
         call { it.setCallback(OverlayService.callback); it.start(prepared) }
     }
 
-    private fun screenSize(): Pair<Int, Int> =
-        if (Build.VERSION.SDK_INT >= 30) {
-            windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
-        } else {
-            val m = DisplayMetrics()
-            @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(m)
-            m.widthPixels to m.heightPixels
-        }
-
     private fun toggleLog() {
         polling = !polling
+        logView.visibility = if (polling) View.VISIBLE else View.GONE
         if (!polling) return
         val r = object : Runnable {
             override fun run() {
                 if (!polling) return
                 val s = svc
-                if (s != null) Thread {
+                if (s != null) thread {
                     val t = try { s.log } catch (e: Throwable) { "Lỗi: $e" }
                     ui.post { logView.text = t }
-                }.start()
-                ui.postDelayed(this, 300)
+                }
+                ui.postDelayed(this, 400)
             }
         }
         ui.post(r)

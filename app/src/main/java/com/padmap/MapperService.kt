@@ -15,7 +15,8 @@ class MapperService() : IMapperService.Stub() {
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HiddenApiBypass.addHiddenApiExemptions("L")
-        System.loadLibrary("evdev")
+        // Khi chạy bằng PadMap Server, thư viện đã được nạp theo đường dẫn đầy đủ
+        try { System.loadLibrary("evdev") } catch (_: UnsatisfiedLinkError) {}
     }
 
     private val injector by lazy { TouchInjector() }
