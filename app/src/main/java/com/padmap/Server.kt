@@ -29,6 +29,13 @@ object Server {
     }
 
     private fun run(args: Array<String>) {
+        if (args.getOrNull(0) == "check") {
+            // Chế độ kiểm tra: nạp đủ thứ như khi chạy thật rồi thoát
+            args.getOrNull(1)?.let { System.load("$it/libevdev.so") }
+            MapperService()
+            println("check ok: ${Evdev.listDevices().lines().count { it.isNotBlank() }} thiết bị nhập")
+            System.out.flush(); exitProcess(0)
+        }
         val token = args.getOrNull(0) ?: exitProcess(1)
         args.getOrNull(1)?.let { dir -> try { System.load("$dir/libevdev.so") } catch (_: Throwable) {} }
         Looper.prepareMainLooper()

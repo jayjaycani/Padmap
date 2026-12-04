@@ -82,29 +82,43 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
             setPaired(ctx)
             try {
                 val ai = ctx.applicationInfo
+                val apk = ai.sourceDir
                 val run = "app_process /system/bin --nice-name=padmap_server com.padmap.Server " +
                     "${SocketMapper.token(ctx)} ${ai.nativeLibraryDir}"
-                val cmd = "pkill -x padmap_server; sleep 0.3; export CLASSPATH=${ai.sourceDir}; " +
-                    "if command -v setsid >/dev/null; then setsid nohup $run >$LOG 2>&1 </dev/null & " +
-                    "else nohup $run >$LOG 2>&1 </dev/null & fi; echo started"
-                val st = m.openStream("shell:$cmd")
-                try {
-                    readFor(st, 3000, "started")
-                    // Giữ phiên ADB mở cho tới khi server trả lời, tránh bị tắt theo phiên
-                    repeat(30) {
-                        Thread.sleep(200)
-                        SocketMapper.connect(ctx)?.let { return it }
+                val io = ">$LOG 2>&1 </dev/null"
+                // Thử lần lượt vài cách tách tiến trình khỏi phiên ADB
+                val ways = listOf(
+                    "setsid" to "setsid nohup $run $io &",
+                    "subshell" to "(trap '' HUP; nohup $run $io &) ; sleep 1",
+                    "plain" to "nohup $run $io &",
+                )
+                val trace = StringBuilder()
+                for ((name, how) in ways) {
+                    val cmd = "pkill -x padmap_server; sleep 0.3; export CLASSPATH=$apk; $how echo started"
+                    val st = m.openStream("shell:$cmd")
+                    try {
+                        val out = readFor(st, 3000, "started")
+                        trace.append("[$name] ").append(out.replace("started", "").trim()).append('\n')
+                        // Giữ phiên ADB mở cho tới khi server trả lời
+                        repeat(20) {
+                            Thread.sleep(200)
+                            SocketMapper.connect(ctx)?.let { return it }
+                        }
+                    } finally {
+                        try { st.close() } catch (_: Throwable) {}
                     }
-                } finally {
-                    try { st.close() } catch (_: Throwable) {}
+                    // Đóng phiên rồi mà server vẫn sống thì cũng tính là được
+                    Thread.sleep(300)
+                    SocketMapper.connect(ctx)?.let { return it }
                 }
-                // Không lên: lấy log để biết lý do
+                // Không cách nào lên: chạy thử ở chế độ kiểm tra để xem lỗi thật
                 val diag = try {
-                    val d = m.openStream("shell:echo '--- log:'; cat $LOG 2>&1 | tail -n 25; echo '--- pid:'; pidof padmap_server; " +
-                        "echo '--- lib:'; ls ${ai.nativeLibraryDir} 2>&1")
-                    try { readFor(d, 4000, null) } finally { try { d.close() } catch (_: Throwable) {} }
+                    val d = m.openStream("shell:echo '--- id:'; id; echo '--- log:'; cat $LOG 2>&1 | tail -n 15; " +
+                        "echo '--- test:'; CLASSPATH=$apk app_process /system/bin com.padmap.Server check ${ai.nativeLibraryDir} 2>&1 | tail -n 15; " +
+                        "echo '--- logcat:'; logcat -d -t 400 2>&1 | grep -iE 'padmap|app_process|AndroidRuntime' | tail -n 12")
+                    try { readFor(d, 8000, null) } finally { try { d.close() } catch (_: Throwable) {} }
                 } catch (e: Throwable) { "không đọc được log: $e" }
-                throw LaunchFailed(diag.trim())
+                throw LaunchFailed((trace.toString() + diag).trim())
             } finally {
                 try { m.disconnect() } catch (_: Throwable) {}
             }
