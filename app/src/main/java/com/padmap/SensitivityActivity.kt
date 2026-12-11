@@ -50,11 +50,13 @@ class SensitivityActivity : Activity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
         Ui.fitInsets(root, Ui.dp(this, 20f))
-        root.addView(Ui.title(this, "Độ nhạy"))
+        root.addView(Ui.title(this, "Độ nhạy · ${ConfigStore.activeGame(this).name}"))
         root.addView(Ui.text(this, "Thay đổi được lưu ngay và áp dụng khi PadMap đang chạy.", 13f, Ui.MUTED))
 
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val efb = ConfigStore.isEfootball(this)
         for ((g, items) in groups) {
+            if (!efb && (g.startsWith("Flick") || g == "Phạt góc" || g == "Đá pen")) continue
             body.addView(Ui.header(this, g))
             val card = Ui.card(this)
             for (it in items) card.addView(slider(it))

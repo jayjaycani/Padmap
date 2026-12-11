@@ -29,6 +29,7 @@
 
         <activity android:name=".BindingsActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".SensitivityActivity" android:exported="false" />
+        <activity android:name=".GameActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
 
         <service

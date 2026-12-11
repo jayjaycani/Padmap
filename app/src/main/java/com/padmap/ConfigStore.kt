@@ -13,22 +13,90 @@ import kotlin.math.min
 object ConfigStore {
     private fun prefs(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)
 
-    fun loadText(c: Context): String {
-        val p = prefs(c)
-        val saved = p.getInt("cfgVersion", 0)
-        if (saved < Config.VERSION) {
-            p.edit().putString("config", Config.upgrade(p.getString("config", null), saved))
-                .putInt("cfgVersion", Config.VERSION).apply()
+    // ----- Nhiều trò chơi: mỗi trò một bộ cấu hình riêng -----
+
+    const val EFOOTBALL = "efootball"
+
+    class Game(val id: String, val name: String)
+
+    fun games(c: Context): List<Game> {
+        val arr = try { JSONArray(prefs(c).getString("games", null) ?: "[]") } catch (_: Exception) { JSONArray() }
+        val out = ArrayList<Game>()
+        out.add(Game(EFOOTBALL, "eFootball"))
+        for (i in 0 until arr.length()) {
+            val g = arr.getJSONObject(i)
+            if (g.optString("id") != EFOOTBALL) out.add(Game(g.getString("id"), g.optString("name", "Trò mới")))
         }
-        return p.getString("config", null) ?: Config.DEFAULT
+        return out
     }
 
-    fun load(c: Context): JSONObject = try { JSONObject(loadText(c)) } catch (_: Exception) { JSONObject(Config.DEFAULT) }
+    private fun saveGames(c: Context, list: List<Game>) {
+        val arr = JSONArray()
+        for (g in list) if (g.id != EFOOTBALL) arr.put(JSONObject().put("id", g.id).put("name", g.name))
+        prefs(c).edit().putString("games", arr.toString()).apply()
+    }
+
+    fun activeId(c: Context): String {
+        val id = prefs(c).getString("activeGame", EFOOTBALL) ?: EFOOTBALL
+        return if (games(c).any { it.id == id }) id else EFOOTBALL
+    }
+
+    fun activeGame(c: Context): Game = games(c).first { it.id == activeId(c) }
+
+    fun setActive(c: Context, id: String) { prefs(c).edit().putString("activeGame", id).apply() }
+
+    fun addGame(c: Context, name: String): Game {
+        val g = Game("g" + System.currentTimeMillis().toString(36), name.trim().ifEmpty { "Trò mới" })
+        saveGames(c, games(c) + g)
+        prefs(c).edit().putString(key(g.id), Config.blank()).putInt(verKey(g.id), Config.VERSION).apply()
+        return g
+    }
+
+    fun renameGame(c: Context, id: String, name: String) {
+        if (id == EFOOTBALL) return
+        saveGames(c, games(c).map { if (it.id == id) Game(id, name.trim().ifEmpty { it.name }) else it })
+    }
+
+    fun deleteGame(c: Context, id: String) {
+        if (id == EFOOTBALL) return
+        saveGames(c, games(c).filter { it.id != id })
+        prefs(c).edit().remove(key(id)).remove(verKey(id)).apply()
+        if (activeId(c) == id) setActive(c, EFOOTBALL)
+    }
+
+    fun isEfootball(c: Context) = activeId(c) == EFOOTBALL
+
+    /** Bộ mặc định của trò đang chọn: eFootball có bộ phím sẵn, trò tự tạo thì trống. */
+    fun defaultText(c: Context): String = if (isEfootball(c)) Config.DEFAULT else Config.blank()
+
+    // eFootball giữ khóa cũ "config" để không mất cấu hình đã chỉnh
+    private fun key(id: String) = if (id == EFOOTBALL) "config" else "config_$id"
+    private fun verKey(id: String) = if (id == EFOOTBALL) "cfgVersion" else "cfgVersion_$id"
+
+    fun loadText(c: Context): String {
+        val p = prefs(c)
+        val id = activeId(c)
+        val saved = p.getInt(verKey(id), 0)
+        if (id == EFOOTBALL && saved < Config.VERSION) {
+            p.edit().putString(key(id), Config.upgrade(p.getString(key(id), null), saved))
+                .putInt(verKey(id), Config.VERSION).apply()
+        }
+        return p.getString(key(id), null) ?: defaultText(c)
+    }
+
+    fun load(c: Context): JSONObject = try { JSONObject(loadText(c)) } catch (_: Exception) { JSONObject(defaultText(c)) }
+
+    /** Trò này có các chế độ riêng của eFootball (phạt góc, pen) không. */
+    fun hasMode(j: JSONObject, mode: String): Boolean {
+        val m = j.optJSONObject("modes") ?: return true
+        return m.keys().asSequence().any { m.optString(it) == mode }
+    }
 
     fun save(c: Context, j: JSONObject) = saveText(c, j.toString(2))
 
     fun saveText(c: Context, text: String) {
-        prefs(c).edit().putString("config", text).putInt("cfgVersion", Config.VERSION).apply()
+        val id = activeId(c)
+        prefs(c).edit().putString(key(id), text).putInt(verKey(id), Config.VERSION).apply()
     }
 
     /** Kích thước màn hình theo chiều ngang (game chạy ngang): rộng > cao. */
@@ -84,5 +152,15 @@ object Bridge {
         val s = svc ?: return null
         if (!running) return null
         return try { s.start(ConfigStore.prepared(c)) } catch (e: Throwable) { "Lỗi: $e" }
+    }
+
+    /** Quay lại sau màn Bố trí nút (đã tạm dừng map phím) thì chạy tiếp. Trả thông báo nếu có. */
+    fun resumeAfterEdit(c: Context): Boolean {
+        val p = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)
+        if (!p.getBoolean("resumeAfterEdit", false)) return false
+        p.edit().putBoolean("resumeAfterEdit", false).apply()
+        running = true
+        Thread { reload(c) }.start()
+        return true
     }
 }

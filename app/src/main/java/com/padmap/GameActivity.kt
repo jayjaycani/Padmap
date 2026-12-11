@@ -1,0 +1,113 @@
+package com.padmap
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.concurrent.thread
+
+/** Cài đặt của một trò chơi: bố trí nút, chỉnh vị trí, độ nhạy, đổi tên, xóa. */
+class GameActivity : Activity() {
+    private lateinit var title: TextView
+    private lateinit var sub: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        intent.getStringExtra("id")?.let { ConfigStore.setActive(this, it) }
+        // Đổi trò khi đang chạy: nạp luôn bộ phím của trò này
+        thread { Bridge.reload(this) }
+
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        Ui.fitInsets(body, Ui.dp(this, 20f))
+
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(Ui.text(this, "‹", 30f, Ui.MUTED, true).apply {
+            setPadding(0, 0, Ui.dp(context, 14f), Ui.dp(context, 4f)); setOnClickListener { finish() }
+        })
+        head.addView(MainActivity.gameBadge(this, ConfigStore.activeGame(this).name, 44f))
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 12f), 0, 0, 0) }
+        title = Ui.text(this, "", 22f, Ui.TEXT, true)
+        sub = Ui.text(this, "", 13f, Ui.MUTED)
+        col.addView(title); col.addView(sub)
+        head.addView(col)
+        body.addView(head)
+
+        body.addView(Ui.header(this, "Thiết lập"))
+        val tiles = Ui.card(this)
+        tiles.addView(MainActivity.tile(this, R.drawable.ic_pad, "Bố trí nút", "Tạo nút mới, gán tổ hợp, đổi tên", true) { openBindings() })
+        tiles.addView(MainActivity.tile(this, R.drawable.ic_move, "Chỉnh vị trí & thông số",
+            "Đặt điểm chạm và chỉnh độ nhạy ngay trên game", true) { openLayoutEditor() })
+        tiles.addView(MainActivity.tile(this, R.drawable.ic_tune, "Độ nhạy chung", "Giá trị gốc cho mọi nút chưa chỉnh riêng", false) {
+            startActivity(Intent(this, SensitivityActivity::class.java))
+        })
+        body.addView(tiles)
+
+        if (ConfigStore.activeId(this) != ConfigStore.EFOOTBALL) {
+            body.addView(Ui.header(this, "Trò chơi"))
+            val more = Ui.card(this)
+            more.addView(MainActivity.tile(this, R.drawable.ic_tool, "Đổi tên", "Tên hiển thị của trò này", true) { rename() })
+            more.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xóa trò này", "Xóa cả bộ phím và vị trí", false) { delete() })
+            body.addView(more)
+        }
+
+        body.addView(Ui.text(this, "Khi bấm Bắt đầu ở màn chính, PadMap dùng bộ phím của trò bạn mở gần nhất.", 12f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(context, 16f), 0, 0) })
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Bridge.resumeAfterEdit(this)
+        val g = ConfigStore.activeGame(this)
+        title.text = g.name
+        val n = ConfigStore.actions(ConfigStore.load(this)).length()
+        sub.text = if (n == 0) "Chưa có thao tác nào" else "$n thao tác"
+    }
+
+    /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */
+    private fun openBindings() {
+        val s = Bridge.svc
+        if (s != null && Bridge.running) {
+            getSharedPreferences("padmap", MODE_PRIVATE).edit().putBoolean("resumeAfterEdit", true).apply()
+            Bridge.running = false
+            thread { try { s.stop() } catch (_: Throwable) {} }
+        }
+        startActivity(Intent(this, BindingsActivity::class.java))
+    }
+
+    private fun openLayoutEditor() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            Toast.makeText(this, "Bật \"Hiển thị trên ứng dụng khác\" cho PadMap rồi bấm lại", Toast.LENGTH_LONG).show()
+            return
+        }
+        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
+        Toast.makeText(this, "Mở game, rồi bấm nút ✎ màu cam nổi trên màn hình", Toast.LENGTH_LONG).show()
+    }
+
+    private fun rename() {
+        val f = EditText(this).apply { setText(ConfigStore.activeGame(context).name); setSelectAllOnFocus(true) }
+        AlertDialog.Builder(this).setTitle("Đổi tên trò chơi").setView(f)
+            .setPositiveButton("Lưu") { _, _ ->
+                ConfigStore.renameGame(this, ConfigStore.activeId(this), f.text.toString()); recreate()
+            }.setNegativeButton("Hủy", null).show()
+    }
+
+    private fun delete() {
+        AlertDialog.Builder(this).setTitle("Xóa \"${ConfigStore.activeGame(this).name}\"?")
+            .setMessage("Bộ phím và vị trí của trò này sẽ mất hẳn.")
+            .setPositiveButton("Xóa") { _, _ ->
+                ConfigStore.deleteGame(this, ConfigStore.activeId(this)); thread { Bridge.reload(this) }; finish()
+            }.setNegativeButton("Thôi", null).show()
+    }
+}

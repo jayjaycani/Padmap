@@ -45,7 +45,7 @@ class BindingsActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
         val pad = Ui.dp(this, 20f)
         Ui.fitInsets(root, pad)
-        root.addView(Ui.title(this, "Bố trí nút"))
+        root.addView(Ui.title(this, "Bố trí nút · ${ConfigStore.activeGame(this).name}"))
         root.addView(Ui.text(this, "Bấm vào một thao tác để gán tổ hợp. Map phím tạm dừng khi ở màn này.", 13f, Ui.MUTED))
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -82,11 +82,15 @@ class BindingsActivity : Activity() {
         }
         list.addView(Ui.header(this, "Cố định"))
         val fixed = Ui.card(this)
-        for ((k, v) in listOf(
+        val rows = if (ConfigStore.isEfootball(this)) listOf(
             "Cần trái" to "Joystick", "Cần phải" to "Flick skill · tay ảo phạt góc · sút pen",
             "D-pad ↑ → ↓" to "Chọn chế độ: thường · phạt góc · pen", "LT (phạt góc)" to "Bật / tắt con trỏ",
-        )) fixed.addView(infoRow(k, v))
+        ) else listOf("Cần trái" to "Joystick (chỉnh vị trí ở màn Chỉnh vị trí)")
+        for ((k, v) in rows) fixed.addView(infoRow(k, v))
         list.addView(fixed)
+        if (!ConfigStore.isEfootball(this) && ConfigStore.actions(cfg).length() == 0)
+            list.addView(Ui.text(this, "Trò này chưa có thao tác nào. Bấm \"+ Thêm thao tác\" để tạo nút chạm, vuốt hoặc giữ.",
+                14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) }, 0)
     }
 
     private fun describe(a: JSONObject): String {
@@ -261,7 +265,8 @@ class BindingsActivity : Activity() {
 
     /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
     private fun assign(a: JSONObject, combo: String, done: () -> Unit) {
-        combo.split("+").firstOrNull { it in reserved }?.let { toast(reserved[it]!!); return }
+        val modes = cfg.optJSONObject("modes")
+        combo.split("+").firstOrNull { it in reserved && (modes == null || modes.has(it)) }?.let { toast(reserved[it]!!); return }
         if (a.optString("id") == "dash" && combo.contains("+")) { toast("Dash chỉ gán được 1 nút (giữ nút đó để chạy)"); return }
         if (combo in ConfigStore.combos(a)) { done(); return }
         val acts = ConfigStore.actions(cfg)
@@ -304,9 +309,11 @@ class BindingsActivity : Activity() {
     private fun confirmReset() {
         AlertDialog.Builder(this)
             .setTitle("Khôi phục bộ phím mặc định?")
-            .setMessage("Các tổ hợp đã gán và thao tác tự tạo sẽ bị thay bằng bộ phím eFootball mặc định. Vị trí các điểm giữ nguyên.")
+            .setMessage(if (ConfigStore.isEfootball(this))
+                "Các tổ hợp đã gán và thao tác tự tạo sẽ bị thay bằng bộ phím eFootball mặc định. Vị trí các điểm giữ nguyên."
+                else "Xóa hết các thao tác của trò này?")
             .setPositiveButton("Khôi phục") { _, _ ->
-                cfg.put("actions", JSONObject(Config.DEFAULT).getJSONArray("actions"))
+                cfg.put("actions", JSONObject(ConfigStore.defaultText(this)).getJSONArray("actions"))
                 save(); render()
             }
             .setNegativeButton("Thôi", null).show()

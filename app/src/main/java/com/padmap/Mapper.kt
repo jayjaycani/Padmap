@@ -305,6 +305,7 @@ class Mapper(
     }
 
     private fun updateFlick() {
+        if (!cfg.hasPoint("dash")) return // trò tự tạo không có flick skill
         val x = axis["rx"] ?: 0f
         val y = axis["ry"] ?: 0f
         val mag = hypot(x, y)

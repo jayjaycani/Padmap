@@ -30,6 +30,8 @@ class Config(json: String) {
     }
     private val pos = raw.getJSONObject("pos")
 
+    fun hasPoint(name: String) = pos.has(name)
+
     /** Tọa độ pixel của một nút trên màn hình (config lưu theo tỉ lệ 0..1). */
     fun point(name: String): FloatArray {
         val a = pos.getJSONArray(name)
@@ -109,7 +111,8 @@ class Config(json: String) {
             for (k in 0 until c.length()) if (!c.getString(k).contains("+")) return@run c.getString(k)
             return@run ""
         }
-        raw.optString("dashButton", "rt")
+        // Có danh sách thao tác mà không có Dash (trò tự tạo) thì không có nút Dash
+        if (arr != null) "" else raw.optString("dashButton", "rt")
     }
     val modifiers: Set<String> = bindings.mapNotNull { it.mod }.toSet()
     /** Nút bấm riêng mà cũng là nút giữ kèm: chỉ chạy lúc nhả nếu không dùng cho tổ hợp. */
@@ -232,6 +235,16 @@ class Config(json: String) {
             j.put("actions", actions)
             j.remove("bindings"); j.remove("modTap")
             addDash(j)
+        }
+
+        /** Cấu hình cho trò tự tạo: chỉ có joystick, chưa có thao tác nào, không có chế độ riêng của eFootball. */
+        fun blank(): String {
+            val j = JSONObject(DEFAULT)
+            j.put("actions", org.json.JSONArray())
+            j.put("modes", JSONObject())
+            val pos = JSONObject().put("joystick", j.getJSONObject("pos").getJSONArray("joystick"))
+            j.put("pos", pos)
+            return j.toString(2)
         }
 
         /** Dash thành một thao tác thường: đổi nút được, RT dùng làm nút phụ cho tổ hợp được. */
