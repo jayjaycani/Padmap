@@ -51,6 +51,18 @@ class GameActivity : Activity() {
         })
         body.addView(tiles)
 
+        body.addView(Ui.header(this, "Màn hình"))
+        val fit = Ui.card(this)
+        val b = Fit.bucketName(ConfigStore.bucketNow(this))
+        val on = ConfigStore.autoFit(this)
+        fit.addView(MainActivity.tile(this, R.drawable.ic_move,
+            "Tự canh theo màn hình: " + if (on) "BẬT" else "TẮT",
+            if (on) "Máy này là $b. Vị trí tự quy đổi khi đổi điện thoại ↔ tablet, chỉnh ở máy nào nhớ riêng máy đó."
+            else "Dùng y nguyên vị trí đã lưu, không quy đổi.", false) {
+            ConfigStore.setAutoFit(this, !on); thread { Bridge.reload(this) }; recreate()
+        })
+        body.addView(fit)
+
         if (ConfigStore.activeId(this) != ConfigStore.EFOOTBALL) {
             body.addView(Ui.header(this, "Trò chơi"))
             val more = Ui.card(this)

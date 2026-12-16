@@ -286,6 +286,7 @@ class LayoutEditor(private val ctx: Context) {
             thread { try { s.stop() } catch (_: Throwable) {} }
         }
         cfg = ConfigStore.load(ctx)
+        cfg.put("pos", ConfigStore.fitPos(ctx, cfg))
         tab = null; selected = null
         val (sw, sh) = realSize()
         val portrait = sw < sh
@@ -459,6 +460,7 @@ class LayoutEditor(private val ctx: Context) {
         editor?.let { runCatching { wm.removeView(it) } }; editor = null
         if (save) {
             ConfigStore.syncModes(cfg)
+            cfg.optJSONObject("pos")?.let { ConfigStore.storePos(ctx, cfg, it) }
             ConfigStore.save(ctx, cfg)
             toast("Đã lưu")
         }
@@ -471,7 +473,7 @@ class LayoutEditor(private val ctx: Context) {
     }
 
     private fun resetPositions() {
-        val def = JSONObject(ConfigStore.defaultText(ctx)).optJSONObject("pos") ?: JSONObject()
+        val def = ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx)))
         for (p in pts) def.optJSONArray(p.key)?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
         toast("Đã đưa các điểm có sẵn về vị trí mặc định (bấm Hủy nếu muốn bỏ)")
         refresh()

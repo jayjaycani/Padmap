@@ -118,8 +118,50 @@ object ConfigStore {
         val j = JSONObject(text)
         val (w, h) = screen(c)
         j.put("screenW", w); j.put("screenH", h)
+        j.put("pos", fitPos(c, j))
         return j.toString()
     }
+
+    // ----- Tự canh vị trí theo màn hình (điện thoại dài / màn rộng / tablet) -----
+
+    fun autoFit(c: Context) = prefs(c).getBoolean("autoFit", true)
+    fun setAutoFit(c: Context, on: Boolean) = prefs(c).edit().putBoolean("autoFit", on).apply()
+    fun bucketNow(c: Context) = screen(c).let { Fit.bucket(it.first.toDouble(), it.second.toDouble()) }
+
+    /** Vị trí dùng cho màn hình hiện tại: đã chỉnh riêng cho loại màn này thì dùng, không thì tự quy đổi. */
+    fun fitPos(c: Context, j: JSONObject): JSONObject {
+        val pos = j.optJSONObject("pos") ?: JSONObject()
+        if (!autoFit(c)) return pos
+        val (w, h) = screen(c).let { it.first.toDouble() to it.second.toDouble() }
+        val b = Fit.bucket(w, h)
+        val ref = j.optJSONObject("posRef")
+        // Bộ mặc định được canh trên điện thoại ~20:9
+        val rw = ref?.optDouble("w", 2400.0) ?: 2400.0
+        val rh = ref?.optDouble("h", 1080.0) ?: 1080.0
+        val out = JSONObject()
+        val same = Fit.bucket(rw, rh) == b
+        for (k in pos.keys()) {
+            val a = pos.optJSONArray(k) ?: continue
+            out.put(k, if (same) a else JSONArray(listOf(Fit.mapX(a.getDouble(0), rw, rh, w, h), a.getDouble(1))))
+        }
+        j.optJSONObject("posBy")?.optJSONObject(b)?.let { own -> for (k in own.keys()) out.put(k, own.get(k)) }
+        return out
+    }
+
+    /** Lưu vị trí vừa chỉnh trên màn hình này (nhớ riêng cho loại màn này). */
+    fun storePos(c: Context, j: JSONObject, pos: JSONObject) {
+        val (w, h) = screen(c)
+        val b = Fit.bucket(w.toDouble(), h.toDouble())
+        val by = j.optJSONObject("posBy") ?: JSONObject().also { j.put("posBy", it) }
+        // Giữ lại bộ cũ cho loại màn nó được canh, trước khi thay
+        val ref = j.optJSONObject("posRef")
+        val refB = Fit.bucket(ref?.optDouble("w", 2400.0) ?: 2400.0, ref?.optDouble("h", 1080.0) ?: 1080.0)
+        if (refB != b && !by.has(refB)) j.optJSONObject("pos")?.let { by.put(refB, JSONObject(it.toString())) }
+        j.put("pos", pos)
+        j.put("posRef", JSONObject().put("w", w).put("h", h))
+        if (autoFit(c)) by.put(b, JSONObject(pos.toString()))
+    }
+
 
     // ----- Tiện ích cho danh sách thao tác -----
 
