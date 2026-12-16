@@ -337,7 +337,7 @@ class Mapper(
 
     // ---------- Chế độ & con trỏ phạt góc ----------
 
-    private var mode = "normal"
+    private var mode = cfg.startMode
     private var cursorTouch = false
     private var cx = cfg.screenW * 0.65f
     private var cy = cfg.screenH * 0.45f
@@ -352,7 +352,7 @@ class Mapper(
         handUp()
         penUp()
         mode = m
-        log("► CHẾ ĐỘ: " + when (m) { "corner" -> "PHẠT GÓC"; "penalty" -> "ĐÁ PEN"; else -> "ĐÁ THƯỜNG" })
+        log("► LAYOUT: " + cfg.layoutName(m).uppercase())
     }
 
     private fun setCornerCursor(on: Boolean) {
@@ -489,7 +489,7 @@ class Mapper(
         joyState = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         if (cornerCursor) onCursor(false, cx, cy)
         cornerCursor = false; handState = 0; penState = 0
-        mode = "normal"
+        mode = cfg.startMode
         inj.upAll()
     }
 }

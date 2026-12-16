@@ -84,7 +84,8 @@ object ConfigStore {
         return p.getString(key(id), null) ?: defaultText(c)
     }
 
-    fun load(c: Context): JSONObject = try { JSONObject(loadText(c)) } catch (_: Exception) { JSONObject(defaultText(c)) }
+    fun load(c: Context): JSONObject =
+        (try { JSONObject(loadText(c)) } catch (_: Exception) { JSONObject(defaultText(c)) }).also { Config.ensureLayouts(it) }
 
     /** Trò này có các chế độ riêng của eFootball (phạt góc, pen) không. */
     fun hasMode(j: JSONObject, mode: String): Boolean {
@@ -130,6 +131,62 @@ object ConfigStore {
     }
 
     fun setCombos(a: JSONObject, list: List<String>) { a.put("combos", JSONArray(list)) }
+
+    // ----- Layout (bộ nút theo hoàn cảnh) -----
+
+    fun layouts(j: JSONObject): JSONArray { Config.ensureLayouts(j); return j.getJSONArray("layouts") }
+
+    fun layoutList(j: JSONObject): List<JSONObject> = layouts(j).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+
+    /** Ghi lại "modes" (nút -> layout) cho khớp với danh sách layout. */
+    fun syncModes(j: JSONObject) {
+        val m = JSONObject()
+        for (l in layoutList(j)) l.optString("key").takeIf { it.isNotEmpty() }?.let { m.put(it, l.getString("id")) }
+        j.put("modes", m)
+    }
+
+    /** Nút dùng để chuyển layout -> lý do không gán được. */
+    fun reservedKeys(j: JSONObject): Map<String, String> = layoutList(j)
+        .filter { it.optString("key").isNotEmpty() }
+        .associate { it.getString("key") to "${prettyKey(it.getString("key"))} dùng để chuyển sang layout \"${it.optString("name")}\"" }
+
+    fun layoutName(j: JSONObject, id: String): String =
+        layoutList(j).firstOrNull { it.getString("id") == id }?.optString("name") ?: "Mọi layout"
+
+    /** Hai thao tác có cùng lúc hoạt động không (cùng layout, hoặc một bên dùng cho mọi layout). */
+    fun sameScope(a: JSONObject, b: JSONObject): Boolean {
+        val x = a.optString("mode", "all"); val y = b.optString("mode", "all")
+        return x == "all" || y == "all" || x == y
+    }
+
+    /** Thao tác khác đang dùng tổ hợp này trong cùng layout. */
+    fun comboOwner(j: JSONObject, a: JSONObject, combo: String): JSONObject? {
+        val acts = actions(j)
+        return (0 until acts.length()).map { acts.getJSONObject(it) }
+            .firstOrNull { it !== a && combo in combos(it) && sameScope(it, a) }
+    }
+
+    // ----- Tên điểm chạm (một điểm có thể có nhiều hướng vuốt) -----
+
+    private val SHARED = mapOf("joystick" to "Joystick", "dash" to "Dash", "pass" to "Chuyền", "through" to "Chọc khe",
+        "shoot" to "Sút", "aim" to "Tay ảo phạt góc", "pen" to "Pen (đặt ở quả bóng)")
+
+    fun pointName(j: JSONObject, key: String): String {
+        j.optJSONObject("names")?.optString(key)?.takeIf { it.isNotEmpty() }?.let { return it }
+        SHARED[key]?.let { return it }
+        val acts = actions(j)
+        for (i in 0 until acts.length()) {
+            val a = acts.getJSONObject(i)
+            if (a.optString("at") == key) return a.optString("group").takeIf { it.isNotEmpty() && it != "Tự tạo" } ?: a.optString("name", key)
+            if (a.optString("to") == key && a.optString("dir") == "to") return a.optString("name", key) + " → điểm B"
+        }
+        return key
+    }
+
+    fun setPointName(j: JSONObject, key: String, name: String) {
+        val n = j.optJSONObject("names") ?: JSONObject().also { j.put("names", it) }
+        n.put(key, name)
+    }
 
     /** Tên hiển thị của một nút / tổ hợp, vd "rb+a" -> "RB + A". */
     fun pretty(combo: String): String = combo.split("+").joinToString(" + ") { prettyKey(it.trim()) }

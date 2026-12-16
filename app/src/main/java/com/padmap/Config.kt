@@ -55,10 +55,26 @@ class Config(json: String) {
     val aimRadiusY = raw.optDouble("aimRadiusY", 0.45).toFloat() * screenH
     val cursorToggle: String = raw.optString("cursorToggle", "select")
     val cursorSpeed = raw.optDouble("cursorSpeed", 1.5).toFloat()
-    /** Nút D-pad -> chế độ. */
-    val modes: Map<String, String> = raw.optJSONObject("modes")?.let { o ->
+    /** Các layout (bộ nút theo hoàn cảnh: đá thường, phạt góc…): id, tên, nút chuyển sang. */
+    val layouts: List<Triple<String, String, String>> = raw.optJSONArray("layouts")?.let { arr ->
+        (0 until arr.length()).map { arr.getJSONObject(it) }
+            .map { Triple(it.getString("id"), it.optString("name", it.getString("id")), it.optString("key", "")) }
+    } ?: emptyList()
+    /** Nút -> layout. */
+    val modes: Map<String, String> = if (raw.has("layouts"))
+        layouts.filter { it.third.isNotEmpty() }.associate { it.third to it.first }
+    else raw.optJSONObject("modes")?.let { o ->
         o.keys().asSequence().associateWith { o.getString(it) }
     } ?: mapOf("dup" to "normal", "dright" to "corner", "ddown" to "penalty")
+    /** Layout lúc bắt đầu: "normal" nếu có, không thì layout đầu tiên. */
+    val startMode: String = when {
+        layouts.isEmpty() -> "normal"
+        layouts.any { it.first == "normal" } -> "normal"
+        else -> layouts[0].first
+    }
+    fun layoutName(id: String): String = layouts.firstOrNull { it.first == id }?.second ?: when (id) {
+        "corner" -> "Phạt góc"; "penalty" -> "Penalty"; else -> "Đá thường"
+    }
     val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
@@ -121,7 +137,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 17
+        const val VERSION = 18
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -200,6 +216,7 @@ class Config(json: String) {
                 }
                 if (saved < 16) toActions(j)
                 if (saved < 17) addDash(j)
+                if (saved < 18) ensureLayouts(j)
                 j.toString(2)
             } catch (_: Exception) { DEFAULT }
         }
@@ -237,11 +254,32 @@ class Config(json: String) {
             addDash(j)
         }
 
+        private val LAYOUT_NAME = mapOf("normal" to "Đá thường", "corner" to "Phạt góc", "penalty" to "Penalty")
+
+        /** Tạo danh sách layout từ kiểu cũ "modes" (nút D-pad -> chế độ), giữ "modes" khớp theo. */
+        fun ensureLayouts(j: JSONObject) {
+            if (j.has("layouts")) return
+            val arr = org.json.JSONArray()
+            val m = j.optJSONObject("modes")
+            if (m != null) {
+                // Giữ thứ tự quen thuộc: thường, phạt góc, pen
+                val keys = m.keys().asSequence().toList().sortedBy {
+                    when (m.optString(it)) { "normal" -> 0; "corner" -> 1; "penalty" -> 2; else -> 3 }
+                }
+                for (k in keys) {
+                    val id = m.optString(k)
+                    arr.put(JSONObject().put("id", id).put("name", LAYOUT_NAME[id] ?: id).put("key", k))
+                }
+            }
+            j.put("layouts", arr)
+        }
+
         /** Cấu hình cho trò tự tạo: chỉ có joystick, chưa có thao tác nào, không có chế độ riêng của eFootball. */
         fun blank(): String {
             val j = JSONObject(DEFAULT)
             j.put("actions", org.json.JSONArray())
             j.put("modes", JSONObject())
+            j.put("layouts", org.json.JSONArray())
             val pos = JSONObject().put("joystick", j.getJSONObject("pos").getJSONArray("joystick"))
             j.put("pos", pos)
             return j.toString(2)
@@ -324,6 +362,6 @@ class Config(json: String) {
 """.trimIndent()
 
         /** Cấu hình mặc định = bộ phím eFootball, dưới dạng danh sách thao tác. */
-        val DEFAULT: String by lazy { JSONObject(DEFAULT_OLD).also { toActions(it) }.toString(2) }
+        val DEFAULT: String by lazy { JSONObject(DEFAULT_OLD).also { toActions(it); ensureLayouts(it) }.toString(2) }
     }
 }

@@ -46,7 +46,8 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (cursorView == null && Settings.canDrawOverlays(this)) addCursorView()
-        if (intent?.action == ACTION_EDIT && Settings.canDrawOverlays(this)) layoutEditor.showFloater()
+        // Bút chỉnh nổi luôn trên game (trừ khi người dùng đã kéo vào X để ẩn); "Chỉnh vị trí" thì hiện lại
+        if (Settings.canDrawOverlays(this)) layoutEditor.showFloater(force = intent?.action == ACTION_EDIT)
         return START_STICKY
     }
 

@@ -27,16 +27,7 @@ class BindingsActivity : Activity() {
     private lateinit var list: LinearLayout
 
     // ----- Bắt tổ hợp từ tay cầm -----
-    private var onCombo: ((String) -> Unit)? = null
-    private val held = LinkedHashSet<String>()
-    private val gesture = ArrayList<String>()
-
-    /** D-pad lên/phải/xuống chọn chế độ, RT là Dash: không gán được. */
-    private val reserved = mapOf(
-        "dup" to "D-pad ↑ dùng để chọn chế độ Đá thường",
-        "dright" to "D-pad → dùng để chọn chế độ Phạt góc",
-        "ddown" to "D-pad ↓ dùng để chọn chế độ Đá pen",
-    )
+    private val pad = PadCapture()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,10 +73,13 @@ class BindingsActivity : Activity() {
         }
         list.addView(Ui.header(this, "Cố định"))
         val fixed = Ui.card(this)
-        val rows = if (ConfigStore.isEfootball(this)) listOf(
-            "Cần trái" to "Joystick", "Cần phải" to "Flick skill · tay ảo phạt góc · sút pen",
-            "D-pad ↑ → ↓" to "Chọn chế độ: thường · phạt góc · pen", "LT (phạt góc)" to "Bật / tắt con trỏ",
-        ) else listOf("Cần trái" to "Joystick (chỉnh vị trí ở màn Chỉnh vị trí)")
+        val rows = ArrayList<Pair<String, String>>()
+        rows.add("Cần trái" to "Joystick")
+        if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill · tay ảo phạt góc · sút pen")
+        for (l in ConfigStore.layoutList(cfg)) l.optString("key").takeIf { it.isNotEmpty() }?.let {
+            rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
+        }
+        if (ConfigStore.isEfootball(this)) rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
         for ((k, v) in rows) fixed.addView(infoRow(k, v))
         list.addView(fixed)
         if (!ConfigStore.isEfootball(this) && ConfigStore.actions(cfg).length() == 0)
@@ -99,9 +93,10 @@ class BindingsActivity : Activity() {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
             "to" -> "Vuốt từ A tới B"; else -> "Chạm (giữ nút = giữ tay)"
         }
-        if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy"
+        val lay = a.optString("mode", "all").let { if (it == "all") "" else " · " + ConfigStore.layoutName(cfg, it) }
+        if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy$lay"
         val own = if (a.has("dist") || a.has("timeMs")) " · độ nhạy riêng" else ""
-        return (if (custom) "Tự tạo · $kind" else kind) + own
+        return (if (custom) "Tự tạo · $kind" else kind) + own + lay
     }
 
     private fun row(a: JSONObject, divider: Boolean) = LinearLayout(this).apply {
@@ -171,6 +166,19 @@ class BindingsActivity : Activity() {
             box.addView(Ui.text(this, "Vị trí chạm: chỉnh ở màn \"Chỉnh vị trí\".", 12f, Ui.MUTED))
         }
 
+        val lays = listOf("all" to "Mọi layout") + ConfigStore.layoutList(cfg).map { it.getString("id") to it.optString("name") }
+        var layGroup: RadioGroup? = null
+        if (lays.size > 1) {
+            box.addView(Ui.text(this, "Dùng ở layout", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
+            val rg = RadioGroup(this)
+            val cur = a.optString("mode", "all")
+            lays.forEachIndexed { i, l ->
+                val rb = RadioButton(this); rb.text = l.second; rb.id = 2000 + i
+                rg.addView(rb); if (cur == l.first) rg.check(rb.id)
+            }
+            layGroup = rg; box.addView(rg)
+        }
+
         box.addView(Ui.text(this, "Tổ hợp nút", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, Ui.dp(context, 4f)) })
         val comboBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(comboBox)
@@ -226,6 +234,8 @@ class BindingsActivity : Activity() {
                     val checked = kindGroup?.checkedRadioButtonId ?: -1
                     if (checked >= 1000) a.put("dir", kinds[checked - 1000].first)
                 }
+                val lc = layGroup?.checkedRadioButtonId ?: -1
+                if (lc >= 2000) a.put("mode", lays[lc - 2000].first)
                 save(); render()
             }
         if (custom) b.setNeutralButton("Xóa thao tác") { _, _ -> removeAction(a) }
@@ -265,13 +275,11 @@ class BindingsActivity : Activity() {
 
     /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
     private fun assign(a: JSONObject, combo: String, done: () -> Unit) {
-        val modes = cfg.optJSONObject("modes")
-        combo.split("+").firstOrNull { it in reserved && (modes == null || modes.has(it)) }?.let { toast(reserved[it]!!); return }
+        val reserved = ConfigStore.reservedKeys(cfg)
+        combo.split("+").firstOrNull { it in reserved }?.let { toast(reserved[it]!!); return }
         if (a.optString("id") == "dash" && combo.contains("+")) { toast("Dash chỉ gán được 1 nút (giữ nút đó để chạy)"); return }
         if (combo in ConfigStore.combos(a)) { done(); return }
-        val acts = ConfigStore.actions(cfg)
-        val owner = (0 until acts.length()).map { acts.getJSONObject(it) }
-            .firstOrNull { it !== a && combo in ConfigStore.combos(it) }
+        val owner = ConfigStore.comboOwner(cfg, a, combo)
         val doIt = {
             owner?.let { ConfigStore.setCombos(it, ConfigStore.combos(it) - combo) }
             ConfigStore.setCombos(a, ConfigStore.combos(a) + combo)
@@ -289,8 +297,10 @@ class BindingsActivity : Activity() {
     private fun removeAction(a: JSONObject) {
         val acts = ConfigStore.actions(cfg)
         for (i in acts.length() - 1 downTo 0) if (acts.getJSONObject(i) === a) acts.remove(i)
-        cfg.optJSONObject("pos")?.let { pos -> a.optString("at").takeIf { it.startsWith("c") }?.let { pos.remove(it) }
-            a.optString("to").takeIf { it.startsWith("c") }?.let { pos.remove(it) } }
+        // Chỉ xóa điểm khi không còn thao tác nào khác dùng nó (một điểm có thể có nhiều hướng)
+        val used = (0 until acts.length()).map { acts.getJSONObject(it) }.flatMap { listOf(it.optString("at"), it.optString("to")) }.toSet()
+        cfg.optJSONObject("pos")?.let { pos -> a.optString("at").takeIf { it.startsWith("c") && it !in used }?.let { pos.remove(it) }
+            a.optString("to").takeIf { it.startsWith("c") && it !in used }?.let { pos.remove(it) } }
         save(); render()
     }
 
@@ -335,8 +345,8 @@ class BindingsActivity : Activity() {
     private var waitDialog: android.app.Dialog? = null
 
     private fun capture(cb: (String) -> Unit) {
-        onCombo = cb; held.clear(); gesture.clear()
         val d = CaptureDialog()
+        pad.onCombo = { combo -> waitDialog?.dismiss(); waitDialog = null; cb(combo) }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = Ui.dp(context, 24f); setPadding(p, p, p, p)
@@ -348,75 +358,18 @@ class BindingsActivity : Activity() {
         }
         d.setContentView(box)
         d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        d.setOnDismissListener { onCombo = null; waitDialog = null }
+        d.setOnDismissListener { pad.onCombo = null; waitDialog = null }
         waitDialog = d
         d.show()
     }
 
-    private fun press(n: String) {
-        if (held.add(n)) gesture.add(n)
-    }
-
-    private fun release(n: String) {
-        held.remove(n)
-        val cb = onCombo
-        // Chờ nhả hết mới chốt: cò LT/RT nhả lệch nhịp không làm mất nút còn lại
-        if (cb != null && gesture.isNotEmpty() && held.isEmpty()) {
-            val combo = if (gesture.size == 1) gesture[0] else gesture.first() + "+" + gesture.last()
-            gesture.clear()
-            onCombo = null
-            waitDialog?.dismiss(); waitDialog = null
-            cb(combo)
-        }
-        if (held.isEmpty()) gesture.clear()
-    }
-
-    private fun keyName(code: Int): String? = when (code) {
-        KeyEvent.KEYCODE_BUTTON_A -> "a"; KeyEvent.KEYCODE_BUTTON_B -> "b"
-        KeyEvent.KEYCODE_BUTTON_X -> "x"; KeyEvent.KEYCODE_BUTTON_Y -> "y"
-        KeyEvent.KEYCODE_BUTTON_L1 -> "lb"; KeyEvent.KEYCODE_BUTTON_R1 -> "rb"
-        KeyEvent.KEYCODE_BUTTON_L2 -> "lt"; KeyEvent.KEYCODE_BUTTON_R2 -> "rt"
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> "l3"; KeyEvent.KEYCODE_BUTTON_THUMBR -> "r3"
-        KeyEvent.KEYCODE_BUTTON_SELECT -> "select"; KeyEvent.KEYCODE_BUTTON_START -> "start"
-        KeyEvent.KEYCODE_DPAD_UP -> "dup"; KeyEvent.KEYCODE_DPAD_DOWN -> "ddown"
-        KeyEvent.KEYCODE_DPAD_LEFT -> "dleft"; KeyEvent.KEYCODE_DPAD_RIGHT -> "dright"
-        else -> null
-    }
-
-    /** Nút tay cầm -> ghi nhận; trả true nếu đã xử lý. */
-    private fun handleKey(e: KeyEvent): Boolean {
-        val fromPad = e.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
-            e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
-        val n = keyName(e.keyCode) ?: return false
-        // Phím D-pad của điện thoại/bàn phím thì để mặc định; nút tay cầm thì giữ lại (B không thành Back)
-        if (n.startsWith("d") && !fromPad) return false
-        // Cò LT/RT gửi cả phím lẫn trục: đã có trục thì bỏ phím để khỏi nhả sớm
-        if (n in axisSeen) return true
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) press(n)
-        else if (e.action == KeyEvent.ACTION_UP) release(n)
-        return true
-    }
+    private fun handleKey(e: KeyEvent) = pad.handleKey(e)
+    private fun handleMotion(e: MotionEvent) = pad.handleMotion(e)
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (handleKey(e)) true else super.dispatchKeyEvent(e)
 
-    private val axisSeen = HashSet<String>()
-    private var ltOn = false
-    private var rtOn = false
-
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean =
         if (handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
-
-    /** Cò LT/RT dạng trục; cần analog bị nuốt luôn để không điều khiển giao diện. */
-    private fun handleMotion(e: MotionEvent): Boolean {
-        if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
-        val lt = maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))
-        val rt = maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
-        if (lt > 0.05f) axisSeen.add("lt")
-        if (rt > 0.05f) axisSeen.add("rt")
-        if (!ltOn && lt > 0.5f) { ltOn = true; press("lt") } else if (ltOn && lt < 0.3f) { ltOn = false; release("lt") }
-        if (!rtOn && rt > 0.5f) { rtOn = true; press("rt") } else if (rtOn && rt < 0.3f) { rtOn = false; release("rt") }
-        return true
-    }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }
