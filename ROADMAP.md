@@ -20,3 +20,8 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
 7. **Nhúng phần kích hoạt Shizuku vào app** (vẫn cần bật Gỡ lỗi không dây; không root thì không bỏ được bước này).
 
 Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
+
+## Việc chờ làm (ghi 16/12)
+- Chụm/kéo 2 ngón ở màn chỉnh để co giãn biên độ: joystick, độ dài vuốt (cả cụm hoặc hướng đang chọn), elip pen/phạt góc. Giữ thanh kéo để chỉnh tinh.
+- Đổi ảnh đại diện cho từng trò: chọn từ app đã cài (lấy icon thật của game, kèm nút mở game) hoặc chọn ảnh trong thư viện. Hiện chỉ là chữ cái đầu.
+- Tablet: vòng tròn ở màn chỉnh nên to theo màn hình; nhắc người dùng chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
