@@ -10,4 +10,6 @@ interface IMapperService {
     String getLog() = 3;
     String listDevices() = 4;
     void setCallback(ICursorCallback cb) = 5;
+    /** "running" = đang map, "waiting" = mất tay cầm, đang chờ kết nối lại, "stopped" = đã dừng. */
+    String status() = 6;
 }

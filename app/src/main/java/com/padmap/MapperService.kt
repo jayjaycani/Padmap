@@ -43,8 +43,44 @@ class MapperService() : IMapperService.Stub() {
 
     override fun listDevices(): String = Evdev.listDevices()
 
+    // Tự bắt lại tay cầm khi nó kết nối lại (hết pin, ngủ, rớt Bluetooth)
+    @Volatile private var wanted = false
+    @Volatile private var lastCfg: String? = null
+    @Volatile private var waiting = false
+    private var watcher: Thread? = null
+
+    override fun status(): String = when { running -> "running"; wanted -> "waiting"; else -> "stopped" }
+
+    private fun watchReconnect() {
+        if (watcher?.isAlive == true) return
+        waiting = true
+        watcher = thread(name = "pad-watch") {
+            log("Đang chờ tay cầm kết nối lại…")
+            while (wanted && !running) {
+                Thread.sleep(1000)
+                if (!wanted) break
+                val hasPad = Evdev.listDevices().lines().any { it.split("|").let { p -> p.size >= 3 && p[2] == "1" } }
+                if (hasPad) {
+                    Thread.sleep(400) // chờ thiết bị sẵn sàng
+                    val cfg = lastCfg ?: break
+                    val r = startInner(cfg)
+                    if (running) { log("► Đã bắt lại tay cầm"); break } else log(r.lines().first())
+                }
+            }
+            waiting = false
+        }
+    }
+
     @Synchronized
     override fun start(configJson: String): String {
+        wanted = true; lastCfg = configJson
+        val r = startInner(configJson)
+        if (!running) watchReconnect()
+        return r
+    }
+
+    @Synchronized
+    private fun startInner(configJson: String): String {
         stopInternal()
         val cfg = try { Config(configJson) } catch (e: Exception) { return "Lỗi config: ${e.message}" }
 
@@ -85,7 +121,13 @@ class MapperService() : IMapperService.Stub() {
             val buf = IntArray(64 * 3)
             while (running) {
                 val n = Evdev.read(myFd, buf, 200)
-                if (n < 0) { log("Mất kết nối tay cầm (errno ${-n})"); break }
+                if (n < 0) {
+                    log("Mất kết nối tay cầm (errno ${-n})")
+                    running = false
+                    handler.post { m.release() }
+                    if (wanted) watchReconnect()
+                    break
+                }
                 if (n == 0) continue
                 val copy = buf.copyOf(n * 3)
                 handler.post {
@@ -132,9 +174,10 @@ class MapperService() : IMapperService.Stub() {
     }
 
     @Synchronized
-    override fun stop() = stopInternal()
+    override fun stop() { wanted = false; stopInternal() }
 
     override fun destroy() {
+        wanted = false
         stopInternal()
         exitProcess(0)
     }

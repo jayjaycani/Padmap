@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var dot: View
     private lateinit var stateTitle: TextView
     private lateinit var stateText: TextView
+    private lateinit var diagBtn: TextView
     private lateinit var mainBtn: Button
     private lateinit var logView: TextView
     private lateinit var gamesBox: LinearLayout
@@ -92,6 +93,11 @@ class MainActivity : Activity() {
         card.addView(row)
         stateText = Ui.text(this, "", 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 14f)) }
         card.addView(stateText)
+        diagBtn = Ui.text(this, "Chi tiết lỗi ›", 13f, Ui.ACCENT, true).apply {
+            setPadding(0, 0, 0, Ui.dp(context, 12f)); visibility = View.GONE
+            setOnClickListener { SetupActivity.showDiag(this@MainActivity) }
+        }
+        card.addView(diagBtn)
         mainBtn = Ui.button(this, "", primary = true) { onMain() }.apply { minHeight = Ui.dp(context, 54f); textSize = 17f }
         card.addView(mainBtn)
         body.addView(card, Ui.lp(top = Ui.dp(this, 18f)))
@@ -239,6 +245,7 @@ class MainActivity : Activity() {
         dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         stateTitle.text = title
         stateText.text = msg ?: def
+        diagBtn.visibility = if (s == null && Starter.lastDiag != null) View.VISIBLE else View.GONE
         mainBtn.text = btn
         mainBtn.isEnabled = !busy
     }

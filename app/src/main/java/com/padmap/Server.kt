@@ -82,6 +82,7 @@ object Server {
                         "stop" -> { svc.stop(); "Đã dừng." }
                         "log" -> svc.log
                         "devices" -> svc.listDevices()
+                        "status" -> svc.status()
                         "cb" -> { svc.setCallback(cb); "" }
                         "destroy" -> { reply(id, "bye"); svc.destroy(); "" }
                         else -> "?"

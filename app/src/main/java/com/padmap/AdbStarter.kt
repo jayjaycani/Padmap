@@ -94,7 +94,12 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                 )
                 val trace = StringBuilder()
                 for ((name, how) in ways) {
-                    val cmd = "pkill -x padmap_server; sleep 0.3; export CLASSPATH=$apk; $how echo started"
+                    val pkg = ctx.packageName
+                    // Cấp sẵn quyền để lần sau tự bật Gỡ lỗi không dây, và miễn tối ưu pin
+                    val grants = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; " +
+                        "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
+                        "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; "
+                    val cmd = "${grants}pkill -x padmap_server; sleep 0.3; export CLASSPATH=$apk; $how echo started"
                     val st = m.openStream("shell:$cmd")
                     try {
                         val out = readFor(st, 3000, "started")
@@ -146,22 +151,70 @@ class LaunchFailed(val diag: String) : Exception(diag)
 object Starter {
     const val NEED_PAIR = "need_pair"
     const val NEED_WIRELESS = "need_wireless"
+    const val FAILED = "failed"
 
-    /** Trả null nếu xong, hoặc NEED_PAIR / NEED_WIRELESS / thông báo lỗi. */
+    /** Chi tiết kỹ thuật của lỗi gần nhất (ẩn sau nút "Chi tiết lỗi"). */
+    @Volatile var lastDiag: String? = null
+
+    private const val ADB_WIFI = "adb_wifi_enabled"
+
+    /** Đã có quyền tự bật/tắt Gỡ lỗi không dây (cấp ở lần kích hoạt đầu). */
+    fun canToggleWireless(ctx: Context) =
+        ctx.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun wirelessOn(ctx: Context) = android.provider.Settings.Global.getInt(ctx.contentResolver, ADB_WIFI, 0) == 1
+
+    private fun setWireless(ctx: Context, on: Boolean) = try {
+        android.provider.Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, if (on) 1 else 0)
+    } catch (_: Throwable) { false }
+
+    fun onWifi(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE)
+
+    /** Trả null nếu xong, hoặc NEED_PAIR / NEED_WIRELESS / FAILED (xem lastDiag) / thông báo. */
     @Synchronized
     fun ensure(ctx: Context): String? {
         (Bridge.svc as? SocketMapper)?.let { if (it.alive) return null }
         if (Bridge.svc != null && Bridge.svc !is SocketMapper) return null // đang dùng Shizuku
         SocketMapper.connect(ctx)?.let { Bridge.svc = it; return null }
         if (Build.VERSION.SDK_INT < 30) return "Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ."
-        return try {
-            Bridge.svc = AdbStarter.launch(ctx); null
-        } catch (e: LaunchFailed) {
-            "PadMap chưa khởi động được. Chụp màn hình này gửi lại nhé:\n" + e.diag
-        } catch (e: io.github.muntashirakon.adb.AdbPairingRequiredException) {
-            NEED_PAIR
-        } catch (e: Throwable) {
-            if (AdbStarter.paired(ctx)) NEED_WIRELESS else NEED_PAIR
+        val first = tryLaunch(ctx)
+        if (first != NEED_WIRELESS || !canToggleWireless(ctx) || wirelessOn(ctx)) return first
+        // Đã ghép nối và có quyền: tự bật Gỡ lỗi không dây, kích hoạt, rồi tắt lại
+        if (!onWifi(ctx)) return "Cần bắt Wi‑Fi (bất kỳ, không cần có mạng) để kích hoạt PadMap."
+        setWireless(ctx, true)
+        var r: String? = NEED_WIRELESS
+        for (i in 0 until 6) {
+            Thread.sleep(1500)
+            r = tryLaunch(ctx)
+            if (r != NEED_WIRELESS) break
         }
+        if (r == null && !prefs(ctx).getBoolean("keepWireless", false)) {
+            setWireless(ctx, false)
+            Thread.sleep(1500)
+            // Có máy tắt Gỡ lỗi không dây là tắt luôn PadMap: khi đó bật lại và nhớ để lần sau không tắt nữa
+            val alive = SocketMapper.connect(ctx)
+            if (alive == null) {
+                prefs(ctx).edit().putBoolean("keepWireless", true).apply()
+                setWireless(ctx, true)
+                for (i in 0 until 6) { Thread.sleep(1500); r = tryLaunch(ctx); if (r != NEED_WIRELESS) break }
+            } else { Bridge.svc = alive }
+        }
+        return r
+    }
+
+    private fun tryLaunch(ctx: Context): String? = try {
+        Bridge.svc = AdbStarter.launch(ctx); lastDiag = null; null
+    } catch (e: LaunchFailed) {
+        lastDiag = e.diag; FAILED
+    } catch (e: io.github.muntashirakon.adb.AdbPairingRequiredException) {
+        NEED_PAIR
+    } catch (e: Throwable) {
+        if (AdbStarter.paired(ctx)) NEED_WIRELESS else NEED_PAIR
     }
 }

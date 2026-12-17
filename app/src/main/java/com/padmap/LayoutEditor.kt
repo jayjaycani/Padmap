@@ -117,7 +117,36 @@ class LayoutEditor(private val ctx: Context) {
             }
             true
         }
-        runCatching { wm.addView(v, lp) }.onSuccess { floater = v }
+        runCatching { wm.addView(v, lp) }.onSuccess { floater = v; pollStatus(v) }
+    }
+
+    /** Chấm trạng thái trên nút ✎: xanh = đang map, vàng = mất tay cầm (đang chờ), xám = đang tắt. */
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun pollStatus(v: TextView) {
+        val r = object : Runnable {
+            override fun run() {
+                if (floater !== v) return
+                val s = Bridge.svc
+                thread {
+                    val st = if (s == null || !Bridge.running) "stopped" else try { s.status() } catch (_: Throwable) { "stopped" }
+                    ui.post {
+                        val dot = when (st) { "running" -> Color.rgb(76, 214, 120); "waiting" -> Color.rgb(255, 205, 70); else -> Color.rgb(140, 148, 160) }
+                        val base = Ui.bg(Ui.ACCENT, 26f, null, ctx)
+                        val mark = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(dot)
+                            setStroke(Ui.dp(ctx, 2f), Color.rgb(22, 27, 34))
+                        }
+                        val sz = Ui.dp(ctx, 52f); val d = Ui.dp(ctx, 15f)
+                        v.background = android.graphics.drawable.LayerDrawable(arrayOf(base, mark)).apply {
+                            setLayerInset(1, sz - d, 0, 0, sz - d)
+                        }
+                    }
+                }
+                ui.postDelayed(this, 2000)
+            }
+        }
+        ui.post(r)
     }
 
     fun hideAll() {

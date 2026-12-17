@@ -29,7 +29,9 @@ class SetupActivity : Activity() {
         body.addView(Ui.title(this, "Kích hoạt PadMap"))
         body.addView(Ui.text(this, "Làm một lần. Không cần cài thêm app nào. Máy cần bật Wi‑Fi (không cần có mạng).", 14f, Ui.MUTED))
 
-        status = Ui.text(this, "", 14f, Ui.ACCENT, true).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) }
+        status = Ui.text(this, "", 14f, Ui.ACCENT, true).apply {
+            setPadding(0, Ui.dp(context, 12f), 0, 0); setOnClickListener { showDiag(this@SetupActivity) }
+        }
         body.addView(status)
 
         body.addView(step(1, "Bật Tùy chọn nhà phát triển",
@@ -132,7 +134,23 @@ class SetupActivity : Activity() {
             null -> null
             Starter.NEED_PAIR -> "Chưa ghép nối. Làm bước 3."
             Starter.NEED_WIRELESS -> "Chưa bật Gỡ lỗi không dây (hoặc chưa kết nối Wi‑Fi). Làm bước 2 rồi bấm Kích hoạt."
+            Starter.FAILED -> "Không khởi động được PadMap. Bấm \"Chi tiết lỗi\" để xem và gửi cho người hỗ trợ."
             else -> r
+        }
+
+        /** Hộp hiện chi tiết kỹ thuật của lỗi, có nút sao chép. */
+        fun showDiag(a: Activity) {
+            val d = Starter.lastDiag ?: return
+            val tv = TextView(a).apply {
+                text = d; textSize = 11f; setTextIsSelectable(true); typeface = android.graphics.Typeface.MONOSPACE
+                val p = Ui.dp(a, 16f); setPadding(p, p, p, p)
+            }
+            android.app.AlertDialog.Builder(a).setTitle("Chi tiết lỗi").setView(ScrollView(a).apply { addView(tv) })
+                .setPositiveButton("Sao chép") { _, _ ->
+                    (a.getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("PadMap", d))
+                    android.widget.Toast.makeText(a, "Đã sao chép", android.widget.Toast.LENGTH_SHORT).show()
+                }.setNegativeButton("Đóng", null).show()
         }
     }
 }
