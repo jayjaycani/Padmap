@@ -27,14 +27,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Nút "Mặc định" trên thanh trên màn chỉnh = đưa TOÀN BỘ trò về ban đầu (vị trí, biên độ, cỡ vòng, độ nhạy riêng từng hướng…). Cần hỏi: có xóa cả nút đã gán / nút tự tạo không.
-- Bảng chỉnh từng điểm có nút "Mặc định" riêng = chỉ điểm đó về gốc (vị trí, biên độ, cỡ vòng, độ nhạy các hướng).
-- Tablet: vòng tròn ở màn chỉnh to theo màn hình; nhắc chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
-- Đổi ảnh đại diện trò từ thư viện ảnh (chọn từ app đã cài thì đã có).
-
-- [QUAN TRỌNG NHẤT – điểm ăn tiền] Joystick: buông cần mà cầu thủ vẫn rê tiếp theo hướng cũ một đoạn (video 1000044522, cuối đoạn Olise). Kiểm tra: nhấc ngón ngay khi cần về giữa, độ mượt khi buông, vùng chết lúc cần bật về. KHÔNG được làm hỏng kiểu kéo–thả joystick nhanh để cầu thủ rê/đảo hướng (đã chỉnh rất lâu: trễ 30ms khi chạm + lướt 60ms). Sửa thận trọng, đo trên log trước, cho người dùng so sánh trước/sau.
-
-- Tự kích hoạt sau khởi động máy THẤT BẠI (18/12 1:20, thông báo "chưa tự kích hoạt được" ngay sau khi bật máy). Nghi: (1) Starter.ensure thấy adb_wifi_enabled=1 sẵn (keepWireless) nên không chờ/thử lại; (2) chạy quá sớm, adbd/mDNS chưa sẵn sàng → cần thử lại nhiều lần trong ~2 phút; (2b) Bấm Kích hoạt thủ công sau khởi động cũng lỗi "Chưa bật Gỡ lỗi không dây" sau ~8s (video 1000044539) → nghi adb_wifi_enabled vẫn =1 sau reboot nhưng adbd không chạy; sửa: nếu đã =1 mà không nối được thì tắt rồi bật lại; (2c) Video 1000044542: ĐÍNH CHÍNH: sau khởi động công tắc Gỡ lỗi qua Wi‑Fi vẫn BẬT nhưng không nối được; người dùng tắt rồi bật lại công tắc, bấm Kích hoạt → OK. ⇒ Đúng giả thuyết 2b: nếu =1 mà không nối được thì PadMap tự tắt rồi bật lại (putInt 0 → chờ → 1). Sửa: ghi vào Chi tiết lỗi kết quả putInt + giá trị sau 1s; thử lại nhiều lần trong 2 phút; nếu vẫn không bật được thì hiện nút mở thẳng mục Gỡ lỗi qua Wi‑Fi (nháy sáng) thay vì chỉ báo chữ; kiểm tra "Luôn cho phép trên mạng này"; (3) mở app bấm Kích hoạt khá lâu (~vài giây) → rút ngắn.
+- (trống — đã làm hết ở build-42)
 
 ## Chờ người dùng test
 - Chạm tay lên màn hình cùng lúc với tay cầm.
@@ -46,7 +39,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Làm đẹp: màn chính, thẻ trò chơi, màn chỉnh nổi, icon, hiệu ứng.
 - Trước khi bán: repo Private + khóa ký mới; đổi URL báo bản mới (Updater.kt).
 
-## Đã xong (build-38 → 41)
+## Đã xong
+- build-42 (trùng tu): joystick "Dừng gọn khi buông" (ngón ảo đi theo cần về giữa khi buông nhanh, không nhấc ngón; 0% = như cũ); kích hoạt tự tắt/bật lại Gỡ lỗi không dây, bỏ 6s chờ thừa, thử lại 2 phút sau khởi động, ghi chi tiết lỗi, nút "Mở Gỡ lỗi qua Wi‑Fi"; Mặc định tổng 2 mức + Mặc định từng điểm; vòng tròn to theo tablet; thẻ trạng thái dễ hiểu + báo tay cầm; ảnh trò từ thư viện.
 - Đợt 1: bắt lại tay cầm, tự kích hoạt sau khởi động, miễn tối ưu pin, ẩn log lỗi, chấm trạng thái ✎.
 - Đợt 2: sửa kẹt màn chỉnh, chụm 2 ngón, chọn game đã cài + ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, báo bản mới, hướng dẫn nhanh, nhắc đặt vị trí lần đầu.
 - build-41: Mặc định đưa cả biên độ + cỡ vòng về gốc, nút ↺ từng thông số, chỉnh cỡ vòng tròn.
