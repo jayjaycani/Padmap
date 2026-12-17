@@ -34,6 +34,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 - [QUAN TRỌNG NHẤT – điểm ăn tiền] Joystick: buông cần mà cầu thủ vẫn rê tiếp theo hướng cũ một đoạn (video 1000044522, cuối đoạn Olise). Kiểm tra: nhấc ngón ngay khi cần về giữa, độ mượt khi buông, vùng chết lúc cần bật về. KHÔNG được làm hỏng kiểu kéo–thả joystick nhanh để cầu thủ rê/đảo hướng (đã chỉnh rất lâu: trễ 30ms khi chạm + lướt 60ms). Sửa thận trọng, đo trên log trước, cho người dùng so sánh trước/sau.
 
+- Tự kích hoạt sau khởi động máy THẤT BẠI (18/12 1:20, thông báo "chưa tự kích hoạt được" ngay sau khi bật máy). Nghi: (1) Starter.ensure thấy adb_wifi_enabled=1 sẵn (keepWireless) nên không chờ/thử lại; (2) chạy quá sớm, adbd/mDNS chưa sẵn sàng → cần thử lại nhiều lần trong ~2 phút; (3) mở app bấm Kích hoạt khá lâu (~vài giây) → rút ngắn.
+
 ## Chờ người dùng test
 - Chạm tay lên màn hình cùng lúc với tay cầm.
 - Tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
