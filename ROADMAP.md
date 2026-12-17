@@ -31,10 +31,12 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Tablet: vòng tròn ở màn chỉnh to theo màn hình; nhắc chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
 - Đổi ảnh đại diện trò từ thư viện ảnh (chọn từ app đã cài thì đã có).
 
+- Joystick: buông cần mà cầu thủ vẫn rê tiếp theo hướng cũ một đoạn (video 1000044522, cuối đoạn Olise). Kiểm tra: nhấc ngón ngay khi cần về giữa, độ mượt khi buông, vùng chết lúc cần bật về.
+
 ## Chờ người dùng test
-- Xoay ngược máy 180°: điểm chạm thật có đúng nút không.
 - Chạm tay lên màn hình cùng lúc với tay cầm.
-- Tự bắt lại tay cầm; tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
+- Tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
+- Đã test OK (18/12): bắt lại tay cầm, lật 180°, thoát màn chỉnh không kẹt, ▶ Chơi (tạm ổn, còn ý kiến).
 
 ## Để sau
 - Làm đẹp: màn chính, thẻ trò chơi, màn chỉnh nổi, icon, hiệu ứng.
