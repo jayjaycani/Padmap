@@ -247,6 +247,8 @@ class LayoutEditor(private val ctx: Context) {
     private var selected: String? = null
     private var pts: List<Pt> = emptyList()
     private var pausedMapping = false
+    /** Bản đang chỉnh dở khi màn chỉnh bị đóng tự động (xoay dọc, tắt màn hình). */
+    private var draft: JSONObject? = null
     private val pad = PadCapture()
 
     private lateinit var canvasView: View
@@ -295,6 +297,24 @@ class LayoutEditor(private val ctx: Context) {
         return out
     }
 
+    /** Thứ co giãn được bằng 2 ngón ở điểm [k]: (đối tượng, khóa, giá trị gốc) + khoảng cho phép. */
+    private fun pinchTargets(k: String): Pair<List<Triple<JSONObject, String, Double>>, Pair<Double, Double>> {
+        fun c(key: String, def: Double) = Triple(cfg, key, cfg.optDouble(key, def))
+        return when (k) {
+            "joystick" -> listOf(c("joystickRadius", 0.16)) to (0.05 to 0.30)
+            "aim" -> listOf(c("aimRadiusX", 0.3), c("aimRadiusY", 0.45)) to (0.05 to 0.70)
+            "pen" -> listOf(c("penRadiusX", 0.3), c("penRadiusY", 0.5)) to (0.10 to 0.80)
+            "dash" -> (if (ConfigStore.isEfootball(ctx)) listOf(c("flickDist", 0.2)) else emptyList()) to (0.05 to 0.40)
+            else -> {
+                val g = cfg.optDouble("swipeDist", 0.12)
+                // Cả cụm hướng vuốt của điểm này cùng co giãn
+                (pts.firstOrNull { it.key == k }?.acts ?: emptyList<JSONObject>())
+                    .filter { it.optString("dir", "tap") in setOf("up", "down", "left", "right") }
+                    .map { Triple(it, "dist", it.optDouble("dist", g)) } to (0.03 to 0.40)
+            }
+        }
+    }
+
     private fun refresh() {
         pts = buildPoints()
         if (selected != null && pts.none { it.key == selected }) hidePanel()
@@ -307,6 +327,9 @@ class LayoutEditor(private val ctx: Context) {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun openEditor() {
+        realSize().let { (w, h) ->
+            if (w < h) { toast("Mở game (màn hình ngang) rồi bấm ✎ để chỉnh"); return }
+        }
         floater?.let { runCatching { wm.removeView(it) } }; floater = null
         // Tạm dừng map phím: để tay cầm gửi nút cho trình chỉnh (gán tổ hợp) và không chạm nhầm vào game
         val s = Bridge.svc
@@ -314,8 +337,9 @@ class LayoutEditor(private val ctx: Context) {
             pausedMapping = true; Bridge.running = false
             thread { try { s.stop() } catch (_: Throwable) {} }
         }
-        cfg = ConfigStore.load(ctx)
-        cfg.put("pos", ConfigStore.fitPos(ctx, cfg))
+        val d = draft; draft = null
+        if (d != null) { cfg = d; toast("Đã mở lại bản đang chỉnh dở") }
+        else { cfg = ConfigStore.load(ctx); cfg.put("pos", ConfigStore.fitPos(ctx, cfg)) }
         tab = null; selected = null
         val (sw, sh) = realSize()
         val portrait = sw < sh
@@ -381,8 +405,41 @@ class LayoutEditor(private val ctx: Context) {
                 }
             }
 
+            // Chụm / kéo 2 ngón: co giãn biên độ của điểm đang chọn
+            var pinch0 = 0f
+            var pinchBase: List<Triple<JSONObject, String, Double>> = emptyList()
+            var pinchRange = 0.0 to 1.0
+            fun span(e: MotionEvent) = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
+
+            fun pinchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_POINTER_DOWN -> {
+                        dragging = null; moved = true; ambiguous = emptyList()
+                        val k = selected
+                        if (k == null) { if (pinch0 == 0f) toast("Chạm chọn một điểm trước, rồi dùng 2 ngón để co giãn"); pinch0 = -1f; return true }
+                        val t = pinchTargets(k)
+                        pinchBase = t.first; pinchRange = t.second
+                        pinch0 = if (pinchBase.isEmpty()) -1f else span(e)
+                    }
+                    MotionEvent.ACTION_MOVE -> if (pinch0 > 0f && e.pointerCount >= 2) {
+                        val f = span(e) / pinch0
+                        for ((o, key, base) in pinchBase)
+                            o.put(key, Math.round((base * f).coerceIn(pinchRange.first, pinchRange.second) * 1000) / 1000.0)
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_POINTER_UP -> if (pinch0 > 0f) {
+                        pinch0 = 0f
+                        pts.firstOrNull { it.key == selected }?.let { if (panel.visibility == View.VISIBLE) showPanel(it) }
+                    }
+                }
+                return true
+            }
+
             override fun onTouchEvent(e: MotionEvent): Boolean {
                 if (portrait) return true
+                if (e.pointerCount >= 2 || e.actionMasked == MotionEvent.ACTION_POINTER_UP) return pinchEvent(e)
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) pinch0 = 0f
+                if (pinch0 != 0f) { if (e.actionMasked == MotionEvent.ACTION_UP) { pinch0 = 0f; dragging = null }; return true }
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         val hit = dot * 1.8f
@@ -425,7 +482,24 @@ class LayoutEditor(private val ctx: Context) {
 
         // Gốc cửa sổ: nhận nút tay cầm để gán tổ hợp (và nuốt nút B để không thành nút Back)
         val root = object : FrameLayout(ctx) {
-            override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (pad.handleKey(e)) true else super.dispatchKeyEvent(e)
+            override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+                if (pad.handleKey(e)) return true
+                // Nút Back luôn thoát được: đóng hộp / bảng trước, rồi tới màn chỉnh
+                if (e.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (e.action == KeyEvent.ACTION_UP) when {
+                        modal.visibility == View.VISIBLE -> hideModal()
+                        panel.visibility == View.VISIBLE -> { hidePanel(); canvasView.invalidate() }
+                        else -> autoClose()
+                    }
+                    return true
+                }
+                return super.dispatchKeyEvent(e)
+            }
+            override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+                super.onSizeChanged(w, h, ow, oh)
+                // Thoát game / màn hình về dọc: tự đóng để không kẹt, giữ bản đang chỉnh
+                if (w in 1 until h) post { autoClose() }
+            }
             override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean =
                 if (pad.handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
         }
@@ -484,10 +558,21 @@ class LayoutEditor(private val ctx: Context) {
         refresh()
     }
 
+    /** Đóng màn chỉnh mà không mất gì: giữ bản đang chỉnh để mở lại. Gọi từ Back, xoay dọc, tắt màn hình, thông báo. */
+    fun autoClose() {
+        if (editor == null) return
+        if (::cfg.isInitialized) draft = cfg
+        close(false)
+        if (draft != null) toast("Đã đóng màn chỉnh. Bấm ✎ để chỉnh tiếp (chưa lưu).")
+    }
+
+    fun editorOpen() = editor != null
+
     private fun close(save: Boolean) {
         pad.onCombo = null
         editor?.let { runCatching { wm.removeView(it) } }; editor = null
         if (save) {
+            draft = null
             ConfigStore.syncModes(cfg)
             cfg.optJSONObject("pos")?.let { ConfigStore.storePos(ctx, cfg, it) }
             ConfigStore.save(ctx, cfg)

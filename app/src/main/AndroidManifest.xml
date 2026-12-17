@@ -9,6 +9,14 @@
     <!-- Tự kích hoạt qua Gỡ lỗi không dây (thay Shizuku) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Liệt kê game đã cài để chọn icon và mở thẳng game -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <!-- Cấp qua ADB ở lần kích hoạt đầu: để tự bật/tắt Gỡ lỗi không dây sau khi khởi động lại -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -48,6 +56,8 @@
                 android:value="Tự kích hoạt PadMap sau khi khởi động lại máy" />
         </service>
         <activity android:name=".GameActivity" android:exported="false" />
+        <activity android:name=".IntroActivity" android:exported="false" />
+        <activity android:name=".PadTestActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
 
         <service

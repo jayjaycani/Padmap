@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var mainBtn: Button
     private lateinit var logView: TextView
     private lateinit var gamesBox: LinearLayout
+    private lateinit var updateBox: LinearLayout
     private var busy = false
     private var polling = false
 
@@ -102,6 +103,9 @@ class MainActivity : Activity() {
         card.addView(mainBtn)
         body.addView(card, Ui.lp(top = Ui.dp(this, 18f)))
 
+        updateBox = Ui.card(this).apply { visibility = View.GONE }
+        body.addView(updateBox, Ui.lp(top = Ui.dp(this, 12f)))
+
         // ---- Trò chơi ----
         body.addView(Ui.header(this, "Trò chơi"))
         gamesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -112,6 +116,12 @@ class MainActivity : Activity() {
         val tools = Ui.card(this)
         tools.addView(tile(R.drawable.ic_bolt, "Hướng dẫn kích hoạt", "Gỡ lỗi không dây · ghép nối lần đầu", true) {
             startActivity(Intent(this, SetupActivity::class.java))
+        })
+        tools.addView(tile(R.drawable.ic_pad, "Bấm thử tay cầm", "Kiểm tra từng nút, cần và chế độ tay cầm", true) {
+            startActivity(Intent(this, PadTestActivity::class.java))
+        })
+        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn nhanh", "Cách dùng PadMap trong 1 phút", true) {
+            startActivity(Intent(this, IntroActivity::class.java))
         })
         tools.addView(tile(R.drawable.ic_tool, "Xem mã nút", "Hiện tín hiệu tay cầm để kiểm tra", true) { toggleLog() })
         tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
@@ -138,7 +148,7 @@ class MainActivity : Activity() {
     private fun renderGames() {
         gamesBox.removeAllViews()
         val active = ConfigStore.activeId(this)
-        val cells = ConfigStore.games(this).map { g -> gameCell(g.name, if (g.id == active) "Đang dùng" else "Bấm để thiết lập",
+        val cells = ConfigStore.games(this).map { g -> gameCell(g.id, g.name, if (g.id == active) "Đang dùng" else "Bấm để thiết lập",
             g.id == active) { startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id)) } } +
             listOf(newCell())
         var row: LinearLayout? = null
@@ -154,11 +164,20 @@ class MainActivity : Activity() {
         if (cells.size % 2 == 1) row!!.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = Ui.dp(this@MainActivity, 5f) })
     }
 
-    private fun gameCell(name: String, sub: String, active: Boolean, onClick: () -> Unit) = LinearLayout(this).apply {
+    private fun gameCell(id: String, name: String, sub: String, active: Boolean, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val p = Ui.dp(context, 14f); setPadding(p, p, p, p)
         background = Ui.bg(Ui.CARD, 16f, if (active) Ui.ACCENT else Ui.LINE, context)
-        addView(gameBadge(context, name, 44f))
+        val pkg = GameApps.pkgOf(context, id)
+        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(gameBadge(context, name, 44f, pkg))
+        top.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        if (pkg != null && GameApps.installed(context, pkg)) top.addView(Ui.text(context, "▶ Chơi", 13f, Ui.ON_ACCENT, true).apply {
+            setPadding(Ui.dp(context, 12f), Ui.dp(context, 7f), Ui.dp(context, 12f), Ui.dp(context, 7f))
+            background = Ui.bg(Ui.ACCENT, 10f, null, context)
+            setOnClickListener { play(id, pkg) }
+        })
+        addView(top, Ui.lp())
         addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         addView(Ui.text(context, name, 16f, Ui.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         addView(Ui.text(context, sub, 12f, if (active) Ui.ACCENT else Ui.MUTED))
@@ -179,7 +198,36 @@ class MainActivity : Activity() {
         setOnClickListener { createGame() }
     }
 
+    /** ▶ Chơi: dùng bộ phím của trò này, bật map phím rồi mở thẳng game. */
+    private fun play(id: String, pkg: String) {
+        ConfigStore.setActive(this, id)
+        renderGames()
+        pendingLaunch = pkg
+        if (svc == null) activate(thenStart = true)
+        else if (Bridge.running) { thread { Bridge.reload(this) }; launchPending() }
+        else run()
+    }
+
+    private var pendingLaunch: String? = null
+
+    private fun launchPending() {
+        val pkg = pendingLaunch ?: return
+        pendingLaunch = null
+        ui.postDelayed({ GameApps.launch(this, pkg) }, 400)
+    }
+
     private fun createGame() {
+        android.app.AlertDialog.Builder(this).setTitle("Tạo trò mới")
+            .setItems(arrayOf("Chọn game đã cài trên máy", "Tự đặt tên")) { _, w ->
+                if (w == 0) GameApps.pick(this, "Chọn game") { app ->
+                    val g = ConfigStore.addGame(this, app.label)
+                    GameApps.setPkg(this, g.id, app.pkg)
+                    startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+                } else createGameByName()
+            }.show()
+    }
+
+    private fun createGameByName() {
         val f = android.widget.EditText(this).apply { hint = "Tên trò chơi (vd: FC Mobile, PUBG…)" }
         android.app.AlertDialog.Builder(this).setTitle("Tạo trò mới").setView(f)
             .setMessage("Trò mới bắt đầu trống. Bạn tự thêm nút chạm / vuốt / giữ và đặt vị trí cho nó.")
@@ -216,7 +264,13 @@ class MainActivity : Activity() {
 
 
         /** Ô tròn có chữ cái đầu của trò chơi, màu theo tên. */
-        fun gameBadge(ctx: android.content.Context, name: String, sizeDp: Float): TextView {
+        fun gameBadge(ctx: android.content.Context, name: String, sizeDp: Float, pkg: String? = null): View {
+            GameApps.icon(ctx, pkg)?.let { d ->
+                return ImageView(ctx).apply {
+                    setImageDrawable(d)
+                    layoutParams = LinearLayout.LayoutParams(Ui.dp(ctx, sizeDp), Ui.dp(ctx, sizeDp))
+                }
+            }
             val hues = intArrayOf(Color.rgb(255, 154, 60), Color.rgb(76, 175, 255), Color.rgb(120, 210, 110),
                 Color.rgb(235, 100, 140), Color.rgb(170, 130, 255), Color.rgb(255, 205, 70))
             val col = hues[Math.floorMod(name.hashCode(), hues.size)]
@@ -281,6 +335,8 @@ class MainActivity : Activity() {
         if (svc == null) activate(thenStart = false, silent = true)
         Bridge.resumeAfterEdit(this)
         renderGames()
+        if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
+        Updater.check(this) { tag, url -> showUpdate(tag, url) }
         refresh(null)
     }
 
@@ -353,6 +409,28 @@ class MainActivity : Activity() {
         Bridge.running = true
         refresh("Đang khởi động…")
         call { it.setCallback(OverlayService.callback); it.start(prepared) }
+        firstPlacementHint()
+        launchPending()
+    }
+
+    /** Lần đầu chơi một trò trên máy này: nhắc đặt vị trí điểm chạm cho khớp nút trong game. */
+    private fun firstPlacementHint() {
+        val key = "placed_" + ConfigStore.activeId(this) + "_" + ConfigStore.bucketNow(this)
+        if (prefs.getBoolean(key, false)) return
+        prefs.edit().putBoolean(key, true).apply()
+        if (pendingLaunch != null) return // vào game luôn: để nút ✎ nhắc trong game
+        android.app.AlertDialog.Builder(this).setTitle("Đặt vị trí lần đầu")
+            .setMessage("Mỗi máy và mỗi cách bố trí nút trong game một khác. Mở game, vào một trận, bấm nút ✎ màu cam rồi kéo các vòng tròn đè đúng lên nút trong game, bấm Lưu. Làm một lần là xong.")
+            .setPositiveButton("Đã hiểu", null).show()
+    }
+
+    private fun showUpdate(tag: String, url: String) {
+        if (::updateBox.isInitialized.not()) return
+        updateBox.removeAllViews()
+        updateBox.addView(tile(R.drawable.ic_bolt, "Có bản mới: $tag", "Bấm để tải về rồi cài đè (giữ nguyên cấu hình)", false) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        })
+        updateBox.visibility = View.VISIBLE
     }
 
     private fun toggleLog() {

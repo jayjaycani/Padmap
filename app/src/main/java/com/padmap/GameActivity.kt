@@ -33,7 +33,7 @@ class GameActivity : Activity() {
         head.addView(Ui.text(this, "‹", 30f, Ui.MUTED, true).apply {
             setPadding(0, 0, Ui.dp(context, 14f), Ui.dp(context, 4f)); setOnClickListener { finish() }
         })
-        head.addView(MainActivity.gameBadge(this, ConfigStore.activeGame(this).name, 44f))
+        head.addView(MainActivity.gameBadge(this, ConfigStore.activeGame(this).name, 44f, GameApps.pkgOf(this, ConfigStore.activeId(this))))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 12f), 0, 0, 0) }
         title = Ui.text(this, "", 22f, Ui.TEXT, true)
         sub = Ui.text(this, "", 13f, Ui.MUTED)
@@ -50,6 +50,42 @@ class GameActivity : Activity() {
             startActivity(Intent(this, SensitivityActivity::class.java))
         })
         body.addView(tiles)
+
+        // Game trên máy: icon thật + mở thẳng game
+        body.addView(Ui.header(this, "Game trên máy"))
+        val app = Ui.card(this)
+        val id = ConfigStore.activeId(this)
+        val pkg = GameApps.pkgOf(this, id)
+        if (pkg != null && GameApps.installed(this, pkg)) app.addView(MainActivity.tile(this, R.drawable.ic_bolt, "▶ Chơi ngay",
+            "Bật map phím rồi mở ${GameApps.label(this, pkg)}", true) {
+            ConfigStore.setActive(this, id)
+            if (Bridge.svc != null) { Bridge.running = true; thread { Bridge.reload(this) }; GameApps.launch(this, pkg) }
+            else Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước (hoặc bấm ▶ Chơi trên thẻ trò chơi)", Toast.LENGTH_LONG).show()
+        })
+        app.addView(MainActivity.tile(this, R.drawable.ic_pad,
+            if (pkg != null) "Game: ${GameApps.label(this, pkg)}" else "Chọn game đã cài",
+            "Lấy icon thật và cho phép mở thẳng game từ PadMap", false) {
+            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
+        })
+        body.addView(app)
+
+        body.addView(Ui.header(this, "Chia sẻ bộ phím"))
+        val share = Ui.card(this)
+        share.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xuất bộ phím", "Gửi mã cho bạn bè hoặc lưu lại để đổi máy", true) {
+            val code = Share.export(this)
+            startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code), "Gửi bộ phím"))
+        })
+        share.addView(MainActivity.tile(this, R.drawable.ic_tool, "Nhập bộ phím", "Dán mã bắt đầu bằng PADMAP1: (thay bộ phím hiện tại)", false) {
+            val f = EditText(this).apply { hint = "Dán mã vào đây"; minLines = 3 }
+            AlertDialog.Builder(this).setTitle("Nhập bộ phím").setView(f)
+                .setPositiveButton("Nhập") { _, _ ->
+                    val err = Share.import(this, f.text.toString())
+                    Toast.makeText(this, err ?: "Đã nhập bộ phím", Toast.LENGTH_LONG).show()
+                    if (err == null) { thread { Bridge.reload(this) }; recreate() }
+                }.setNegativeButton("Hủy", null).show()
+        })
+        body.addView(share)
 
         body.addView(Ui.header(this, "Màn hình"))
         val fit = Ui.card(this)

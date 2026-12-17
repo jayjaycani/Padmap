@@ -32,19 +32,30 @@ class OverlayService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel("padmap", "PadMap", NotificationManager.IMPORTANCE_LOW))
         }
+        val close = android.app.PendingIntent.getService(this, 3,
+            Intent(this, OverlayService::class.java).setAction(ACTION_CLOSE_EDITOR), android.app.PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "padmap")
             .setContentTitle("PadMap đang chạy")
             .setSmallIcon(R.drawable.ic_stat)
+            .addAction(Notification.Action.Builder(null, "Đóng màn chỉnh", close).build())
             .build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
         instance = this
         if (Settings.canDrawOverlays(this)) addCursorView()
+        // Tắt màn hình khi đang chỉnh: tự đóng màn chỉnh để mở máy lên không bị kẹt
+        val f = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screenOff, f)
+    }
+
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { layoutEditor.autoClose() }
     }
 
     private val layoutEditor by lazy { LayoutEditor(this) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }
         if (cursorView == null && Settings.canDrawOverlays(this)) addCursorView()
         // Bút chỉnh nổi luôn trên game (trừ khi người dùng đã kéo vào X để ẩn); "Chỉnh vị trí" thì hiện lại
         if (Settings.canDrawOverlays(this)) layoutEditor.showFloater(force = intent?.action == ACTION_EDIT)
@@ -52,6 +63,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOff) }
         layoutEditor.hideAll()
         instance = null
         cursorView?.let { runCatching { wm.removeView(it) } }
@@ -111,6 +123,7 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_CLOSE_EDITOR = "com.padmap.CLOSE_EDITOR"
         const val ACTION_EDIT = "com.padmap.EDIT_LAYOUT"
         @Volatile var instance: OverlayService? = null
         private val main = Handler(Looper.getMainLooper())
