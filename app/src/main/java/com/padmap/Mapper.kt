@@ -230,6 +230,10 @@ class Mapper(
 
     // 0 = nhấc, 1 = vừa chạm tâm (chờ game nhận), 2 = đang kéo
     private var joyState = 0
+    private var lastMag = 0f
+    private var lastMagT = 0L
+    /** Cần đang bật về giữa sau khi buông: ngón ảo bám theo vị trí thật của cần. */
+    private var returning = false
     private val joyActivate = Runnable {
         if (joyState == 1) { joyState = 2; jx = 0f; jy = 0f; updateJoystick() }
     }
@@ -265,6 +269,18 @@ class Mapper(
         val y = axis["ly"] ?: 0f
         val mag = hypot(x, y)
         val c = cfg.point("joystick")
+        val now = android.os.SystemClock.uptimeMillis()
+        val prevMag = lastMag; val dt = (now - lastMagT).coerceAtLeast(1)
+        lastMag = mag; lastMagT = now
+
+        // Buông cần: cần đang bật về giữa nhanh (giảm >= 0.2 mỗi 16ms) -> ngón ảo đi theo cần về giữa
+        // (như ngón tay thật buông ra), thay vì nằm ở mép theo hướng cũ -> hết rê thêm.
+        // Không nhấc ngón: đảo hướng nhanh qua giữa vẫn là một đường kéo liền.
+        val rel = cfg.joyReleaseMag
+        if (joyState == 2 && rel > 0f) {
+            if (!returning && mag < rel && mag < prevMag && (prevMag - mag) * 16f / dt >= 0.2f) returning = true
+            else if (returning && mag > rel) returning = false
+        } else returning = false
         // Vùng đệm: nhả khi < deadzone, chỉ bắt đầu lại khi > deadzone + 0.05
         val threshold = if (joyState == 0) cfg.deadzone + 0.05f else cfg.deadzone
         if (mag < threshold) {
@@ -281,6 +297,17 @@ class Mapper(
             }
             1 -> {} // đang chờ, joyActivate sẽ kéo theo vị trí cần mới nhất
             else -> {
+                if (returning) {
+                    // Đi thẳng theo cần (tỉ lệ với độ lệch còn lại), không trượt chậm
+                    val k = cfg.joystickRadius * (mag / cfg.joyReleaseMag).coerceAtMost(1f) / mag
+                    tx = x * k; ty = y * k
+                    if (hypot(tx, ty) < hypot(jx, jy)) {
+                        jx = tx; jy = ty
+                        h.removeCallbacks(joyTick); joyTicking = false
+                        inj.move(0, c[0] + jx, c[1] + jy)
+                        return
+                    }
+                }
                 val s = min(mag, 1f) / mag * cfg.joystickRadius
                 tx = x * s; ty = y * s
                 if (!joyTicking) { joyTicking = true; h.post(joyTick) }

@@ -183,16 +183,30 @@ object Starter {
         if (Bridge.svc != null && Bridge.svc !is SocketMapper) return null // đang dùng Shizuku
         SocketMapper.connect(ctx)?.let { Bridge.svc = it; return null }
         if (Build.VERSION.SDK_INT < 30) return "Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ."
-        val first = tryLaunch(ctx)
-        if (first != NEED_WIRELESS || !canToggleWireless(ctx) || wirelessOn(ctx)) return first
-        // Đã ghép nối và có quyền: tự bật Gỡ lỗi không dây, kích hoạt, rồi tắt lại
-        if (!onWifi(ctx)) return "Cần bắt Wi‑Fi (bất kỳ, không cần có mạng) để kích hoạt PadMap."
-        setWireless(ctx, true)
+        lastDiag = null
+        val log = StringBuilder()
+        val can = canToggleWireless(ctx)
+        // Có quyền mà Gỡ lỗi không dây đang tắt: bật luôn, khỏi mất 6 giây thử vô ích
+        val first = if (can && !wirelessOn(ctx) && AdbStarter.paired(ctx)) NEED_WIRELESS.also { log.append("adb_wifi=0\n") }
+            else tryLaunch(ctx).also { log.append("thử 1: ${it ?: "ok"}\n") }
+        if (first != NEED_WIRELESS || !can) return first.also { if (it != null && lastDiag == null) lastDiag = log.toString() }
+        if (!onWifi(ctx)) { lastDiag = log.append("không có Wi‑Fi").toString(); return "Cần bắt Wi‑Fi (bất kỳ, không cần có mạng) để kích hoạt PadMap." }
+        // Sau khởi động lại, công tắc có thể vẫn "bật" mà thật ra không chạy: tắt rồi bật lại
+        if (wirelessOn(ctx)) {
+            log.append("adb_wifi=1 nhưng không nối được -> tắt/bật lại\n")
+            setWireless(ctx, false); Thread.sleep(1200)
+        }
+        val okSet = setWireless(ctx, true)
+        Thread.sleep(300)
+        log.append("bật: ${if (okSet) "ok" else "lỗi"}, đọc lại adb_wifi=${if (wirelessOn(ctx)) 1 else 0}\n")
         var r: String? = NEED_WIRELESS
-        for (i in 0 until 6) {
-            Thread.sleep(1500)
+        for (i in 0 until 8) {
+            Thread.sleep(1200)
             r = tryLaunch(ctx)
+            log.append("thử ${i + 2}: ${r ?: "ok"}\n")
             if (r != NEED_WIRELESS) break
+            // Hệ thống tự tắt lại (mạng chưa được phép): bật lại lần nữa
+            if (!wirelessOn(ctx)) { setWireless(ctx, true); log.append("bị tắt lại -> bật lại\n") }
         }
         if (r == null && !prefs(ctx).getBoolean("keepWireless", false)) {
             setWireless(ctx, false)
@@ -205,6 +219,7 @@ object Starter {
                 for (i in 0 until 6) { Thread.sleep(1500); r = tryLaunch(ctx); if (r != NEED_WIRELESS) break }
             } else { Bridge.svc = alive }
         }
+        if (r != null && lastDiag == null) lastDiag = log.toString()
         return r
     }
 

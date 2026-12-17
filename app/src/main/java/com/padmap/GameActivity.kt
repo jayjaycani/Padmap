@@ -33,7 +33,8 @@ class GameActivity : Activity() {
         head.addView(Ui.text(this, "‹", 30f, Ui.MUTED, true).apply {
             setPadding(0, 0, Ui.dp(context, 14f), Ui.dp(context, 4f)); setOnClickListener { finish() }
         })
-        head.addView(MainActivity.gameBadge(this, ConfigStore.activeGame(this).name, 44f, GameApps.pkgOf(this, ConfigStore.activeId(this))))
+        head.addView(MainActivity.gameBadge(this, ConfigStore.activeGame(this).name, 44f,
+            GameApps.pkgOf(this, ConfigStore.activeId(this)), ConfigStore.activeId(this)))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 12f), 0, 0, 0) }
         title = Ui.text(this, "", 22f, Ui.TEXT, true)
         sub = Ui.text(this, "", 13f, Ui.MUTED)
@@ -64,8 +65,15 @@ class GameActivity : Activity() {
         })
         app.addView(MainActivity.tile(this, R.drawable.ic_pad,
             if (pkg != null) "Game: ${GameApps.label(this, pkg)}" else "Chọn game đã cài",
-            "Lấy icon thật và cho phép mở thẳng game từ PadMap", false) {
+            "Lấy icon thật và cho phép mở thẳng game từ PadMap", true) {
             GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
+        })
+        app.addView(MainActivity.tile(this, R.drawable.ic_tune,
+            if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng (giữ để bỏ)" else "Chọn ảnh từ thư viện",
+            "Ảnh hiện trên thẻ trò chơi", false) {
+            startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG)
+        }.apply {
+            setOnLongClickListener { GameApps.clearCustomIcon(this@GameActivity, id); recreate(); true }
         })
         body.addView(app)
 
@@ -112,6 +120,19 @@ class GameActivity : Activity() {
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode == PICK_IMG && resultCode == RESULT_OK && uri != null) {
+            val ok = GameApps.saveCustomIcon(this, ConfigStore.activeId(this), uri)
+            Toast.makeText(this, if (ok) "Đã đổi ảnh" else "Không đọc được ảnh này", Toast.LENGTH_SHORT).show()
+            recreate()
+        }
+    }
+
+    companion object { private const val PICK_IMG = 41 }
 
     override fun onResume() {
         super.onResume()

@@ -216,6 +216,7 @@ class LayoutEditor(private val ctx: Context) {
             Param("joystickRadius", "Biên độ", 0.05, 0.30, 0.01, "%", 0.16),
             Param("joySmoothMs", "Độ mượt", 0.0, 200.0, 10.0, "ms", 60.0),
             Param("deadzone", "Vùng chết", 0.05, 0.40, 0.01, "%", 0.15),
+            Param("joyReleaseMag", "Dừng gọn khi buông (0 = tắt)", 0.0, 0.8, 0.05, "%", 0.5),
         ),
         "dash" to listOf(
             Param("flickDist", "Độ dài flick (cần phải)", 0.05, 0.40, 0.01, "%", 0.20),
@@ -351,7 +352,9 @@ class LayoutEditor(private val ctx: Context) {
         tab = null; selected = null
         val (sw, sh) = realSize()
         val portrait = sw < sh
-        val dot = Ui.dp(ctx, 26f).toFloat()
+        // Màn to (tablet) thì vòng tròn to theo, cho khớp cỡ nút trong game
+        val shortDp = minOf(sw, sh) / ctx.resources.displayMetrics.density
+        val dot = Ui.dp(ctx, 26f) * (shortDp / 400f).coerceIn(1f, 1.8f)
 
         canvasView = object : View(ctx) {
             val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 255, 154, 60) }
@@ -540,7 +543,7 @@ class LayoutEditor(private val ctx: Context) {
                 Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
         if (!portrait) {
             barBtn("+ Nút") { addPoint() }
-            barBtn("Mặc định") { resetPositions() }
+            barBtn("Mặc định") { askResetAll() }
         }
         barBtn("Hủy") { close(false) }
         if (!portrait) barBtn("Lưu", true) { close(true) }
@@ -594,12 +597,54 @@ class LayoutEditor(private val ctx: Context) {
         showFloater()
     }
 
+    /** Mặc định tổng: hỏi về mức nào. */
+    private fun askResetAll() {
+        val b = box()
+        b.addView(Ui.text(ctx, "Đưa về mặc định", 16f, Ui.TEXT, true))
+        b.addView(Ui.text(ctx, "Chọn mức. Chưa lưu cho tới khi bấm Lưu; bấm Hủy là bỏ.", 14f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(ctx, 8f), 0, Ui.dp(ctx, 14f)) })
+        b.addView(Ui.button(ctx, "Vị trí và thông số", true) { hideModal(); resetPositions() }, Ui.lp())
+        b.addView(Ui.text(ctx, "Vị trí, biên độ, cỡ vòng, độ nhạy từng hướng về gốc. Giữ nút đã gán và nút tự tạo.", 12f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 12f)) })
+        b.addView(Ui.button(ctx, "Toàn bộ như mới cài") { hideModal(); resetEverything() }, Ui.lp())
+        b.addView(Ui.text(ctx, "Xóa cả nút tự tạo, layout thêm và nút đã gán lại; trò về đúng bộ gốc.", 12f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 10f)) })
+        b.addView(Ui.button(ctx, "Thôi") { hideModal() }, Ui.lp())
+        showModal(b)
+    }
+
+    /** Toàn bộ về bộ gốc của trò (eFootball: bộ có sẵn; trò tự tạo: trống). */
+    private fun resetEverything() {
+        val def = JSONObject(ConfigStore.defaultText(ctx))
+        def.put("pos", ConfigStore.fitPos(ctx, def))
+        // Giữ nhận dạng tay cầm / thiết bị, còn lại thay hết
+        for (k in listOf("deviceName", "axes", "buttons")) cfg.opt(k)?.let { def.put(k, it) }
+        cfg = def
+        hidePanel(); tab = null
+        renderTabs()
+        toast("Đã đưa toàn bộ về như mới cài (bấm Lưu để giữ, Hủy để bỏ)")
+        refresh()
+    }
+
+    /** Mặc định riêng một điểm: vị trí, thông số, cỡ vòng, độ nhạy các hướng của nó. */
+    private fun resetPoint(p: Pt) {
+        ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx))).optJSONArray(p.key)
+            ?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
+        params[p.key]?.forEach { pr -> cfg.put(pr.key, defOf(pr.key, pr.def)) }
+        cfg.optJSONObject("sizes")?.remove(p.key)
+        for (a in p.acts) { a.remove("dist"); a.remove("timeMs") }
+        toast("Đã đưa \"${p.label}\" về mặc định")
+        refresh()
+        pts.firstOrNull { it.key == p.key }?.let { showPanel(it) }
+    }
+
     private fun resetPositions() {
         val def = ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx)))
         for (p in pts) def.optJSONArray(p.key)?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
         // Biên độ joystick / phạt góc / pen / flick và cỡ vòng tròn cũng về mặc định
         for (list in params.values) for (pr in list) cfg.put(pr.key, defOf(pr.key, pr.def))
         cfg.remove("sizes")
+        for (a in allActs()) { a.remove("dist"); a.remove("timeMs") }
         toast("Đã đưa vị trí, biên độ và cỡ vòng tròn về mặc định (bấm Hủy nếu muốn bỏ)")
         refresh()
     }
@@ -818,6 +863,9 @@ class LayoutEditor(private val ctx: Context) {
         bx.removeAllViews()
         val editable = p.key !in fixedKeys && p.acts.isNotEmpty()
         header(bx, p.label, if (editable) ({ renamePoint(p) }) else null)
+        bx.addView(Ui.text(ctx, "↺ Mặc định cho điểm này", 13f, Ui.ACCENT, true).apply {
+            setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 4f)); setOnClickListener { resetPoint(p) }
+        })
 
         // Layout của nút (áp cho mọi hướng của nút)
         val lays = ConfigStore.layoutList(cfg)

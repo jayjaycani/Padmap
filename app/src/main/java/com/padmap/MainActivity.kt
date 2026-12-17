@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private lateinit var stateTitle: TextView
     private lateinit var stateText: TextView
     private lateinit var diagBtn: TextView
+    private lateinit var wifiBtn: TextView
+    private var lastResult: String? = null
     private lateinit var mainBtn: Button
     private lateinit var logView: TextView
     private lateinit var gamesBox: LinearLayout
@@ -99,6 +101,11 @@ class MainActivity : Activity() {
             setOnClickListener { SetupActivity.showDiag(this@MainActivity) }
         }
         card.addView(diagBtn)
+        wifiBtn = Ui.text(this, "Mở Gỡ lỗi qua Wi‑Fi ›", 14f, Ui.ACCENT, true).apply {
+            setPadding(0, 0, 0, Ui.dp(context, 12f)); visibility = View.GONE
+            setOnClickListener { SetupActivity.openWireless(this@MainActivity) }
+        }
+        card.addView(wifiBtn)
         mainBtn = Ui.button(this, "", primary = true) { onMain() }.apply { minHeight = Ui.dp(context, 54f); textSize = 17f }
         card.addView(mainBtn)
         body.addView(card, Ui.lp(top = Ui.dp(this, 18f)))
@@ -170,7 +177,7 @@ class MainActivity : Activity() {
         background = Ui.bg(Ui.CARD, 16f, if (active) Ui.ACCENT else Ui.LINE, context)
         val pkg = GameApps.pkgOf(context, id)
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(gameBadge(context, name, 44f, pkg))
+        top.addView(gameBadge(context, name, 44f, pkg, id))
         top.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         if (pkg != null && GameApps.installed(context, pkg)) top.addView(Ui.text(context, "▶ Chơi", 13f, Ui.ON_ACCENT, true).apply {
             setPadding(Ui.dp(context, 12f), Ui.dp(context, 7f), Ui.dp(context, 12f), Ui.dp(context, 7f))
@@ -264,8 +271,9 @@ class MainActivity : Activity() {
 
 
         /** Ô tròn có chữ cái đầu của trò chơi, màu theo tên. */
-        fun gameBadge(ctx: android.content.Context, name: String, sizeDp: Float, pkg: String? = null): View {
-            GameApps.icon(ctx, pkg)?.let { d ->
+        fun gameBadge(ctx: android.content.Context, name: String, sizeDp: Float, pkg: String? = null, id: String? = null): View {
+            // Ảnh riêng người dùng chọn > icon của game > chữ cái đầu
+            (GameApps.customIcon(ctx, id) ?: GameApps.icon(ctx, pkg))?.let { d ->
                 return ImageView(ctx).apply {
                     setImageDrawable(d)
                     layoutParams = LinearLayout.LayoutParams(Ui.dp(ctx, sizeDp), Ui.dp(ctx, sizeDp))
@@ -293,15 +301,35 @@ class MainActivity : Activity() {
             s == null -> Quad(Color.rgb(120, 128, 140), "Chưa kích hoạt",
                 "Bấm Kích hoạt. Lần đầu cần bật Gỡ lỗi không dây và ghép nối (làm một lần).", "Kích hoạt")
             Bridge.running -> Quad(Color.rgb(76, 214, 120), "Đang chạy · ${ConfigStore.activeGame(this).name}",
-                "Mở game và chơi bằng tay cầm.", "■  Dừng")
-            else -> Quad(Color.rgb(255, 196, 70), "Sẵn sàng", "Bộ phím: ${ConfigStore.activeGame(this).name}. Kết nối tay cầm rồi bấm Bắt đầu.", "▶  Bắt đầu")
+                padLine() + " Mở game và chơi.", "■  Dừng")
+            else -> Quad(Color.rgb(255, 196, 70), "Đã kích hoạt · chưa bật map phím",
+                "Bộ phím: ${ConfigStore.activeGame(this).name}. " + padLine() + " Bấm Bắt đầu hoặc ▶ Chơi.", "▶  Bắt đầu")
         }
         dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         stateTitle.text = title
-        stateText.text = msg ?: def
+        stateText.text = friendly(msg) ?: def
         diagBtn.visibility = if (s == null && Starter.lastDiag != null) View.VISIBLE else View.GONE
+        wifiBtn.visibility = if (s == null && lastResult == Starter.NEED_WIRELESS) View.VISIBLE else View.GONE
         mainBtn.text = btn
         mainBtn.isEnabled = !busy
+    }
+
+    /** Tay cầm đang kết nối (Android thấy được). */
+    private fun padLine(): String {
+        val pads = android.view.InputDevice.getDeviceIds().toList().mapNotNull { android.view.InputDevice.getDevice(it) }
+            .filter { it.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD }
+        return if (pads.isEmpty()) "Chưa thấy tay cầm." else "Tay cầm: ${pads.first().name} ✓."
+    }
+
+    /** Đổi kết quả kỹ thuật từ phần chạy nền thành câu dễ hiểu (chi tiết vẫn xem ở Xem mã nút). */
+    private fun friendly(msg: String?): String? {
+        if (msg == null) return null
+        if (msg.startsWith("PadMap ") && msg.contains("đang chạy")) {
+            val pad = msg.substringAfter(": ", "").substringBefore(" (/dev").trim()
+            return "Tay cầm: ${pad.ifEmpty { "đã kết nối" }} ✓. Mở game và chơi."
+        }
+        if (msg.startsWith("Không tìm thấy tay cầm")) return "Chưa thấy tay cầm. Bật tay cầm lên, PadMap sẽ tự nhận và chạy."
+        return msg
     }
 
     private data class Quad(val a: Int, val b: String, val c: String, val d: String)
@@ -320,6 +348,7 @@ class MainActivity : Activity() {
         busy = !silent; refresh(null)
         thread {
             val r = Starter.ensure(this)
+            lastResult = r
             busy = false
             when {
                 r == null -> { refresh(if (thenStart) null else "Đã kích hoạt."); if (thenStart) ui.post { run() } }

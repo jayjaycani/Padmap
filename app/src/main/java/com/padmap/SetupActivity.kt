@@ -133,9 +133,18 @@ class SetupActivity : Activity() {
         fun explain(r: String?): String? = when (r) {
             null -> null
             Starter.NEED_PAIR -> "Chưa ghép nối. Làm bước 3."
-            Starter.NEED_WIRELESS -> "Chưa bật Gỡ lỗi không dây (hoặc chưa kết nối Wi‑Fi). Làm bước 2 rồi bấm Kích hoạt."
+            Starter.NEED_WIRELESS -> "Chưa kết nối được Gỡ lỗi không dây. Bấm \"Mở Gỡ lỗi qua Wi‑Fi\", tắt rồi bật lại công tắc, quay lại bấm Kích hoạt."
             Starter.FAILED -> "Không khởi động được PadMap. Bấm \"Chi tiết lỗi\" để xem và gửi cho người hỗ trợ."
             else -> r
+        }
+
+        /** Mở thẳng mục Gỡ lỗi không dây (nháy sáng). */
+        fun openWireless(a: Activity) {
+            val k = "toggle_adb_wireless"
+            val i = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                .putExtra(":settings:fragment_args_key", k)
+                .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", k) })
+            try { a.startActivity(i) } catch (_: Throwable) { a.startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
 
         /** Hộp hiện chi tiết kỹ thuật của lỗi, có nút sao chép. */

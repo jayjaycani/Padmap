@@ -78,6 +78,8 @@ class Config(json: String) {
     val cornerCursorToggle: String = raw.optString("cornerCursorToggle", "lt")
     val cornerTouch: String = raw.optString("cornerTouch", "rt")
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
+    /** Buông cần: cần bật về nhanh và đã xuống dưới mức này thì nhấc ngón ngay (0 = tắt). */
+    val joyReleaseMag = raw.optDouble("joyReleaseMag", 0.5).toFloat()
     val penRadiusX = raw.optDouble("penRadiusX", 0.3).toFloat() * screenW
     val penRadiusY = raw.optDouble("penRadiusY", 0.5).toFloat() * screenH
     /** Cần tụt xuống dưới tỉ lệ này so với lúc đẩy xa nhất = buông tay. */

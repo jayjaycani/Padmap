@@ -32,6 +32,27 @@ object GameApps {
         if (pkg == null) remove("pkg_$id") else putString("pkg_$id", pkg)
     }.apply()
 
+    private fun iconFile(c: Context, id: String) = java.io.File(c.filesDir, "icon_$id.png")
+
+    fun customIcon(c: Context, id: String?): Drawable? {
+        val f = id?.let { iconFile(c, it) } ?: return null
+        if (!f.exists()) return null
+        return android.graphics.BitmapFactory.decodeFile(f.path)?.let { android.graphics.drawable.BitmapDrawable(c.resources, it) }
+    }
+
+    fun hasCustomIcon(c: Context, id: String) = iconFile(c, id).exists()
+    fun clearCustomIcon(c: Context, id: String) { iconFile(c, id).delete() }
+
+    /** Lưu ảnh người dùng chọn (cắt vuông, thu về 192px). */
+    fun saveCustomIcon(c: Context, id: String, uri: android.net.Uri): Boolean = try {
+        val src = c.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+        val side = minOf(src.width, src.height)
+        val sq = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        val out = android.graphics.Bitmap.createScaledBitmap(sq, 192, 192, true)
+        iconFile(c, id).outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        true
+    } catch (_: Throwable) { false }
+
     fun installed(c: Context, pkg: String) = c.packageManager.getLaunchIntentForPackage(pkg) != null
 
     fun icon(c: Context, pkg: String?): Drawable? =

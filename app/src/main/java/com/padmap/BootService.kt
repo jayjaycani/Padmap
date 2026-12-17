@@ -36,7 +36,16 @@ class BootService : Service() {
             // Chờ Wi‑Fi tối đa 3 phút (máy mới bật thường chưa bắt Wi‑Fi ngay)
             var waited = 0
             while (!Starter.onWifi(this) && waited < 180) { Thread.sleep(3000); waited += 3 }
-            val r = if (Starter.onWifi(this)) Starter.ensure(this) else "no_wifi"
+            // Máy vừa bật, Gỡ lỗi không dây có thể chưa sẵn sàng: thử lại trong khoảng 2 phút
+            var r: String? = "no_wifi"
+            val end = System.currentTimeMillis() + 120_000
+            while (System.currentTimeMillis() < end) {
+                if (Starter.onWifi(this)) {
+                    r = Starter.ensure(this)
+                    if (r == null || r == Starter.NEED_PAIR) break
+                }
+                Thread.sleep(10_000)
+            }
             val done = Notification.Builder(this, "boot").setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(if (r == null) "PadMap đã sẵn sàng" else "PadMap chưa tự kích hoạt được")
                 .setContentText(if (r == null) "Mở game và bắt đầu chơi." else "Mở PadMap và bấm Kích hoạt.")
