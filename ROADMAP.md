@@ -27,7 +27,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- (trống — đã làm hết ở build-42)
+- Trang "Hướng dẫn sử dụng" đầy đủ trong app (để người dùng quên thì vào xem): kích hoạt & sau khởi động lại, đặt vị trí bằng ✎, gán nút/tổ hợp, nút nhiều hướng, layout + D-pad, độ nhạy (chung/riêng, Dừng gọn khi buông), chụm 2 ngón, ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, xử lý lỗi thường gặp. Chia mục, có tìm/nhảy nhanh; có thể kèm ảnh minh họa khi làm đẹp.
 
 ## Chờ người dùng test
 - Chạm tay lên màn hình cùng lúc với tay cầm.
