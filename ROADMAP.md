@@ -21,10 +21,26 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
 
 Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
-## Việc chờ làm (ghi 16/12)
-- Chụm/kéo 2 ngón ở màn chỉnh để co giãn biên độ: joystick, độ dài vuốt (cả cụm hoặc hướng đang chọn), elip pen/phạt góc. Giữ thanh kéo để chỉnh tinh.
-- Đổi ảnh đại diện cho từng trò: chọn từ app đã cài (lấy icon thật của game, kèm nút mở game) hoặc chọn ảnh trong thư viện. Hiện chỉ là chữ cái đầu.
-- Tablet: vòng tròn ở màn chỉnh nên to theo màn hình; nhắc người dùng chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
-- LỖI (17/12): đang mở màn chỉnh (✎) mà thoát game / tắt màn hình → màn chỉnh phủ kín ở màn dọc, không bấm được gì, phải khởi động lại máy. Sửa: màn dọc thì tự đóng (hoặc thu về), nút Back / nút Đóng luôn bấm được, tự đóng khi tắt màn hình hoặc rời game, thêm nút "Đóng màn chỉnh" ở thông báo PadMap.
-- THỨ TỰ (17/12): ưu tiên app chạy ổn, mượt, tiện trước; làm đẹp giao diện (màn chính, màn chỉnh nổi, icon, hiệu ứng) để sau. Chỉ sửa khi người dùng nói "sửa"; còn lại ghi vào đây.
-- CHỜ SỬA (17/12, video 1000044521): Nút "Mặc định" trên thanh trên = đưa TOÀN BỘ trò về ban đầu (vị trí, biên độ, cỡ vòng, độ nhạy riêng từng hướng…). Bảng chỉnh từng điểm (bên trái) có nút "Mặc định" riêng = đưa riêng điểm đó về gốc (vị trí, biên độ, cỡ vòng, độ nhạy các hướng của nó). Hỏi lại: Mặc định tổng có xóa cả nút gán / nút tự tạo không.
+## Cách làm việc
+- Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
+- Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
+
+## Chờ sửa
+- Nút "Mặc định" trên thanh trên màn chỉnh = đưa TOÀN BỘ trò về ban đầu (vị trí, biên độ, cỡ vòng, độ nhạy riêng từng hướng…). Cần hỏi: có xóa cả nút đã gán / nút tự tạo không.
+- Bảng chỉnh từng điểm có nút "Mặc định" riêng = chỉ điểm đó về gốc (vị trí, biên độ, cỡ vòng, độ nhạy các hướng).
+- Tablet: vòng tròn ở màn chỉnh to theo màn hình; nhắc chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
+- Đổi ảnh đại diện trò từ thư viện ảnh (chọn từ app đã cài thì đã có).
+
+## Chờ người dùng test
+- Xoay ngược máy 180°: điểm chạm thật có đúng nút không.
+- Chạm tay lên màn hình cùng lúc với tay cầm.
+- Tự bắt lại tay cầm; tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
+
+## Để sau
+- Làm đẹp: màn chính, thẻ trò chơi, màn chỉnh nổi, icon, hiệu ứng.
+- Trước khi bán: repo Private + khóa ký mới; đổi URL báo bản mới (Updater.kt).
+
+## Đã xong (build-38 → 41)
+- Đợt 1: bắt lại tay cầm, tự kích hoạt sau khởi động, miễn tối ưu pin, ẩn log lỗi, chấm trạng thái ✎.
+- Đợt 2: sửa kẹt màn chỉnh, chụm 2 ngón, chọn game đã cài + ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, báo bản mới, hướng dẫn nhanh, nhắc đặt vị trí lần đầu.
+- build-41: Mặc định đưa cả biên độ + cỡ vòng về gốc, nút ↺ từng thông số, chỉnh cỡ vòng tròn.
