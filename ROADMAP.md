@@ -22,6 +22,7 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
 Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Cách làm việc
+- Không gửi lại file/tài liệu cho người dùng. Người dùng báo "ok phần N" → tự nhắc bước tiếp theo.
 - Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
@@ -31,7 +32,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Tablet: vòng tròn ở màn chỉnh to theo màn hình; nhắc chỉnh lại Độ nhạy nếu đổi cỡ nút trong eFootball.
 - Đổi ảnh đại diện trò từ thư viện ảnh (chọn từ app đã cài thì đã có).
 
-- Joystick: buông cần mà cầu thủ vẫn rê tiếp theo hướng cũ một đoạn (video 1000044522, cuối đoạn Olise). Kiểm tra: nhấc ngón ngay khi cần về giữa, độ mượt khi buông, vùng chết lúc cần bật về.
+- [QUAN TRỌNG NHẤT – điểm ăn tiền] Joystick: buông cần mà cầu thủ vẫn rê tiếp theo hướng cũ một đoạn (video 1000044522, cuối đoạn Olise). Kiểm tra: nhấc ngón ngay khi cần về giữa, độ mượt khi buông, vùng chết lúc cần bật về. KHÔNG được làm hỏng kiểu kéo–thả joystick nhanh để cầu thủ rê/đảo hướng (đã chỉnh rất lâu: trễ 30ms khi chạm + lướt 60ms). Sửa thận trọng, đo trên log trước, cho người dùng so sánh trước/sau.
 
 ## Chờ người dùng test
 - Chạm tay lên màn hình cùng lúc với tay cầm.
