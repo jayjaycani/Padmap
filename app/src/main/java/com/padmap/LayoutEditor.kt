@@ -263,6 +263,11 @@ class LayoutEditor(private val ctx: Context) {
     private fun setPos(k: String, x: Float, y: Float) =
         pos().put(k, JSONArray(listOf(Math.round(x * 1000) / 1000.0, Math.round(y * 1000) / 1000.0)))
 
+    private fun sizes(): JSONObject = cfg.optJSONObject("sizes") ?: JSONObject().also { cfg.put("sizes", it) }
+    private fun sizeOf(k: String) = (cfg.optJSONObject("sizes")?.optDouble(k, 1.0) ?: 1.0).toFloat()
+    /** Giá trị mặc định của một thông số (theo bộ mặc định của trò). */
+    private fun defOf(key: String, fallback: Double) = JSONObject(ConfigStore.defaultText(ctx)).optDouble(key, fallback)
+
     private fun allActs(): List<JSONObject> = ConfigStore.actions(cfg).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
 
     private fun visible(a: JSONObject): Boolean {
@@ -308,9 +313,12 @@ class LayoutEditor(private val ctx: Context) {
             else -> {
                 val g = cfg.optDouble("swipeDist", 0.12)
                 // Cả cụm hướng vuốt của điểm này cùng co giãn
-                (pts.firstOrNull { it.key == k }?.acts ?: emptyList<JSONObject>())
+                val swipes = (pts.firstOrNull { it.key == k }?.acts ?: emptyList<JSONObject>())
                     .filter { it.optString("dir", "tap") in setOf("up", "down", "left", "right") }
-                    .map { Triple(it, "dist", it.optDouble("dist", g)) } to (0.03 to 0.40)
+                    .map { Triple(it, "dist", it.optDouble("dist", g)) }
+                // Nút chỉ chạm (không có mũi tên): 2 ngón co giãn vòng tròn
+                if (swipes.isEmpty()) listOf(Triple(sizes(), k, sizeOf(k).toDouble())) to (0.5 to 3.0)
+                else swipes to (0.03 to 0.40)
             }
         }
     }
@@ -400,8 +408,9 @@ class LayoutEditor(private val ctx: Context) {
                 // Nút đang chọn vẽ sau cùng (nằm trên) và khác màu
                 for (p in pts.sortedBy { it.key == selected }) {
                     val x = sx(p.key); val y = sy(p.key)
-                    c.drawCircle(x, y, dot, if (p.key == selected) fillSel else fill); c.drawCircle(x, y, dot, ring)
-                    c.drawText(p.label, x, y + dot + label.textSize + 4, label)
+                    val rr = dot * sizeOf(p.key)
+                    c.drawCircle(x, y, rr, if (p.key == selected) fillSel else fill); c.drawCircle(x, y, rr, ring)
+                    c.drawText(p.label, x, y + rr + label.textSize + 4, label)
                 }
             }
 
@@ -442,9 +451,8 @@ class LayoutEditor(private val ctx: Context) {
                 if (pinch0 != 0f) { if (e.actionMasked == MotionEvent.ACTION_UP) { pinch0 = 0f; dragging = null }; return true }
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        val hit = dot * 1.8f
                         val cands = pts.map { it to hypot(fx(it.key) * sw - e.rawX, fy(it.key) * sh - e.rawY) }
-                            .filter { it.second < hit }.sortedBy { it.second }.map { it.first }
+                            .filter { it.second < dot * 1.8f * maxOf(1f, sizeOf(it.first.key)) }.sortedBy { it.second }.map { it.first }
                         ambiguous = emptyList()
                         dragging = when {
                             cands.isEmpty() -> null
@@ -589,7 +597,10 @@ class LayoutEditor(private val ctx: Context) {
     private fun resetPositions() {
         val def = ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx)))
         for (p in pts) def.optJSONArray(p.key)?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
-        toast("Đã đưa các điểm có sẵn về vị trí mặc định (bấm Hủy nếu muốn bỏ)")
+        // Biên độ joystick / phạt góc / pen / flick và cỡ vòng tròn cũng về mặc định
+        for (list in params.values) for (pr in list) cfg.put(pr.key, defOf(pr.key, pr.def))
+        cfg.remove("sizes")
+        toast("Đã đưa vị trí, biên độ và cỡ vòng tròn về mặc định (bấm Hủy nếu muốn bỏ)")
         refresh()
     }
 
@@ -769,10 +780,15 @@ class LayoutEditor(private val ctx: Context) {
 
     /** Một thanh kéo. own=false nghĩa là đang theo giá trị chung (ghi "(chung)"). */
     private fun slider(name: String, value: Double, own: Boolean, min: Double, max: Double, step: Double, unit: String,
-                       onChange: (Double) -> Unit) = LinearLayout(ctx).apply {
+                       onReset: (() -> Unit)? = null, onChange: (Double) -> Unit) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, Ui.dp(ctx, 6f), 0, 0)
-        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // Nút ↺ bên trái: đưa riêng thông số này về mặc định
+        if (onReset != null) top.addView(Ui.text(ctx, "↺", 17f, Ui.ACCENT, true).apply {
+            setPadding(0, 0, Ui.dp(ctx, 10f), 0); contentDescription = "Về mặc định"
+            setOnClickListener { onReset() }
+        })
         top.addView(Ui.text(ctx, name, 13f), Ui.lp(w = 0, weight = 1f))
         val v = Ui.text(ctx, fmt(value, unit) + if (own) "" else " (chung)", 13f, Ui.ACCENT, true)
         top.addView(v, Ui.lp(w = WRAP_CONTENT))
@@ -839,11 +855,17 @@ class LayoutEditor(private val ctx: Context) {
             if (p.key == "dash" && !ConfigStore.isEfootball(ctx)) return@let
             for (pr in list) {
                 val cur = cfg.optDouble(pr.key, pr.def)
-                bx.addView(slider(pr.name, cur, true, pr.min, pr.max, pr.step, pr.unit) { x ->
+                bx.addView(slider(pr.name, cur, true, pr.min, pr.max, pr.step, pr.unit,
+                    onReset = { cfg.put(pr.key, defOf(pr.key, pr.def)); canvasView.invalidate(); showPanel(p) }) { x ->
                     if (pr.unit == "ms") cfg.put(pr.key, x.toLong()) else cfg.put(pr.key, x); canvasView.invalidate()
                 })
             }
         }
+        // Cỡ vòng tròn (chỉ để khớp mắt với nút trong game; điểm chạm vẫn ở tâm)
+        bx.addView(slider("Cỡ vòng tròn", sizeOf(p.key).toDouble(), true, 0.5, 3.0, 0.1, "x",
+            onReset = { sizes().remove(p.key); canvasView.invalidate(); showPanel(p) }) { x ->
+            sizes().put(p.key, x); canvasView.invalidate()
+        })
 
         // Từng hướng của nút: tổ hợp đang gán + độ nhạy
         val gDist = cfg.optDouble("swipeDist", 0.12)
