@@ -35,7 +35,7 @@ class IntroActivity : Activity() {
         dots = Ui.text(this, "", 16f, Ui.ACCENT).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, Ui.dp(context, 12f)) }
         body.addView(dots)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Ui.button(this, "Bỏ qua") { done() }, Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(this, 8f) })
+        row.addView(Ui.button(this, "Bỏ qua") { done() }, Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(this@IntroActivity, 8f) })
         next = Ui.button(this, "Tiếp", primary = true) { if (i < pages.size - 1) { i++; show() } else done() }
         row.addView(next, Ui.lp(w = 0, weight = 1f))
         body.addView(row)

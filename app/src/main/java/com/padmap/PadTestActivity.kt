@@ -49,7 +49,7 @@ class PadTestActivity : Activity() {
                     background = Ui.bg(Color.rgb(30, 36, 46), 10f, Ui.LINE, context)
                 }
                 chips[k] = t
-                r.addView(t, Ui.lp(w = 0, weight = 1f).apply { setMargins(Ui.dp(context, 4f), Ui.dp(context, 4f), Ui.dp(context, 4f), Ui.dp(context, 4f)) })
+                r.addView(t, Ui.lp(w = 0, weight = 1f).apply { val m = Ui.dp(this@PadTestActivity, 4f); setMargins(m, m, m, m) })
             }
             card.addView(r)
         }
@@ -73,7 +73,7 @@ class PadTestActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun pads() = InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
+    private fun pads(): List<InputDevice> = InputDevice.getDeviceIds().toList().mapNotNull { id -> InputDevice.getDevice(id) }
         .filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
             it.sources and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK }
 
