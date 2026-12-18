@@ -37,6 +37,9 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Tự đá AI liên tục: game có sẵn chế độ máy tự đá; cần tự bấm qua màn hết trận để vào trận tiếp. Hướng: người dùng chấm các nút "Tiếp/OK/Đá tiếp" + PadMap chụp màn (screencap từ phần chạy nền) mỗi vài giây, thấy đúng màn đó (so màu/vùng ảnh đã lưu) thì chạm; đếm số trận, dừng sau N trận. Không bấm mù theo giờ.
 - Trang "Hướng dẫn sử dụng" đầy đủ trong app (để người dùng quên thì vào xem): kích hoạt & sau khởi động lại, đặt vị trí bằng ✎, gán nút/tổ hợp, nút nhiều hướng, layout + D-pad, độ nhạy (chung/riêng, Dừng gọn khi buông), chụm 2 ngón, ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, xử lý lỗi thường gặp. Chia mục, có tìm/nhảy nhanh; có thể kèm ảnh minh họa khi làm đẹp.
 
+## Gợi ý chờ người dùng duyệt
+- Nút ✎ khi dính mép: sau vài giây không dùng thì thụt vào một nửa + mờ đi để đỡ che game; chạm là hiện lại. (Nhắc người dùng sau khi test xong số 2.)
+
 ## Chờ người dùng test
 - (Theo dõi, không ưu tiên) Chạm tay lên màn hình cùng lúc với tay cầm — người dùng không chạm khi chơi.
 - Tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
