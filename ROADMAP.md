@@ -28,6 +28,9 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Bố trí nút > Cố định: thiếu dòng "RT (phạt góc) = chạm vào chỗ con trỏ" (và ghi rõ cần phải di con trỏ khi con trỏ bật).
+- Layout (video 1000044591): khi tạo / chỉnh layout cho chọn rõ nút chuyển bằng ô chọn D-pad ↑ → ↓ ← (hoặc nút khác), báo nếu nút đã dùng cho layout khác.
+- Tạo layout mới: hỏi "Sao chép từ layout nào?" (Trống / Đá thường / Phạt góc / …). Bản sao có nút, hướng, tổ hợp, độ nhạy giống hệt nhưng là bản riêng: vị trí và thông số chỉnh độc lập, không ảnh hưởng layout gốc. (Hiện vị trí dùng chung theo điểm → cần tách vị trí theo layout khi sao chép.)
 - "Xem mã nút" bấm vào tưởng không có gì (log hiện tận cuối trang, phải cuộn; chỉ có chữ khi đang chạy). Gợi ý chờ duyệt: bỏ khỏi màn chính, gộp vào "Bấm thử tay cầm" dạng "Chi tiết kỹ thuật".
 - Hướng dẫn: viết dễ hiểu, ngắn gọn trước; mỗi mục có "Xem chi tiết" để mở phần dài hơn khi cần (gộp với việc làm trang Hướng dẫn sử dụng).
 - Nút ✎ kiểu bong bóng chat Messenger (video 1000044582): kéo thì hiện vòng ✕ mảnh, trong suốt phía dưới; tới gần thì ✕ phóng to và nút bị hút (nam châm) vào giữa ✕; thả → nút thu nhỏ biến mất có hiệu ứng. Thả chỗ khác → nút tự trượt dính vào mép trái/phải màn hình.
