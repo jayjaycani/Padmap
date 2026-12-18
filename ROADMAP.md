@@ -28,6 +28,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- "Xem mã nút" bấm vào tưởng không có gì (log hiện tận cuối trang, phải cuộn; chỉ có chữ khi đang chạy). Gợi ý chờ duyệt: bỏ khỏi màn chính, gộp vào "Bấm thử tay cầm" dạng "Chi tiết kỹ thuật".
+- Hướng dẫn: viết dễ hiểu, ngắn gọn trước; mỗi mục có "Xem chi tiết" để mở phần dài hơn khi cần (gộp với việc làm trang Hướng dẫn sử dụng).
 - Nút ✎ kiểu bong bóng chat Messenger (video 1000044582): kéo thì hiện vòng ✕ mảnh, trong suốt phía dưới; tới gần thì ✕ phóng to và nút bị hút (nam châm) vào giữa ✕; thả → nút thu nhỏ biến mất có hiệu ứng. Thả chỗ khác → nút tự trượt dính vào mép trái/phải màn hình.
 - Ảnh trò: thêm lựa chọn rõ ràng "Về ảnh mặc định" (icon eFootball / chữ cái), không giấu trong thao tác giữ lâu.
 - [ƯU TIÊN 1] JOYSTICK build-42 chưa đạt (video 1000044575): vẫn trôi khi buông; thêm lỗi mới: cần bật về giữa bị nảy/lắc qua lại, ngón ảo (chế độ "đi theo cần" mới) bám theo cú nảy nên hướng chạy bị lắc. Hướng sửa: (a) khi phát hiện buông nhanh thì NHẤC ngón ngay và bỏ qua cần cho tới khi cần đứng yên ở giữa (~50–80ms dưới vùng chết) — không bám theo cú nảy; (b) phân biệt đảo hướng thật: sau khi buông mà trong ~40ms cần bị đẩy mạnh (>0.6) sang hướng khác và giữ ở đó thì mới chạm lại; (c) làm thêm "ghi lại cần trái" (lưu giá trị thô 2 giây quanh lúc buông) để người dùng gửi, đo đúng kiểu nảy của GameSir rồi chỉnh số. Tạm thời: bảo người dùng kéo "Dừng gọn khi buông" về 0% để về như cũ.
@@ -42,7 +44,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Chờ người dùng test
 - (Theo dõi, không ưu tiên) Chạm tay lên màn hình cùng lúc với tay cầm — người dùng không chạm khi chơi.
-- Tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
+- Đã test OK (18/12 23:30): tự kích hoạt sau khởi động máy (build-42).
 - Đã test OK (18/12): bắt lại tay cầm, lật 180°, thoát màn chỉnh không kẹt, ▶ Chơi (tạm ổn, còn ý kiến).
 
 ## Để sau
