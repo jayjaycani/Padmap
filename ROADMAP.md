@@ -27,6 +27,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Ảnh trò: thêm lựa chọn rõ ràng "Về ảnh mặc định" (icon eFootball / chữ cái), không giấu trong thao tác giữ lâu.
+- Nút ✎ nổi đè lên chính màn hình PadMap (che logo): ẩn nút ✎ khi đang mở app PadMap, chỉ hiện trên game.
 - [ƯU TIÊN 1] JOYSTICK build-42 chưa đạt (video 1000044575): vẫn trôi khi buông; thêm lỗi mới: cần bật về giữa bị nảy/lắc qua lại, ngón ảo (chế độ "đi theo cần" mới) bám theo cú nảy nên hướng chạy bị lắc. Hướng sửa: (a) khi phát hiện buông nhanh thì NHẤC ngón ngay và bỏ qua cần cho tới khi cần đứng yên ở giữa (~50–80ms dưới vùng chết) — không bám theo cú nảy; (b) phân biệt đảo hướng thật: sau khi buông mà trong ~40ms cần bị đẩy mạnh (>0.6) sang hướng khác và giữ ở đó thì mới chạm lại; (c) làm thêm "ghi lại cần trái" (lưu giá trị thô 2 giây quanh lúc buông) để người dùng gửi, đo đúng kiểu nảy của GameSir rồi chỉnh số. Tạm thời: bảo người dùng kéo "Dừng gọn khi buông" về 0% để về như cũ.
 - LỖI (video 1000044574): bấm Mặc định (hộp 2 mức) là áp + LƯU luôn; bấm Hủy vẫn không bỏ được. Phải: chỉ áp tạm trên màn chỉnh, Lưu mới lưu, Hủy là bỏ hết. Kiểm tra setPos / draft / reload có ghi thẳng cấu hình không.
 - Hộp Mặc định: bỏ nút "Thôi" to; thay bằng chữ nhỏ màu đỏ, gạch chân, ở góc dưới (vd "Không đổi gì, quay lại"), đủ lớn để bấm. Áp dụng kiểu này cho các hộp xác nhận khác của màn chỉnh.
@@ -35,7 +37,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Trang "Hướng dẫn sử dụng" đầy đủ trong app (để người dùng quên thì vào xem): kích hoạt & sau khởi động lại, đặt vị trí bằng ✎, gán nút/tổ hợp, nút nhiều hướng, layout + D-pad, độ nhạy (chung/riêng, Dừng gọn khi buông), chụm 2 ngón, ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, xử lý lỗi thường gặp. Chia mục, có tìm/nhảy nhanh; có thể kèm ảnh minh họa khi làm đẹp.
 
 ## Chờ người dùng test
-- Chạm tay lên màn hình cùng lúc với tay cầm.
+- (Theo dõi, không ưu tiên) Chạm tay lên màn hình cùng lúc với tay cầm — người dùng không chạm khi chơi.
 - Tự kích hoạt sau khởi động máy; tắt Gỡ lỗi không dây có làm tắt PadMap không.
 - Đã test OK (18/12): bắt lại tay cầm, lật 180°, thoát màn chỉnh không kẹt, ▶ Chơi (tạm ổn, còn ý kiến).
 
