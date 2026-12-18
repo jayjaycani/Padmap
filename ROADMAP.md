@@ -27,6 +27,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- [ƯU TIÊN 1] JOYSTICK build-42 chưa đạt (video 1000044575): vẫn trôi khi buông; thêm lỗi mới: cần bật về giữa bị nảy/lắc qua lại, ngón ảo (chế độ "đi theo cần" mới) bám theo cú nảy nên hướng chạy bị lắc. Hướng sửa: (a) khi phát hiện buông nhanh thì NHẤC ngón ngay và bỏ qua cần cho tới khi cần đứng yên ở giữa (~50–80ms dưới vùng chết) — không bám theo cú nảy; (b) phân biệt đảo hướng thật: sau khi buông mà trong ~40ms cần bị đẩy mạnh (>0.6) sang hướng khác và giữ ở đó thì mới chạm lại; (c) làm thêm "ghi lại cần trái" (lưu giá trị thô 2 giây quanh lúc buông) để người dùng gửi, đo đúng kiểu nảy của GameSir rồi chỉnh số. Tạm thời: bảo người dùng kéo "Dừng gọn khi buông" về 0% để về như cũ.
 - LỖI (video 1000044574): bấm Mặc định (hộp 2 mức) là áp + LƯU luôn; bấm Hủy vẫn không bỏ được. Phải: chỉ áp tạm trên màn chỉnh, Lưu mới lưu, Hủy là bỏ hết. Kiểm tra setPos / draft / reload có ghi thẳng cấu hình không.
 - Hộp Mặc định: bỏ nút "Thôi" to; thay bằng chữ nhỏ màu đỏ, gạch chân, ở góc dưới (vd "Không đổi gì, quay lại"), đủ lớn để bấm. Áp dụng kiểu này cho các hộp xác nhận khác của màn chỉnh.
 - Đá AI: game thấy tay cầm thì tự chuyển sang điều khiển tay cầm mặc định (chỉ bấm, không vuốt). Hướng: giấu tay cầm khỏi game (InputManager.disableInputDevice từ phần chạy nền, vẫn đọc /dev/input) → game chỉ thấy cảm ứng. Cần thử trên máy, chưa chắc quyền shell làm được.
