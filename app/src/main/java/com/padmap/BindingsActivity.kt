@@ -75,7 +75,7 @@ class BindingsActivity : Activity() {
                     background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 10f, if (on) null else Ui.LINE, context)
                     setPadding(Ui.dp(context, 12f), Ui.dp(context, 8f), Ui.dp(context, 12f), Ui.dp(context, 8f))
                     setOnClickListener { showLayout = id; render() }
-                }, Ui.lp(w = android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(this, 6f) })
+                }, Ui.lp(w = android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(this@BindingsActivity, 6f) })
             }
             list.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) },
                 Ui.lp(top = Ui.dp(this, 8f)))
