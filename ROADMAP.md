@@ -27,6 +27,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Đá AI: game thấy tay cầm thì tự chuyển sang điều khiển tay cầm mặc định (chỉ bấm, không vuốt). Hướng: giấu tay cầm khỏi game (InputManager.disableInputDevice từ phần chạy nền, vẫn đọc /dev/input) → game chỉ thấy cảm ứng. Cần thử trên máy, chưa chắc quyền shell làm được.
+- Tự đá AI liên tục: game có sẵn chế độ máy tự đá; cần tự bấm qua màn hết trận để vào trận tiếp. Hướng: người dùng chấm các nút "Tiếp/OK/Đá tiếp" + PadMap chụp màn (screencap từ phần chạy nền) mỗi vài giây, thấy đúng màn đó (so màu/vùng ảnh đã lưu) thì chạm; đếm số trận, dừng sau N trận. Không bấm mù theo giờ.
 - Trang "Hướng dẫn sử dụng" đầy đủ trong app (để người dùng quên thì vào xem): kích hoạt & sau khởi động lại, đặt vị trí bằng ✎, gán nút/tổ hợp, nút nhiều hướng, layout + D-pad, độ nhạy (chung/riêng, Dừng gọn khi buông), chụm 2 ngón, ▶ Chơi, xuất/nhập bộ phím, bấm thử tay cầm, xử lý lỗi thường gặp. Chia mục, có tìm/nhảy nhanh; có thể kèm ảnh minh họa khi làm đẹp.
 
 ## Chờ người dùng test
