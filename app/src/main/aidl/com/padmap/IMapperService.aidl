@@ -12,4 +12,6 @@ interface IMapperService {
     void setCallback(ICursorCallback cb) = 5;
     /** "running" = đang map, "waiting" = mất tay cầm, đang chờ kết nối lại, "stopped" = đã dừng. */
     String status() = 6;
+    /** Giá trị cần trái vài giây gần nhất (CSV). */
+    String trace() = 7;
 }

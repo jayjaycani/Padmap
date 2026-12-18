@@ -81,7 +81,65 @@ object ConfigStore {
             p.edit().putString(key(id), Config.upgrade(p.getString(key(id), null), saved))
                 .putInt(verKey(id), Config.VERSION).apply()
         }
-        return p.getString(key(id), null) ?: defaultText(c)
+        val text = p.getString(key(id), null) ?: defaultText(c)
+        // Layout riêng: tách các nút đang dùng chung cho mọi layout thành bản riêng của từng layout (chỉ làm 1 lần)
+        val j = try { JSONObject(text) } catch (_: Exception) { return text }
+        if (splitLayouts(j)) { val t = j.toString(); p.edit().putString(key(id), t).apply(); return t }
+        return text
+    }
+
+    private val KEEP_SHARED = setOf("dash")
+
+    /** Khóa điểm của bản sao trong layout [layout]: "pass" -> "pass@l2". */
+    private fun copyKey(j: JSONObject, k: String, layout: String, first: Boolean): String {
+        if (first) return k
+        val nk = k.substringBefore("@") + "@" + layout
+        val pos = j.optJSONObject("pos") ?: JSONObject().also { j.put("pos", it) }
+        if (!pos.has(nk)) pos.optJSONArray(k)?.let { pos.put(nk, JSONArray(it.toString())) }
+        j.optJSONObject("names")?.let { n -> if (!n.has(nk) && n.has(k)) n.put(nk, n.get(k)) }
+        j.optJSONObject("sizes")?.let { s -> if (!s.has(nk) && s.has(k)) s.put(nk, s.get(k)) }
+        return nk
+    }
+
+    /** Bản sao riêng của một thao tác cho layout [layout] (nhớ "origin" để biết các bản anh em). */
+    fun copyAction(j: JSONObject, a: JSONObject, layout: String): JSONObject {
+        val c = JSONObject(a.toString())
+        val origin = a.optString("origin").ifEmpty { a.optString("id") }
+        c.put("id", a.optString("id").substringBefore("@") + "@" + layout + "_" + System.nanoTime().toString(36).takeLast(4))
+        c.put("mode", layout); c.put("origin", origin)
+        c.optString("at").takeIf { it.isNotEmpty() }?.let { c.put("at", copyKey(j, it, layout, false)) }
+        c.optString("to").takeIf { it.isNotEmpty() }?.let { c.put("to", copyKey(j, it, layout, false)) }
+        return c
+    }
+
+    /** Chuyển dạng cũ (nút dùng chung "mọi layout") sang dạng mới: mỗi layout một bộ riêng. Trả true nếu có đổi. */
+    fun splitLayouts(j: JSONObject): Boolean {
+        Config.ensureLayouts(j)
+        val lays = layoutList(j)
+        if (lays.isEmpty()) return false
+        val acts = actions(j)
+        val shared = (0 until acts.length()).map { acts.getJSONObject(it) }
+            .filter { it.optString("mode", "all") == "all" && it.optString("id") !in KEEP_SHARED }
+        if (shared.isEmpty()) return false
+        val first = lays[0].getString("id")
+        for (a in shared) { a.put("mode", first); if (!a.has("origin")) a.put("origin", a.optString("id")) }
+        for (l in lays.drop(1)) for (a in shared) acts.put(copyAction(j, a, l.getString("id")))
+        return true
+    }
+
+    /** Tạo bộ nút cho layout mới [dst] bằng cách sao chép layout [src] (bản riêng). */
+    fun copyLayout(j: JSONObject, src: String, dst: String) {
+        val acts = actions(j)
+        val from = (0 until acts.length()).map { acts.getJSONObject(it) }.filter { it.optString("mode") == src }
+        for (a in from) acts.put(copyAction(j, a, dst))
+    }
+
+    /** Các bản anh em (sao chép từ cùng một nút) của [a] ở layout khác. */
+    fun siblings(j: JSONObject, a: JSONObject): List<JSONObject> {
+        val o = a.optString("origin").ifEmpty { return emptyList() }
+        val acts = actions(j)
+        return (0 until acts.length()).map { acts.getJSONObject(it) }
+            .filter { it !== a && it.optString("origin") == o && it.optString("mode") != a.optString("mode") }
     }
 
     fun load(c: Context): JSONObject =

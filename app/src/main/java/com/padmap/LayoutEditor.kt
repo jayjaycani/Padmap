@@ -89,34 +89,49 @@ class LayoutEditor(private val ctx: Context) {
             x = prefs.getInt("floaterX", Ui.dp(ctx, 12f)); y = prefs.getInt("floaterY", Ui.dp(ctx, 120f))
         }
         val slop = ViewConfiguration.get(ctx).scaledTouchSlop
-        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false
+        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false; var magnet = false
+        fun place(x: Int, y: Int) { lp.x = x; lp.y = y; runCatching { wm.updateViewLayout(v, lp) } }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; dragging = false
+                    ui.removeCallbacks(tuck); untuck(v, lp)
+                    downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; dragging = false; magnet = false
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (!dragging && hypot(e.rawX - downX, e.rawY - downY) > slop) { dragging = true; showTrash() }
                     if (dragging) {
-                        lp.x = startX + (e.rawX - downX).toInt(); lp.y = startY + (e.rawY - downY).toInt()
-                        runCatching { wm.updateViewLayout(v, lp) }
-                        trashHot(overTrash(lp, size))
+                        val fx = startX + (e.rawX - downX).toInt(); val fy = startY + (e.rawY - downY).toInt()
+                        val t = trashCenter()
+                        // Nam châm: tới gần vòng ✕ thì nút bị hút vào giữa, kéo ra xa thì nhả
+                        val near = t != null && hypot(fx + size / 2f - t.first, fy + size / 2f - t.second) < Ui.dp(ctx, 90f)
+                        if (near && t != null) {
+                            if (!magnet) { magnet = true; v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+                            place((t.first - size / 2f).toInt(), (t.second - size / 2f).toInt())
+                        } else { magnet = false; place(fx, fy) }
+                        trashHot(magnet)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (dragging) {
-                        val drop = overTrash(lp, size)
-                        hideTrash()
-                        if (drop) {
+                        if (magnet) {
+                            // Thu nhỏ rồi biến mất
+                            v.animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(180).withEndAction {
+                                runCatching { wm.removeView(v) }; if (floater === v) floater = null
+                                hideTrash()
+                            }.start()
                             prefs.edit().putBoolean("floaterOn", false).apply()
-                            runCatching { wm.removeView(v) }; floater = null
                             toast("Đã ẩn bút chỉnh. Muốn hiện lại: vào trò chơi > Chỉnh vị trí & thông số.")
-                        } else prefs.edit().putInt("floaterX", lp.x).putInt("floaterY", lp.y).apply()
+                        } else {
+                            hideTrash()
+                            snapToEdge(v, lp, size)
+                        }
                     } else if (e.actionMasked == MotionEvent.ACTION_UP) openEditor()
                 }
             }
             true
         }
+        if (prefs.getBoolean("floaterEdge", false)) ui.postDelayed(tuck, 3000)
+        tucked = false
         runCatching { wm.addView(v, lp) }.onSuccess { floater = v; pollStatus(v) }
     }
 
@@ -160,42 +175,97 @@ class LayoutEditor(private val ctx: Context) {
     private var trashLp: WindowManager.LayoutParams? = null
     private var trashIsHot = false
 
+    private var trashHotK = 0f
+    private var trashAnim: android.animation.ValueAnimator? = null
+
+    /** Vòng ✕ mảnh kiểu bong bóng chat: hiện khi kéo nút ✎, phóng to khi nút tới gần. */
     private fun showTrash() {
         if (trash != null) return
         val (sw, sh) = realSize()
-        val size = Ui.dp(ctx, 72f)
+        val win = Ui.dp(ctx, 120f)
         val v = object : View(ctx) {
-            val circle = Paint(Paint.ANTI_ALIAS_FLAG)
-            val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE; strokeWidth = Ui.dp(ctx, 3f).toFloat(); strokeCap = Paint.Cap.ROUND
-            }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 1.5f).toFloat() }
+            val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = Ui.dp(ctx, 2f).toFloat(); strokeCap = Paint.Cap.ROUND }
             override fun onDraw(c: Canvas) {
-                val r = width / 2f
-                circle.color = if (trashIsHot) Color.argb(220, 230, 50, 50) else Color.argb(110, 230, 50, 50)
-                c.drawCircle(r, r, if (trashIsHot) r else r * 0.82f, circle)
-                val k = r * 0.32f
-                cross.alpha = if (trashIsHot) 255 else 170
-                c.drawLine(r - k, r - k, r + k, r + k, cross); c.drawLine(r + k, r - k, r - k, r + k, cross)
+                val cx = width / 2f; val cy = height / 2f
+                val r = Ui.dp(ctx, 26f) * (1f + 0.35f * trashHotK)
+                fill.color = Color.argb((60 + 90 * trashHotK).toInt(), 20, 20, 24)
+                c.drawCircle(cx, cy, r, fill)
+                ring.alpha = (170 + 85 * trashHotK).toInt()
+                c.drawCircle(cx, cy, r, ring)
+                val k = r * 0.30f
+                c.drawLine(cx - k, cy - k, cx + k, cy + k, cross); c.drawLine(cx + k, cy - k, cx - k, cy + k, cross)
             }
         }
-        val lp = overlayParams(size, size, false).apply { x = (sw - size) / 2; y = sh - size - Ui.dp(ctx, 28f) }
-        trashLp = lp; trashIsHot = false
-        runCatching { wm.addView(v, lp) }.onSuccess { trash = v }
+        v.alpha = 0f; v.translationY = Ui.dp(ctx, 30f).toFloat()
+        val lp = overlayParams(win, win, false).apply { x = (sw - win) / 2; y = sh - win - Ui.dp(ctx, 24f) }
+        trashLp = lp; trashIsHot = false; trashHotK = 0f
+        runCatching { wm.addView(v, lp) }.onSuccess { trash = v; v.animate().alpha(1f).translationY(0f).setDuration(160).start() }
+    }
+
+    private fun trashCenter(): Pair<Float, Float>? {
+        val t = trashLp ?: return null
+        val win = Ui.dp(ctx, 120f)
+        return (t.x + win / 2f) to (t.y + win / 2f)
     }
 
     private fun trashHot(hot: Boolean) {
         if (hot == trashIsHot) return
-        trashIsHot = hot; trash?.invalidate()
+        trashIsHot = hot
+        trashAnim?.cancel()
+        trashAnim = android.animation.ValueAnimator.ofFloat(trashHotK, if (hot) 1f else 0f).apply {
+            duration = 140; addUpdateListener { trashHotK = it.animatedValue as Float; trash?.invalidate() }; start()
+        }
     }
 
-    private fun overTrash(lp: WindowManager.LayoutParams, size: Int): Boolean {
-        val t = trashLp ?: return false
-        val ts = Ui.dp(ctx, 72f)
-        return hypot((lp.x + size / 2f) - (t.x + ts / 2f), (lp.y + size / 2f) - (t.y + ts / 2f)) < ts * 0.8f
-    }
+    private fun overTrash(lp: WindowManager.LayoutParams, size: Int): Boolean = trashIsHot
 
     private fun hideTrash() {
-        trash?.let { runCatching { wm.removeView(it) } }; trash = null; trashLp = null
+        val v = trash ?: return
+        trash = null; trashLp = null
+        v.animate().alpha(0f).translationY(Ui.dp(ctx, 30f).toFloat()).setDuration(140)
+            .withEndAction { runCatching { wm.removeView(v) } }.start()
+    }
+
+    /** Thả nút ở chỗ khác: tự trượt dính vào mép trái/phải, vài giây không dùng thì thụt vào một nửa và mờ đi. */
+    private fun snapToEdge(v: View, lp: WindowManager.LayoutParams, size: Int) {
+        val (sw, sh) = realSize()
+        val toX = if (lp.x + size / 2 < sw / 2) 0 else sw - size
+        val y = lp.y.coerceIn(Ui.dp(ctx, 24f), sh - size - Ui.dp(ctx, 24f))
+        android.animation.ValueAnimator.ofInt(lp.x, toX).apply {
+            duration = 220; interpolator = android.view.animation.OvershootInterpolator(1.2f)
+            addUpdateListener { lp.x = it.animatedValue as Int; lp.y = y; runCatching { wm.updateViewLayout(v, lp) } }
+            start()
+        }
+        prefs.edit().putInt("floaterX", toX).putInt("floaterY", y).putBoolean("floaterEdge", true).apply()
+        ui.removeCallbacks(tuck); ui.postDelayed(tuck, 3000)
+    }
+
+    private var tucked = false
+    private val tuck = Runnable {
+        val v = floater ?: return@Runnable
+        val lp = v.layoutParams as? WindowManager.LayoutParams ?: return@Runnable
+        if (editor != null || tucked) return@Runnable
+        val (sw, _) = realSize()
+        val size = v.width.takeIf { it > 0 } ?: Ui.dp(ctx, 52f)
+        val toX = if (lp.x + size / 2 < sw / 2) -size / 2 else sw - size / 2
+        tucked = true
+        android.animation.ValueAnimator.ofInt(lp.x, toX).apply {
+            duration = 250; addUpdateListener { lp.x = it.animatedValue as Int; runCatching { wm.updateViewLayout(v, lp) } }; start()
+        }
+        v.animate().alpha(0.45f).setDuration(250).start()
+    }
+
+    /** Chạm vào nút đang thụt: trồi ra lại. */
+    private fun untuck(v: View, lp: WindowManager.LayoutParams) {
+        if (!tucked) return
+        tucked = false
+        val (sw, _) = realSize()
+        val size = v.width.takeIf { it > 0 } ?: Ui.dp(ctx, 52f)
+        lp.x = if (lp.x < sw / 2) 0 else sw - size
+        runCatching { wm.updateViewLayout(v, lp) }
+        v.alpha = 1f
     }
 
     // =====================================================================
@@ -270,6 +340,18 @@ class LayoutEditor(private val ctx: Context) {
     private fun defOf(key: String, fallback: Double) = JSONObject(ConfigStore.defaultText(ctx)).optDouble(key, fallback)
 
     private fun allActs(): List<JSONObject> = ConfigStore.actions(cfg).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+
+    /** Layout mở sẵn: layout đầu tiên (↑), hoặc "Tất cả" khi trò chưa có layout. */
+    private fun defaultTab(): String? = ConfigStore.layoutList(cfg).firstOrNull()?.getString("id")
+
+    // ----- Áp dụng thay đổi cho các bản anh em ở layout khác -----
+    private val applyTo = HashSet<String>()
+    private var applyFor: String? = null
+    private fun sibs(a: JSONObject) = ConfigStore.siblings(cfg, a).filter { it.optString("mode") in applyTo }
+    private fun propagate(a: JSONObject, f: (JSONObject) -> Unit) { for (x in sibs(a)) f(x) }
+    /** Điểm của các bản anh em (để kéo vị trí theo). */
+    private fun sibPoints(k: String): Set<String> =
+        pts.firstOrNull { it.key == k }?.acts?.flatMap { sibs(it) }?.mapNotNull { it.optString("at").ifEmpty { null } }?.toSet() ?: emptySet()
 
     private fun visible(a: JSONObject): Boolean {
         val t = tab ?: return true
@@ -349,7 +431,7 @@ class LayoutEditor(private val ctx: Context) {
         val d = draft; draft = null
         if (d != null) { cfg = d; toast("Đã mở lại bản đang chỉnh dở") }
         else { cfg = ConfigStore.load(ctx); cfg.put("pos", ConfigStore.fitPos(ctx, cfg)) }
-        tab = null; selected = null
+        tab = defaultTab(); selected = null; applyTo.clear(); applyFor = null
         val (sw, sh) = realSize()
         val portrait = sw < sh
         // Màn to (tablet) thì vòng tròn to theo, cho khớp cỡ nút trong game
@@ -473,7 +555,12 @@ class LayoutEditor(private val ctx: Context) {
                             val list = ambiguous; ambiguous = emptyList()
                             chooser(list, e.rawX, e.rawY)
                         }
-                        if (k != null && moved) { setPos(k, (e.rawX / sw).coerceIn(0f, 1f), (e.rawY / sh).coerceIn(0f, 1f)); invalidate() }
+                        if (k != null && moved) {
+                            val nx = (e.rawX / sw).coerceIn(0f, 1f); val ny = (e.rawY / sh).coerceIn(0f, 1f)
+                            setPos(k, nx, ny)
+                            if (k == applyFor) for (sk in sibPoints(k)) setPos(sk, nx, ny)
+                            invalidate()
+                        }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         val k = dragging
@@ -500,7 +587,7 @@ class LayoutEditor(private val ctx: Context) {
                     if (e.action == KeyEvent.ACTION_UP) when {
                         modal.visibility == View.VISIBLE -> hideModal()
                         panel.visibility == View.VISIBLE -> { hidePanel(); canvasView.invalidate() }
-                        else -> autoClose()
+                        else -> askExit()
                     }
                     return true
                 }
@@ -545,7 +632,7 @@ class LayoutEditor(private val ctx: Context) {
             barBtn("+ Nút") { addPoint() }
             barBtn("Mặc định") { askResetAll() }
         }
-        barBtn("Hủy") { close(false) }
+        barBtn("Hủy") { draft = null; close(false) }
         if (!portrait) barBtn("Lưu", true) { close(true) }
         top.addView(bar)
         if (!portrait) {
@@ -579,6 +666,16 @@ class LayoutEditor(private val ctx: Context) {
 
     fun editorOpen() = editor != null
 
+    /** Nút Back ở màn chỉnh: hỏi rõ lưu hay bỏ, không tự giữ bản dở. */
+    private fun askExit() {
+        val b = box()
+        b.addView(Ui.text(ctx, "Thoát màn chỉnh?", 16f, Ui.TEXT, true))
+        b.addView(Ui.button(ctx, "Lưu và thoát", true) { hideModal(); close(true) }, Ui.lp(top = Ui.dp(ctx, 12f)))
+        b.addView(Ui.button(ctx, "Bỏ thay đổi") { hideModal(); draft = null; close(false) }, Ui.lp(top = Ui.dp(ctx, 6f)))
+        b.addView(cancelLink("Ở lại chỉnh tiếp"))
+        showModal(b)
+    }
+
     private fun close(save: Boolean) {
         pad.onCombo = null
         editor?.let { runCatching { wm.removeView(it) } }; editor = null
@@ -609,7 +706,7 @@ class LayoutEditor(private val ctx: Context) {
         b.addView(Ui.button(ctx, "Toàn bộ như mới cài") { hideModal(); resetEverything() }, Ui.lp())
         b.addView(Ui.text(ctx, "Xóa cả nút tự tạo, layout thêm và nút đã gán lại; trò về đúng bộ gốc.", 12f, Ui.MUTED)
             .apply { setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 10f)) })
-        b.addView(Ui.button(ctx, "Thôi") { hideModal() }, Ui.lp())
+        b.addView(cancelLink())
         showModal(b)
     }
 
@@ -620,7 +717,8 @@ class LayoutEditor(private val ctx: Context) {
         // Giữ nhận dạng tay cầm / thiết bị, còn lại thay hết
         for (k in listOf("deviceName", "axes", "buttons")) cfg.opt(k)?.let { def.put(k, it) }
         cfg = def
-        hidePanel(); tab = null
+        ConfigStore.splitLayouts(cfg)
+        hidePanel(); tab = defaultTab()
         renderTabs()
         toast("Đã đưa toàn bộ về như mới cài (bấm Lưu để giữ, Hủy để bỏ)")
         refresh()
@@ -628,7 +726,7 @@ class LayoutEditor(private val ctx: Context) {
 
     /** Mặc định riêng một điểm: vị trí, thông số, cỡ vòng, độ nhạy các hướng của nó. */
     private fun resetPoint(p: Pt) {
-        ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx))).optJSONArray(p.key)
+        ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx))).let { d -> d.optJSONArray(p.key) ?: d.optJSONArray(p.key.substringBefore("@")) }
             ?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
         params[p.key]?.forEach { pr -> cfg.put(pr.key, defOf(pr.key, pr.def)) }
         cfg.optJSONObject("sizes")?.remove(p.key)
@@ -640,7 +738,8 @@ class LayoutEditor(private val ctx: Context) {
 
     private fun resetPositions() {
         val def = ConfigStore.fitPos(ctx, JSONObject(ConfigStore.defaultText(ctx)))
-        for (p in pts) def.optJSONArray(p.key)?.let { setPos(p.key, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
+        for (k in pos().keys().asSequence().toList()) (def.optJSONArray(k) ?: def.optJSONArray(k.substringBefore("@")))
+            ?.let { setPos(k, it.getDouble(0).toFloat(), it.getDouble(1).toFloat()) }
         // Biên độ joystick / phạt góc / pen / flick và cỡ vòng tròn cũng về mặc định
         for (list in params.values) for (pr in list) cfg.put(pr.key, defOf(pr.key, pr.def))
         cfg.remove("sizes")
@@ -679,11 +778,8 @@ class LayoutEditor(private val ctx: Context) {
         val b = box()
         b.addView(Ui.text(ctx, title, 16f, Ui.TEXT, true))
         b.addView(Ui.text(ctx, msg, 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 8f), 0, Ui.dp(ctx, 14f)) })
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Ui.button(ctx, "Thôi") { hideModal() }, Ui.lp(w = 0, weight = 1f))
-        row.addView(LinearLayout(ctx), Ui.lp(w = Ui.dp(ctx, 10f)))
-        row.addView(Ui.button(ctx, yes, true) { hideModal(); onYes() }, Ui.lp(w = 0, weight = 1f))
-        b.addView(row)
+        b.addView(Ui.button(ctx, yes, true) { hideModal(); onYes() }, Ui.lp())
+        b.addView(cancelLink())
         showModal(b)
     }
 
@@ -713,7 +809,7 @@ class LayoutEditor(private val ctx: Context) {
             }
             tabsBox.addView(v, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
         }
-        chip("Tất cả", tab == null) { tab = null; refresh() }
+        if (ConfigStore.layoutList(cfg).isEmpty()) chip("Tất cả", tab == null) { tab = null; refresh() }
         for (l in ConfigStore.layoutList(cfg)) {
             val id = l.getString("id")
             val key = l.optString("key").takeIf { it.isNotEmpty() }?.let { " · " + ConfigStore.prettyKey(it) } ?: ""
@@ -729,19 +825,72 @@ class LayoutEditor(private val ctx: Context) {
     private fun keyUsedBy(key: String): JSONObject? =
         allActs().firstOrNull { a -> ConfigStore.combos(a).any { c -> key in c.split("+") } }
 
+    /** Tạo layout: chọn hướng D-pad còn trống, rồi "Mới tinh" hoặc "Sao chép từ" một layout đã có. */
     private fun addLayout() {
-        val ls = ConfigStore.layouts(cfg)
-        if (ls.length() >= 4) { toast("Tối đa 4 layout (4 hướng D-pad)"); return }
-        val used = ConfigStore.layoutList(cfg).map { it.optString("key") }.toSet()
-        val key = dpadKeys.firstOrNull { it !in used && keyUsedBy(it) == null } ?: ""
-        val id = "l" + System.currentTimeMillis().toString(36)
-        val l = JSONObject().put("id", id).put("name", "Layout ${ls.length() + 1}").put("key", key)
-        ls.put(l)
-        ConfigStore.syncModes(cfg)
-        tab = id
-        if (key.isEmpty()) toast("Các hướng D-pad đều đang được dùng, hãy chọn nút chuyển layout trong bảng bên trái")
-        refresh()
-        layoutPanel(l)
+        val lays = ConfigStore.layoutList(cfg)
+        if (lays.size >= 4) { toast("Tối đa 4 layout (4 hướng D-pad)"); return }
+        val used = lays.map { it.optString("key") }.toSet()
+        val b = box()
+        b.addView(Ui.text(ctx, "Layout mới", 16f, Ui.TEXT, true))
+        b.addView(Ui.text(ctx, "1. Chọn nút D-pad để chuyển sang layout này", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 10f), 0, Ui.dp(ctx, 6f)) })
+        var key = dpadKeys.firstOrNull { it !in used && keyUsedBy(it) == null } ?: ""
+        val keyRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        fun drawKeys() {
+            keyRow.removeAllViews()
+            for (k in dpadKeys) {
+                val owner = lays.firstOrNull { it.optString("key") == k }
+                val on = k == key
+                keyRow.addView(TextView(ctx).apply {
+                    text = ConfigStore.prettyKey(k).removePrefix("D-pad ") + (owner?.let { "\n" + it.optString("name") } ?: "\ntrống")
+                    textSize = 13f; gravity = Gravity.CENTER
+                    setTextColor(if (on) Ui.ON_ACCENT else if (owner != null) Ui.MUTED else Ui.TEXT)
+                    background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 10f, if (on) null else Ui.LINE, ctx)
+                    setPadding(Ui.dp(ctx, 10f), Ui.dp(ctx, 6f), Ui.dp(ctx, 10f), Ui.dp(ctx, 6f))
+                    setOnClickListener {
+                        when {
+                            owner != null -> toast("${ConfigStore.prettyKey(k)} đang dùng cho layout \"${owner.optString("name")}\"")
+                            keyUsedBy(k) != null -> toast("${ConfigStore.prettyKey(k)} đang gán cho \"${keyUsedBy(k)!!.optString("name")}\". Bỏ gán ở đó trước.")
+                            else -> { key = k; drawKeys() }
+                        }
+                    }
+                }, Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(ctx, 6f) })
+            }
+        }
+        drawKeys()
+        b.addView(keyRow)
+        b.addView(Ui.text(ctx, "2. Bắt đầu từ", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 14f), 0, Ui.dp(ctx, 6f)) })
+        fun create(copyFrom: String?) {
+            if (key.isEmpty()) { toast("Chọn một nút D-pad còn trống"); return }
+            val id = "l" + System.currentTimeMillis().toString(36)
+            val l = JSONObject().put("id", id).put("name", "Layout ${lays.size + 1}").put("key", key)
+            ConfigStore.layouts(cfg).put(l)
+            when {
+                copyFrom == "*" -> for (a in allActs()) if (a.optString("mode", "all") == "all" && a.optString("id") != "dash") a.put("mode", id)
+                copyFrom != null -> ConfigStore.copyLayout(cfg, copyFrom, id)
+            }
+            ConfigStore.syncModes(cfg)
+            hideModal(); tab = id; refresh(); layoutPanel(l)
+        }
+        if (lays.isEmpty() && allActs().any { it.optString("mode", "all") == "all" && it.optString("id") != "dash" })
+            b.addView(Ui.button(ctx, "Dùng các nút đang có", true) { create("*") }, Ui.lp())
+        for (l in lays) b.addView(Ui.button(ctx, "Sao chép \"${l.optString("name")}\"" +
+            (l.optString("key").takeIf { it.isNotEmpty() }?.let { " (" + ConfigStore.prettyKey(it).removePrefix("D-pad ") + ")" } ?: "")) {
+            create(l.getString("id"))
+        }, Ui.lp(top = Ui.dp(ctx, 6f)))
+        b.addView(Ui.button(ctx, "Mới tinh (trống)") { create(null) }, Ui.lp(top = Ui.dp(ctx, 6f)))
+        b.addView(Ui.text(ctx, "Bản sao là bản riêng: sửa gì ở layout mới cũng không đổi layout cũ.", 12f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(ctx, 8f), 0, 0) })
+        b.addView(cancelLink())
+        showModal(b)
+    }
+
+    /** Chữ đỏ nhỏ, gạch chân ở góc dưới: thoát hộp mà không đổi gì. */
+    private fun cancelLink(text: String = "Không đổi gì, quay lại") = TextView(ctx).apply {
+        this.text = text; textSize = 14f; setTextColor(Color.rgb(255, 110, 110))
+        paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+        setPadding(Ui.dp(ctx, 4f), Ui.dp(ctx, 14f), Ui.dp(ctx, 4f), Ui.dp(ctx, 4f))
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END }
+        setOnClickListener { hideModal() }
     }
 
     /** Bảng chỉnh layout: đổi tên, nút chuyển sang, xóa. */
@@ -783,7 +932,7 @@ class LayoutEditor(private val ctx: Context) {
             }, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
         }
         bx.addView(HorizontalScrollView(ctx).apply { addView(row) })
-        bx.addView(Ui.text(ctx, "Trong game bấm nút này để đổi sang bộ nút của layout. Nút đặt ở \"Mọi layout\" luôn hoạt động.",
+        bx.addView(Ui.text(ctx, "Trong trận bấm nút này để dùng bộ nút của layout này.",
             12f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
 
         val n = allActs().count { it.optString("mode") == l.getString("id") }
@@ -797,7 +946,7 @@ class LayoutEditor(private val ctx: Context) {
                     for (i in ls.length() - 1 downTo 0) if (ls.getJSONObject(i).getString("id") == id) ls.remove(i)
                     for (a in allActs().filter { it.optString("mode") == id }) removeAction(a)
                     ConfigStore.syncModes(cfg)
-                    tab = null; hidePanel(); refresh()
+                    tab = defaultTab(); hidePanel(); refresh()
                 }
             }
         })
@@ -867,35 +1016,35 @@ class LayoutEditor(private val ctx: Context) {
             setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 4f)); setOnClickListener { resetPoint(p) }
         })
 
-        // Layout của nút (áp cho mọi hướng của nút)
-        val lays = ConfigStore.layoutList(cfg)
-        if (lays.isNotEmpty() && p.acts.isNotEmpty() && p.key !in setOf("joystick", "aim", "pen")) {
-            bx.addView(Ui.text(ctx, "Dùng ở layout", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 8f), 0, Ui.dp(ctx, 4f)) })
-            val modes = p.acts.map { it.optString("mode", "all") }.toSet()
+        // Áp dụng thay đổi cho cả các layout khác có nút này (bản sao từ cùng một nút)
+        if (applyFor != p.key) { applyTo.clear(); applyFor = p.key }
+        val sibLayouts = LinkedHashMap<String, Boolean>() // layout -> nút ở đó đang khác
+        for (a in p.acts) for (x in ConfigStore.siblings(cfg, a)) {
+            val m = x.optString("mode")
+            val xa = x.optString("at")
+            val differs = kotlin.math.abs(fx(xa) - fx(p.key)) > 0.01f || kotlin.math.abs(fy(xa) - fy(p.key)) > 0.01f ||
+                ConfigStore.combos(x) != ConfigStore.combos(a) || x.optString("dir") != a.optString("dir") ||
+                x.opt("dist") != a.opt("dist") || x.opt("timeMs") != a.opt("timeMs")
+            sibLayouts[m] = (sibLayouts[m] ?: false) || differs
+        }
+        if (sibLayouts.isNotEmpty()) {
+            bx.addView(Ui.text(ctx, "Áp dụng thay đổi cho cả:", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 8f), 0, Ui.dp(ctx, 4f)) })
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            for ((id, name) in listOf("all" to "Mọi layout") + lays.map { it.getString("id") to it.optString("name") }) {
-                val on = modes.size == 1 && id in modes
+            for ((m, diff) in sibLayouts) {
+                val on = m in applyTo
+                val name = ConfigStore.layoutName(cfg, m)
                 row.addView(TextView(ctx).apply {
-                    text = name; textSize = 13f; gravity = Gravity.CENTER
+                    text = (if (on) "☑ " else "☐ ") + name + if (diff) " (đang khác)" else ""
+                    textSize = 13f; gravity = Gravity.CENTER
                     setTextColor(if (on) Ui.ON_ACCENT else Ui.TEXT)
                     background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 10f, if (on) null else Ui.LINE, ctx)
                     setPadding(Ui.dp(ctx, 10f), Ui.dp(ctx, 6f), Ui.dp(ctx, 10f), Ui.dp(ctx, 6f))
-                    setOnClickListener {
-                        for (a in p.acts) a.put("mode", id)
-                        // Đổi layout có thể làm trùng tổ hợp với nút khác: bỏ tổ hợp bị trùng ở nút này
-                        var dropped = 0
-                        for (a in p.acts) {
-                            val keep = ConfigStore.combos(a).filter { c -> ConfigStore.comboOwner(cfg, a, c) == null }
-                            dropped += ConfigStore.combos(a).size - keep.size
-                            ConfigStore.setCombos(a, keep)
-                        }
-                        if (dropped > 0) toast("Đã bỏ $dropped tổ hợp bị trùng với nút khác trong layout đó")
-                        if (tab != null && id != "all" && id != tab) toast("Nút đã chuyển sang layout \"$name\"")
-                        refresh()
-                    }
+                    setOnClickListener { if (on) applyTo.remove(m) else applyTo.add(m); showPanel(p) }
                 }, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
             }
             bx.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            bx.addView(Ui.text(ctx, "Không tick: chỉ sửa layout đang mở. Tick: chỉ cái bạn sửa sau đó (vị trí, nút, độ nhạy…) được áp sang, phần khác giữ nguyên.",
+                11f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 4f), 0, 0) })
         }
 
         // Thông số riêng của điểm (joystick, phạt góc, pen, flick)
@@ -912,7 +1061,7 @@ class LayoutEditor(private val ctx: Context) {
         // Cỡ vòng tròn (chỉ để khớp mắt với nút trong game; điểm chạm vẫn ở tâm)
         bx.addView(slider("Cỡ vòng tròn", sizeOf(p.key).toDouble(), true, 0.5, 3.0, 0.1, "x",
             onReset = { sizes().remove(p.key); canvasView.invalidate(); showPanel(p) }) { x ->
-            sizes().put(p.key, x); canvasView.invalidate()
+            sizes().put(p.key, x); if (p.key == applyFor) for (sk in sibPoints(p.key)) sizes().put(sk, x); canvasView.invalidate()
         })
 
         // Từng hướng của nút: tổ hợp đang gán + độ nhạy
@@ -935,7 +1084,7 @@ class LayoutEditor(private val ctx: Context) {
                 Ui.lp(top = Ui.dp(ctx, 6f)))
             val btns = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             btns.addView(smallBtn("+ Gán nút") { capture(a) })
-            if (combos.isNotEmpty()) btns.addView(smallBtn("Bỏ tổ hợp", Ui.MUTED) { ConfigStore.setCombos(a, emptyList()); showPanel(p) })
+            if (combos.isNotEmpty()) btns.addView(smallBtn("Bỏ tổ hợp", Ui.MUTED) { ConfigStore.setCombos(a, emptyList()); propagate(a) { x -> ConfigStore.setCombos(x, emptyList()) }; showPanel(p) })
             if (!isDash && p.key !in fixedKeys && (p.acts.size > 1 || a.optBoolean("custom", false)))
                 btns.addView(smallBtn("Xóa hướng", Color.rgb(255, 110, 110)) {
                     removeAction(a); refresh()
@@ -943,11 +1092,11 @@ class LayoutEditor(private val ctx: Context) {
             card.addView(btns)
             if (dir != "tap" && !isDash) {
                 if (dir != "to") card.addView(slider("Độ dài vuốt", a.optDouble("dist", gDist), a.has("dist"),
-                    0.03, 0.40, 0.01, "%") { x -> a.put("dist", x); canvasView.invalidate() })
+                    0.03, 0.40, 0.01, "%") { x -> a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
                 card.addView(slider("Thời gian vuốt hết", a.optDouble("timeMs", gTime), a.has("timeMs"),
-                    30.0, 800.0, 10.0, "ms") { x -> a.put("timeMs", x.toLong()) })
+                    30.0, 800.0, 10.0, "ms") { x -> a.put("timeMs", x.toLong()); propagate(a) { o -> o.put("timeMs", x.toLong()) } })
                 if (a.has("dist") || a.has("timeMs")) card.addView(smallBtn("↺ Về độ nhạy chung") {
-                    a.remove("dist"); a.remove("timeMs"); showPanel(p); canvasView.invalidate()
+                    a.remove("dist"); a.remove("timeMs"); propagate(a) { o -> o.remove("dist"); o.remove("timeMs") }; showPanel(p); canvasView.invalidate()
                 })
             }
             bx.addView(card, Ui.lp(top = Ui.dp(ctx, 10f)))
@@ -1090,6 +1239,9 @@ class LayoutEditor(private val ctx: Context) {
         val doIt = {
             owner?.let { ConfigStore.setCombos(it, ConfigStore.combos(it) - combo) }
             ConfigStore.setCombos(a, ConfigStore.combos(a) + combo)
+            propagate(a) { x -> if (combo !in ConfigStore.combos(x)) {
+                ConfigStore.comboOwner(cfg, x, combo)?.let { o -> ConfigStore.setCombos(o, ConfigStore.combos(o) - combo) }
+                ConfigStore.setCombos(x, ConfigStore.combos(x) + combo) } }
             refresh()
         }
         if (owner == null) doIt()

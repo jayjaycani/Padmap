@@ -83,6 +83,7 @@ object Server {
                         "log" -> svc.log
                         "devices" -> svc.listDevices()
                         "status" -> svc.status()
+                        "trace" -> svc.trace()
                         "cb" -> { svc.setCallback(cb); "" }
                         "destroy" -> { reply(id, "bye"); svc.destroy(); "" }
                         else -> "?"

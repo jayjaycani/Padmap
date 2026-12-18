@@ -49,6 +49,8 @@ class MapperService() : IMapperService.Stub() {
     @Volatile private var waiting = false
     private var watcher: Thread? = null
 
+    override fun trace(): String = StickTrace.dump()
+
     override fun status(): String = when { running -> "running"; wanted -> "waiting"; else -> "stopped" }
 
     private fun watchReconnect() {

@@ -57,12 +57,35 @@ class BindingsActivity : Activity() {
 
     // ---------- Danh sách ----------
 
+    /** Layout đang xem (mỗi layout có bộ nút riêng). */
+    private var showLayout: String? = null
+
     private fun render() {
         list.removeAllViews()
+        val lays = ConfigStore.layoutList(cfg)
+        if (showLayout == null || lays.none { it.getString("id") == showLayout }) showLayout = lays.firstOrNull()?.getString("id")
+        if (lays.size > 1) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (l in lays) {
+                val id = l.getString("id"); val on = id == showLayout
+                row.addView(TextView(this).apply {
+                    text = (l.optString("key").takeIf { it.isNotEmpty() }?.let { ConfigStore.prettyKey(it).removePrefix("D-pad ") + " " } ?: "") + l.optString("name")
+                    textSize = 14f; gravity = android.view.Gravity.CENTER
+                    setTextColor(if (on) Ui.ON_ACCENT else Ui.TEXT)
+                    background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 10f, if (on) null else Ui.LINE, context)
+                    setPadding(Ui.dp(context, 12f), Ui.dp(context, 8f), Ui.dp(context, 12f), Ui.dp(context, 8f))
+                    setOnClickListener { showLayout = id; render() }
+                }, Ui.lp(w = android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(this, 6f) })
+            }
+            list.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) },
+                Ui.lp(top = Ui.dp(this, 8f)))
+        }
         val acts = ConfigStore.actions(cfg)
         val groups = LinkedHashMap<String, MutableList<JSONObject>>()
         for (i in 0 until acts.length()) {
             val a = acts.getJSONObject(i)
+            val m = a.optString("mode", "all")
+            if (showLayout != null && m != "all" && m != showLayout) continue
             groups.getOrPut(a.optString("group", "Khác")) { ArrayList() }.add(a)
         }
         for ((g, items) in groups) {
@@ -79,7 +102,11 @@ class BindingsActivity : Activity() {
         for (l in ConfigStore.layoutList(cfg)) l.optString("key").takeIf { it.isNotEmpty() }?.let {
             rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
         }
-        if (ConfigStore.isEfootball(this)) rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
+        if (ConfigStore.isEfootball(this)) {
+            rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
+            rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ · con trỏ tắt: tay ảo kéo hướng đá")
+            rows.add("RT (phạt góc)" to "Chạm vào chỗ con trỏ đang đứng (khi con trỏ bật)")
+        }
         for ((k, v) in rows) fixed.addView(infoRow(k, v))
         list.addView(fixed)
         if (!ConfigStore.isEfootball(this) && ConfigStore.actions(cfg).length() == 0)
@@ -312,7 +339,7 @@ class BindingsActivity : Activity() {
         pos.put(id, org.json.JSONArray(listOf(0.5, 0.5)))
         pos.put(id + "_to", org.json.JSONArray(listOf(0.6, 0.5)))
         val a = JSONObject().put("id", id).put("name", "Thao tác $n").put("group", "Tự tạo").put("custom", true)
-            .put("mode", "all").put("at", id).put("to", id + "_to").put("dir", "tap").put("combos", org.json.JSONArray())
+            .put("mode", showLayout ?: "all").put("at", id).put("to", id + "_to").put("dir", "tap").put("combos", org.json.JSONArray())
         acts.put(a); save(); render(); edit(a)
     }
 

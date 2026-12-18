@@ -228,12 +228,13 @@ class Mapper(
 
     // ---------- Joystick (cần trái) ----------
 
-    // 0 = nhấc, 1 = vừa chạm tâm (chờ game nhận), 2 = đang kéo
+    // 0 = nhấc, 1 = vừa chạm tâm (chờ game nhận), 2 = đang kéo, 3 = vừa buông (bỏ qua cú nảy của cần)
     private var joyState = 0
     private var lastMag = 0f
     private var lastMagT = 0L
-    /** Cần đang bật về giữa sau khi buông: ngón ảo bám theo vị trí thật của cần. */
-    private var returning = false
+    private var settleSince = 0L
+    private var strongCount = 0
+    private var releaseT = 0L
     private val joyActivate = Runnable {
         if (joyState == 1) { joyState = 2; jx = 0f; jy = 0f; updateJoystick() }
     }
@@ -273,14 +274,32 @@ class Mapper(
         val prevMag = lastMag; val dt = (now - lastMagT).coerceAtLeast(1)
         lastMag = mag; lastMagT = now
 
-        // Buông cần: cần đang bật về giữa nhanh (giảm >= 0.2 mỗi 16ms) -> ngón ảo đi theo cần về giữa
-        // (như ngón tay thật buông ra), thay vì nằm ở mép theo hướng cũ -> hết rê thêm.
-        // Không nhấc ngón: đảo hướng nhanh qua giữa vẫn là một đường kéo liền.
+        StickTrace.add(now, x, y, joyState)
+
+        // Vừa buông: cần đang nảy qua lại quanh giữa -> không chạm. Chạm lại khi:
+        // (1) cần đã đứng yên ở giữa đủ lâu, hoặc (2) người chơi đẩy mạnh hẳn (không phải cú nảy).
+        // Quá 120ms sau khi buông thì cú nảy đã hết: coi như bình thường (đẩy nhẹ cũng nhận)
+        if (joyState == 3 && now - releaseT > 120) { joyState = 0; settleSince = 0; strongCount = 0 }
+        if (joyState == 3) {
+            if (mag < cfg.deadzone) {
+                if (settleSince == 0L) settleSince = now
+                if (now - settleSince >= 50) { joyState = 0; settleSince = 0 }
+                strongCount = 0
+                return
+            }
+            settleSince = 0
+            if (mag > 0.6f) strongCount++ else strongCount = 0
+            if (strongCount < 2) return
+            joyState = 0; strongCount = 0 // đẩy thật: chạm lại như mới
+        }
+        // Buông nhanh: cần bật về giữa nhanh (giảm >= 0.2 mỗi 16ms) -> nhấc ngón NGAY tại chỗ,
+        // không để ngón ảo nằm ở mép theo hướng cũ trong lúc cần trượt về -> hết rê thêm.
         val rel = cfg.joyReleaseMag
-        if (joyState == 2 && rel > 0f) {
-            if (!returning && mag < rel && mag < prevMag && (prevMag - mag) * 16f / dt >= 0.2f) returning = true
-            else if (returning && mag > rel) returning = false
-        } else returning = false
+        if (joyState == 2 && rel > 0f && mag < rel && mag < prevMag && (prevMag - mag) * 16f / dt >= 0.2f) {
+            h.removeCallbacks(joyActivate); h.removeCallbacks(joyTick); joyTicking = false
+            inj.up(0); joyState = 3; settleSince = 0; strongCount = 0; releaseT = now
+            return
+        }
         // Vùng đệm: nhả khi < deadzone, chỉ bắt đầu lại khi > deadzone + 0.05
         val threshold = if (joyState == 0) cfg.deadzone + 0.05f else cfg.deadzone
         if (mag < threshold) {
@@ -297,17 +316,6 @@ class Mapper(
             }
             1 -> {} // đang chờ, joyActivate sẽ kéo theo vị trí cần mới nhất
             else -> {
-                if (returning) {
-                    // Đi thẳng theo cần (tỉ lệ với độ lệch còn lại), không trượt chậm
-                    val k = cfg.joystickRadius * (mag / cfg.joyReleaseMag).coerceAtMost(1f) / mag
-                    tx = x * k; ty = y * k
-                    if (hypot(tx, ty) < hypot(jx, jy)) {
-                        jx = tx; jy = ty
-                        h.removeCallbacks(joyTick); joyTicking = false
-                        inj.move(0, c[0] + jx, c[1] + jy)
-                        return
-                    }
-                }
                 val s = min(mag, 1f) / mag * cfg.joystickRadius
                 tx = x * s; ty = y * s
                 if (!joyTicking) { joyTicking = true; h.post(joyTick) }
@@ -513,10 +521,30 @@ class Mapper(
     fun release() {
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
-        joyState = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
+        joyState = 0; settleSince = 0; strongCount = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         if (cornerCursor) onCursor(false, cx, cy)
         cornerCursor = false; handState = 0; penState = 0
         mode = cfg.startMode
         inj.upAll()
+    }
+}
+
+
+/** Ghi lại giá trị cần trái ~6 giây gần nhất (để đo kiểu nảy của từng tay cầm). */
+object StickTrace {
+    private const val N = 800
+    private val t = LongArray(N); private val xs = FloatArray(N); private val ys = FloatArray(N); private val st = IntArray(N)
+    private var i = 0; private var n = 0
+    @Synchronized fun add(time: Long, x: Float, y: Float, state: Int) {
+        t[i] = time; xs[i] = x; ys[i] = y; st[i] = state; i = (i + 1) % N; if (n < N) n++
+    }
+    @Synchronized fun dump(): String {
+        if (n == 0) return "Chưa có dữ liệu. Vào trận, rê rồi buông cần vài lần, sau đó quay lại đây."
+        val sb = StringBuilder("ms,x,y,trạng_thái\n")
+        val start = (i - n + N) % N; val t0 = t[start]
+        for (k in 0 until n) { val j = (start + k) % N
+            sb.append(t[j] - t0).append(',').append(String.format("%.3f", xs[j])).append(',')
+                .append(String.format("%.3f", ys[j])).append(',').append(st[j]).append('\n') }
+        return sb.toString()
     }
 }

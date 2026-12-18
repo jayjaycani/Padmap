@@ -58,6 +58,35 @@ class PadTestActivity : Activity() {
         body.addView(sticks, Ui.lp(h = Ui.dp(this, 150f), top = Ui.dp(this, 12f)))
         body.addView(Ui.text(this, "Nút sáng cam khi bấm. Bấm sai nút (vd bấm A mà B sáng) hoặc không sáng gì: chuyển tay cầm sang chế độ Android / X-input (GameSir: xem hướng dẫn tổ hợp nút bật nguồn của tay cầm).",
             13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) })
+        // Chi tiết kỹ thuật (trước là "Xem mã nút" ở màn chính)
+        body.addView(Ui.header(this, "Chi tiết kỹ thuật"))
+        val tech = Ui.card(this)
+        tech.addView(MainActivity.tile(this, R.drawable.ic_tool, "Gửi dữ liệu cần trái",
+            "Vào trận rê rồi buông cần vài lần, quay lại bấm đây để gửi cho người hỗ trợ", true) {
+            val s = Bridge.svc ?: run { android.widget.Toast.makeText(this, "PadMap chưa kích hoạt", android.widget.Toast.LENGTH_SHORT).show(); return@tile }
+            thread {
+                val t = try { s.trace() } catch (e: Throwable) { "Lỗi: $e" }
+                runOnUiThread {
+                    startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), "Gửi dữ liệu cần trái"))
+                }
+            }
+        })
+        val logView = Ui.text(this, "", 11f, Ui.MUTED).apply {
+            typeface = android.graphics.Typeface.MONOSPACE; visibility = View.GONE
+            val p = Ui.dp(context, 12f); setPadding(p, p, p, p)
+        }
+        tech.addView(MainActivity.tile(this, R.drawable.ic_tool, "Nhật ký phần chạy nền", "Tín hiệu tay cầm và thông báo của PadMap", false) {
+            if (logView.visibility == View.VISIBLE) { logView.visibility = View.GONE; return@tile }
+            val s = Bridge.svc
+            thread {
+                val t = try { s?.log ?: "PadMap chưa kích hoạt" } catch (e: Throwable) { "Lỗi: $e" }
+                runOnUiThread { logView.text = t.ifEmpty { "(trống)" }; logView.visibility = View.VISIBLE }
+            }
+        })
+        tech.addView(logView)
+        body.addView(tech)
+
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
         updateStatus()
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(object : InputManager.InputDeviceListener {

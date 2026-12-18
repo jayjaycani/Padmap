@@ -69,11 +69,13 @@ class GameActivity : Activity() {
             GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
         })
         app.addView(MainActivity.tile(this, R.drawable.ic_tune,
-            if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng (giữ để bỏ)" else "Chọn ảnh từ thư viện",
-            "Ảnh hiện trên thẻ trò chơi", false) {
+            if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng" else "Chọn ảnh từ thư viện",
+            "Ảnh hiện trên thẻ trò chơi", GameApps.hasCustomIcon(this, id)) {
             startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG)
-        }.apply {
-            setOnLongClickListener { GameApps.clearCustomIcon(this@GameActivity, id); recreate(); true }
+        })
+        if (GameApps.hasCustomIcon(this, id)) app.addView(MainActivity.tile(this, R.drawable.ic_tune, "Về ảnh mặc định",
+            if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu", false) {
+            GameApps.clearCustomIcon(this, id); recreate()
         })
         body.addView(app)
 
