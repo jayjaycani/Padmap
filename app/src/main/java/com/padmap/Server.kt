@@ -84,6 +84,7 @@ object Server {
                         "devices" -> svc.listDevices()
                         "status" -> svc.status()
                         "trace" -> svc.trace()
+                        "auto" -> svc.auto(arg)
                         "cb" -> { svc.setCallback(cb); "" }
                         "destroy" -> { reply(id, "bye"); svc.destroy(); "" }
                         else -> "?"

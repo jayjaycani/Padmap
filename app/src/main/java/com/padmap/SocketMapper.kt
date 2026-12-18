@@ -56,6 +56,7 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
     override fun listDevices(): String = req("devices")
     override fun status(): String = req("status", wait = 3000)
     override fun trace(): String = req("trace")
+    override fun auto(cmd: String): String = req("auto", cmd, wait = 8000)
     override fun setCallback(cb: ICursorCallback?) { this.cb = cb; req("cb") }
     override fun destroy() {
         try { req("destroy", wait = 1500) } catch (_: Throwable) {}

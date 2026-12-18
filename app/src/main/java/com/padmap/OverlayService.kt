@@ -56,6 +56,25 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }
+        if (intent?.action == ACTION_PICK_POINT) {
+            layoutEditor.armPicker { fx, fy ->
+                Thread {
+                    Thread.sleep(350) // chờ lớp chọn điểm biến mất rồi mới chụp màn
+                    val c = try { Bridge.svc?.auto("sample $fx $fy") } catch (_: Throwable) { null }
+                    val color = c?.toIntOrNull()
+                    val msg = if (color == null) "Không đọc được màn hình. Kiểm tra PadMap đã kích hoạt chưa." else {
+                        val cfg = ConfigStore.load(this)
+                        val arr = cfg.optJSONArray("autoTaps") ?: org.json.JSONArray().also { cfg.put("autoTaps", it) }
+                        arr.put(org.json.JSONObject().put("x", fx.toDouble()).put("y", fy.toDouble()).put("color", color)
+                            .put("counts", arr.length() == 0))
+                        ConfigStore.save(this, cfg)
+                        "Đã thêm điểm bấm thứ ${arr.length()}"
+                    }
+                    android.os.Handler(mainLooper).post { android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show() }
+                }.start()
+            }
+            return START_STICKY
+        }
         if (cursorView == null && Settings.canDrawOverlays(this)) addCursorView()
         // Bút chỉnh nổi luôn trên game (trừ khi người dùng đã kéo vào X để ẩn); "Chỉnh vị trí" thì hiện lại
         if (Settings.canDrawOverlays(this)) layoutEditor.showFloater(force = intent?.action == ACTION_EDIT)
@@ -123,6 +142,7 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_PICK_POINT = "com.padmap.PICK_POINT"
         const val ACTION_CLOSE_EDITOR = "com.padmap.CLOSE_EDITOR"
         const val ACTION_EDIT = "com.padmap.EDIT_LAYOUT"
         @Volatile var instance: OverlayService? = null

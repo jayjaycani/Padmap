@@ -135,6 +135,41 @@ class LayoutEditor(private val ctx: Context) {
         runCatching { wm.addView(v, lp) }.onSuccess { floater = v; pollStatus(v) }
     }
 
+    // ----- Chọn một điểm trên game (cho tự đá AI) -----
+    private var pickChip: View? = null
+
+    /** Hiện nút nổi "Chọn điểm": người dùng mở tới đúng màn rồi bấm nó, sau đó chạm vào nút cần bấm. */
+    fun armPicker(onPick: (Float, Float) -> Unit) {
+        pickChip?.let { runCatching { wm.removeView(it) } }
+        val chip = TextView(ctx).apply {
+            text = "📍 Chọn điểm"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(Ui.dp(ctx, 16f), Ui.dp(ctx, 10f), Ui.dp(ctx, 16f), Ui.dp(ctx, 10f))
+            background = Ui.bg(Ui.ACCENT, 22f, null, ctx)
+        }
+        val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 40f) }
+        chip.setOnClickListener {
+            runCatching { wm.removeView(chip) }; pickChip = null
+            val catcher = FrameLayout(ctx).apply {
+                setBackgroundColor(Color.argb(40, 0, 0, 0))
+                addView(Ui.text(ctx, "Chạm vào đúng nút cần bấm (vd \"Tiếp\")", 16f, Color.WHITE, true).apply {
+                    setShadowLayer(6f, 0f, 1f, Color.BLACK)
+                }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 40f) })
+            }
+            catcher.setOnTouchListener { _, e ->
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    val (sw, sh) = realSize()
+                    runCatching { wm.removeView(catcher) }
+                    onPick(e.rawX / sw, e.rawY / sh)
+                }
+                true
+            }
+            runCatching { wm.addView(catcher, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true)) }
+        }
+        runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip }
+        toast("Mở game tới màn cần bấm (vd hết trận), rồi bấm \"📍 Chọn điểm\"")
+    }
+
     /** Chấm trạng thái trên nút ✎: xanh = đang map, vàng = mất tay cầm (đang chờ), xám = đang tắt. */
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
 

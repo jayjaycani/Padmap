@@ -51,6 +51,10 @@ class MapperService() : IMapperService.Stub() {
 
     override fun trace(): String = StickTrace.dump()
 
+    private val autoPlay by lazy { AutoPlay(injector) { log(it) } }
+    override fun auto(cmd: String): String = try { autoPlay.handle(cmd) } catch (e: Throwable) { "Lỗi: $e" }
+    private var hidPad = false
+
     override fun status(): String = when { running -> "running"; wanted -> "waiting"; else -> "stopped" }
 
     private fun watchReconnect() {
@@ -94,6 +98,9 @@ class MapperService() : IMapperService.Stub() {
         val f = Evdev.open(dev[0])
         if (f < 0) return "Không mở được ${dev[0]} (errno ${-f})"
         fd = f
+        // Giấu tay cầm khỏi game (để đá AI vẫn dùng điều khiển cảm ứng)
+        if (org.json.JSONObject(configJson).optBoolean("hidePad", false)) { autoPlay.hidePad(dev[1]); hidPad = true }
+        else if (hidPad) { autoPlay.showPad(); hidPad = false }
         if (cfg.grab) {
             val g = Evdev.grab(fd, true)
             if (g < 0) log("Cảnh báo: không grab được tay cầm (errno ${-g})")
@@ -176,7 +183,7 @@ class MapperService() : IMapperService.Stub() {
     }
 
     @Synchronized
-    override fun stop() { wanted = false; stopInternal() }
+    override fun stop() { wanted = false; stopInternal(); if (hidPad) { autoPlay.showPad(); hidPad = false } }
 
     override fun destroy() {
         wanted = false

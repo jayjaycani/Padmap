@@ -79,6 +79,29 @@ class GameActivity : Activity() {
         })
         body.addView(app)
 
+        // ---- Đá AI ----
+        body.addView(Ui.header(this, "Đá AI"))
+        val ai = Ui.card(this)
+        val cfgNow = ConfigStore.load(this)
+        val hide = cfgNow.optBoolean("hidePad", false)
+        ai.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
+            "Bật khi đá AI: game không thấy tay cầm nên vẫn dùng vuốt và tổ hợp của bạn", true) {
+            val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
+            thread { Bridge.reload(this) }; recreate()
+        })
+        val taps = cfgNow.optJSONArray("autoTaps")?.length() ?: 0
+        ai.addView(MainActivity.tile(this, R.drawable.ic_move, "+ Thêm điểm bấm qua màn hết trận",
+            if (taps == 0) "Đánh dấu nút \"Tiếp\", \"OK\"… để PadMap tự bấm" else "Đã có $taps điểm. Điểm đầu tiên được tính là 1 trận.", true) {
+            if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return@tile }
+            startForegroundService(android.content.Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PICK_POINT))
+        })
+        if (taps > 0) ai.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xóa các điểm đã đánh dấu ($taps)", "Làm lại từ đầu", true) {
+            val c = ConfigStore.load(this); c.remove("autoTaps"); ConfigStore.save(this, c); recreate()
+        })
+        autoTile = MainActivity.tile(this, R.drawable.ic_bolt, "▶ Bắt đầu tự đá", "Bật chế độ máy tự đá trong game trước, rồi bấm đây", false) { toggleAuto() }
+        ai.addView(autoTile)
+        body.addView(ai)
+
         body.addView(Ui.header(this, "Chia sẻ bộ phím"))
         val share = Ui.card(this)
         share.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xuất bộ phím", "Gửi mã cho bạn bè hoặc lưu lại để đổi máy", true) {
@@ -136,9 +159,43 @@ class GameActivity : Activity() {
 
     companion object { private const val PICK_IMG = 41 }
 
+    private lateinit var autoTile: android.view.View
+    private var autoOn = false
+
+    private fun setAutoTitle(t: String, sub: String) {
+        ((autoTile as android.view.ViewGroup).getChildAt(1) as android.view.ViewGroup).let {
+            (it.getChildAt(0) as TextView).text = t; (it.getChildAt(1) as TextView).text = sub
+        }
+    }
+
+    private fun toggleAuto() {
+        val s = Bridge.svc ?: run { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
+        if (autoOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; runOnUiThread { autoOn = false; refreshAuto(r) } }; return }
+        val pts = ConfigStore.load(this).optJSONArray("autoTaps")
+        if (pts == null || pts.length() == 0) { Toast.makeText(this, "Thêm ít nhất 1 điểm bấm trước", Toast.LENGTH_LONG).show(); return }
+        val f = EditText(this).apply { setText("5"); inputType = android.text.InputType.TYPE_CLASS_NUMBER; setSelectAllOnFocus(true) }
+        AlertDialog.Builder(this).setTitle("Đá bao nhiêu trận?").setView(f)
+            .setPositiveButton("Bắt đầu") { _, _ ->
+                val n = f.text.toString().toIntOrNull()?.coerceIn(1, 99) ?: 5
+                val json = org.json.JSONObject().put("matches", n).put("points", pts).toString()
+                thread {
+                    val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
+                    runOnUiThread { autoOn = r.startsWith("Đang"); refreshAuto(r) }
+                }
+            }.setNegativeButton("Hủy", null).show()
+    }
+
+    private fun refreshAuto(status: String) {
+        if (autoOn) setAutoTitle("■ Dừng tự đá", status) else setAutoTitle("▶ Bắt đầu tự đá", status.ifEmpty { "Bật chế độ máy tự đá trong game trước, rồi bấm đây" })
+    }
+
     override fun onResume() {
         super.onResume()
         Bridge.resumeAfterEdit(this)
+        Bridge.svc?.let { sv -> thread {
+            val st = try { sv.auto("status") } catch (_: Throwable) { "" }
+            runOnUiThread { autoOn = st.startsWith("Đang"); refreshAuto(st.takeIf { it != "Đang tắt" } ?: "") }
+        } }
         val g = ConfigStore.activeGame(this)
         title.text = g.name
         val n = ConfigStore.actions(ConfigStore.load(this)).length()

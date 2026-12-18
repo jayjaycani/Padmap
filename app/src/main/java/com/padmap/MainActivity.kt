@@ -130,6 +130,9 @@ class MainActivity : Activity() {
         tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn nhanh", "Cách dùng PadMap trong 1 phút", true) {
             startActivity(Intent(this, IntroActivity::class.java))
         })
+        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn sử dụng", "Đầy đủ từng tính năng, có phần chi tiết", true) {
+            startActivity(Intent(this, GuideActivity::class.java))
+        })
         tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
             call { it.listDevices() }
         })

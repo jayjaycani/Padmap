@@ -14,4 +14,6 @@ interface IMapperService {
     String status() = 6;
     /** Giá trị cần trái vài giây gần nhất (CSV). */
     String trace() = 7;
+    /** Đá AI: "start <json>" / "stop" / "status" / "sample fx fy" / "hide <tên>" / "show". */
+    String auto(String cmd) = 8;
 }
