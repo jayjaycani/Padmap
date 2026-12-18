@@ -22,13 +22,14 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
 Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Cách làm việc
+- Ý tưởng / vấn đề Claude tự nghĩ ra: chỉ GỢI Ý cho người dùng, không tự ghi vào "Chờ sửa", không tự sửa. Người dùng duyệt mới ghi.
 - Không gửi lại file/tài liệu cho người dùng. Người dùng báo "ok phần N" → tự nhắc bước tiếp theo.
 - Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Nút ✎ kiểu bong bóng chat Messenger (video 1000044582): kéo thì hiện vòng ✕ mảnh, trong suốt phía dưới; tới gần thì ✕ phóng to và nút bị hút (nam châm) vào giữa ✕; thả → nút thu nhỏ biến mất có hiệu ứng. Thả chỗ khác → nút tự trượt dính vào mép trái/phải màn hình.
 - Ảnh trò: thêm lựa chọn rõ ràng "Về ảnh mặc định" (icon eFootball / chữ cái), không giấu trong thao tác giữ lâu.
-- Nút ✎ nổi đè lên chính màn hình PadMap (che logo): ẩn nút ✎ khi đang mở app PadMap, chỉ hiện trên game.
 - [ƯU TIÊN 1] JOYSTICK build-42 chưa đạt (video 1000044575): vẫn trôi khi buông; thêm lỗi mới: cần bật về giữa bị nảy/lắc qua lại, ngón ảo (chế độ "đi theo cần" mới) bám theo cú nảy nên hướng chạy bị lắc. Hướng sửa: (a) khi phát hiện buông nhanh thì NHẤC ngón ngay và bỏ qua cần cho tới khi cần đứng yên ở giữa (~50–80ms dưới vùng chết) — không bám theo cú nảy; (b) phân biệt đảo hướng thật: sau khi buông mà trong ~40ms cần bị đẩy mạnh (>0.6) sang hướng khác và giữ ở đó thì mới chạm lại; (c) làm thêm "ghi lại cần trái" (lưu giá trị thô 2 giây quanh lúc buông) để người dùng gửi, đo đúng kiểu nảy của GameSir rồi chỉnh số. Tạm thời: bảo người dùng kéo "Dừng gọn khi buông" về 0% để về như cũ.
 - LỖI (video 1000044574): bấm Mặc định (hộp 2 mức) là áp + LƯU luôn; bấm Hủy vẫn không bỏ được. Phải: chỉ áp tạm trên màn chỉnh, Lưu mới lưu, Hủy là bỏ hết. Kiểm tra setPos / draft / reload có ghi thẳng cấu hình không.
 - Hộp Mặc định: bỏ nút "Thôi" to; thay bằng chữ nhỏ màu đỏ, gạch chân, ở góc dưới (vd "Không đổi gì, quay lại"), đủ lớn để bấm. Áp dụng kiểu này cho các hộp xác nhận khác của màn chỉnh.
