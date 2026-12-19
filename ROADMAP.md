@@ -28,14 +28,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Đá AI – nút "Enter" (ảnh 1000044663): sự kiện chưa đá trận nào có nút Enter thay cho Continue → PadMap không nhận, đứng im. Đồng thời sau khi vuốt, thẻ không nằm đúng ô đã đo (thẻ có tích lệch sang trái, thẻ mới ở bên phải) → cả quy tắc tích lẫn Continue đều trượt. Sửa: thêm mẫu Enter; dò Continue/Enter khắp chiều ngang; với mỗi nút tìm được, kiểm tra góc trên phải của thẻ đó có tích không → bấm nút đầu tiên (từ trái) mà thẻ chưa có tích; không còn nút nào hợp lệ mà có tích → vuốt sang.
-- Đá AI – bảng thông báo nút OK nền xanh nhạt (ảnh 1000044667 "Using Exclusive Game Plan"; thua AI có bảng "Lost"… cũng OK): mẫu OK hiện là nút trắng → không khớp nền xanh nhạt. Sửa: so mẫu chữ OK theo kiểu bỏ màu nền (norm), dò cả màn theo chiều dọc như hiện tại.
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-54: bộ nhận diện mới – mẫu tính theo chiều cao màn (không méo trên tablet/màn khác tỉ lệ), dò thô trên ảnh thu nhỏ cả vùng rộng rồi so kỹ; Continue/Enter: bấm nút đầu tiên (từ trái) mà thẻ chưa có tích (tích ở góc trên phải, +0,192H/−0,634H); Back nhận bằng hình (dự phòng vị trí cũ); OK so phần chữ bỏ màu nền (trắng/xanh nhạt). Đã chạy thử chính code Kotlin trên 16 ảnh thật: đúng hết, 50–300ms/ảnh trên máy tính. Chưa thử tablet thật.
 - build-52: bản eFootball trong Thư mục bảo mật không bấm To Match vì nút lệch 2–3px so với mẫu (mẫu chữ lưới 36x6 rất nhạy lệch) → cho To Match/Next/Tap to Close/Replay dò lệch ±0,4% ngang, ±0,6% dọc; To Match/Next ngưỡng 8 (thử: đúng ≤3,3, nhầm ≥15).
 - build-51: dò rời game theo app đang focus (mFocusedApp), bỏ qua thanh quay màn/bàn phím; kéo thông báo/khóa màn vẫn tính rời game. Báo "màn đen" nếu không chụp được màn game. Nhật ký ghi rõ bước trước To Match. Bật thủ công: bấm Tiếp tục thì bắt đầu lại từ đầu (To Match đầu tiên → Back ra danh sách).
 - build-50: dò app đang dùng theo cửa sổ focus (tắt/khóa màn = rời game; nút AI ẩn ngay khi tắt màn, chỉ hiện khi xác nhận trong game); Tap to Close bấm vào chữ + bước bấm X bảng thông tin; nút tròn kiểu cũ (AI / 2 sọc trắng khi tạm dừng, menu ▶ / 2 sọc / ■ Dừng hẳn / Đóng); "Bật thủ công" cho nhiều acc (bấm Tiếp tục trong game nào thì theo dõi game đó).
