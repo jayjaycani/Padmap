@@ -28,7 +28,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Đá AI: bật quay màn hình (thanh công cụ quay màn của Samsung) → PadMap tưởng rời game và tạm dừng. Do dò theo mCurrentFocus: thanh quay màn / bàn phím / cửa sổ nổi lấy focus. Sửa: dùng mFocusedApp (app đang focus, bỏ qua cửa sổ nổi) + màn tắt; chỉ coi là rời game khi mFocusedApp khác game, hoặc mCurrentFocus là NotificationShade/Keyguard (kéo thanh thông báo, màn khóa).
+- Đá AI – bản eFootball trong Thư mục bảo mật (Samsung Secure Folder, chế độ thủ công): vào Continue xong không bấm To Match. Chưa rõ nguyên nhân (video 3,8s không thấy). Nghi: (a) Thư mục bảo mật chặn chụp màn → PadMap thấy màn đen; (b) Continue do người dùng tự bấm nên PadMap hiểu To Match là "vừa đá xong" → bấm Back; (c) màn sau Continue khác (popup lần đầu vào sự kiện). Cần ảnh chụp màn lúc kẹt + nhật ký (Bấm thử tay cầm → Chi tiết kỹ thuật → Nhật ký phần chạy nền).
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
