@@ -31,6 +31,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 (trống)
 
 ## Gợi ý chờ người dùng duyệt
+- Đá AI gọn lại: mục chính chỉ còn Giấu tay cầm + Bắt đầu tự đá (kèm trạng thái) + "Tùy chỉnh nâng cao ›" (màn riêng). Trong đó bỏ Nhận dễ/khắt khe, bỏ Đưa lên, chữ dễ hiểu, mỗi quy tắc 1 công tắc + Đổi tên/Xóa.
+- Đá AI nhiều sự kiện (TBN 2 trận, Anh 2, C1 4): sau mỗi trận ra ngoài danh sách để kiểm tra tích xanh. Thấy To Match mà không phải vừa bấm Continue/Next (<60s) thì bấm Back ra danh sách → có tích thì vuốt, chưa thì Continue. Dự phòng: cho nhập số trận từng sự kiện theo thứ tự. Cần video màn sau trận (game quay về đâu).
 - Nút dừng tự đá ngay trên bong bóng ✎ (đang phải vào app mới dừng được).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
