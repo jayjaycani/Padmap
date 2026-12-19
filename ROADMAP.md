@@ -28,17 +28,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Đá AI – màn sau trận (video 1000044623, ảnh ở /home/claude/gen/post*.png). Thứ tự: Full Time thống kê → Next; màn kết quả đỏ (Stats/Player Ratings) → Next; nền đỏ → Next; Campaign hub (Details + Next) → Next; tím "Campaign Hub Reward / Event Reward … Tap to Close" → chạm giữa; popup "Event Points Acquired" nút OK trắng giữa → OK; màn sự kiện To Match → Back → danh sách → Continue (đã chạy).
-  Cách làm: tách To Match và Next thành 2 quy tắc (mẫu vùng chữ để phân biệt). Next: luôn bấm. To Match: giữ logic Back sau trận. Thêm "Tap to Close" (mẫu chữ, chạm giữa) và "OK" (nút trắng, cho dò theo cả chiều dọc). Đều là giao diện chung của eFootball nên đổi sự kiện vẫn chạy.
-- Đá AI – hết hiệp (video 1000044618): màn thống kê "Half Time" có nút Next góc dưới phải (cùng chỗ To Match) nhưng PadMap không bấm (đang hiểu nhầm là "vừa đá xong" → bấm Back vào chỗ trống). Thêm quy tắc nhận màn thống kê (cột chữ Possession/Shots… giữa màn, ảnh lưu ở /home/claude/gen/halftime.png) → bấm Next, đặt trước quy tắc To Match. Chắc dùng được cả màn Full Time. Chưa biết màn sau trận.
-- Nút AI nổi trông "AI"/nghiệp dư: làm lại kiểu chuyên nghiệp – viên nhỏ tối mờ, icon ▶/⏸ + "2/5", tự thụt mép như ✎; menu gọn dạng hàng icon (Tạm dừng/Tiếp tục, Dừng), bỏ chữ "AI" xanh lá và nút "Đóng" (chạm ra ngoài là đóng).
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
-- Bỏ hỏi số trận khi Bắt đầu: mặc định đá tới khi hết sự kiện (vuốt liên tiếp ~8 lần mà toàn thẻ có tích → tự dừng, báo "Đã xong hết sự kiện"). Giới hạn số trận chuyển vào Tùy chỉnh nâng cao (mặc định: không giới hạn).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-48: màn sau trận (Next hết hiệp/hết trận/kết quả, Tap to Close, OK), tách Next ≠ To Match, tự dừng khi vuốt 8 lần liền toàn thẻ có tích, bỏ hỏi số trận (giới hạn trong Tùy chỉnh nâng cao), viên "Tự đá" mới. Người dùng xác nhận (build-47): Back → xem tích → Continue → vào trận chạy được.
 - build-47: Đá AI gọn (Bắt đầu / Giấu tay cầm / Tùy chỉnh nâng cao ›). Sau trận thấy To Match mà không vừa bấm Continue/Next (<90s) → bấm Back ra danh sách kiểm tra tích. Nút AI nổi (tạm dừng/tiếp tục/dừng), rời game tự tạm dừng + ẩn, vào lại chạy tiếp. Bắt đầu tự mở game. Không cần tay cầm. Chưa biết: sau trận game về đâu, tích có hiện ngay không.
 - build-46: tự đá theo quy tắc so mẫu ảnh. Bộ eFootball có sẵn: tích xanh → vuốt sang thẻ sau; Continue thẻ đầu; nút xanh góc dưới phải (To Match/Next, đếm trận, 1 lần/2 phút); Replay → chạm liên tục. Người dùng tự thêm (khoanh vùng + chọn chạm/chạm liên tục/vuốt), bật/tắt, đổi tên, đếm trận, nới/siết, đưa lên, xóa, về bộ có sẵn. Mẫu lấy từ video 2340x1080, máy tỉ lệ khác có thể phải khoanh lại.
 - build-45: joystick mới (nhấc ngón khi buông nhanh, bỏ qua nảy) + "Gửi dữ liệu cần trái"; layout theo D-pad (tạo bằng Sao chép/Mới tinh, chuyển cấu hình cũ); "Áp dụng thay đổi cho cả"; Back hỏi Lưu/Bỏ; Mặc định rồi Hủy; nút ✎ bong bóng; Về ảnh mặc định; RT phạt góc trong Cố định; Hướng dẫn sử dụng; Đá AI (giấu tay cầm, tự bấm qua màn hết trận).
