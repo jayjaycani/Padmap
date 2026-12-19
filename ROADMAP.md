@@ -28,6 +28,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Quản lý layout ở màn "Bố trí nút" (trong app, ảnh 1000044685/87): hiện chỉ có chip ↑ Đá thường / → Phạt góc / ↓ Penalty để lọc. Cần đủ như màn chỉnh nổi: hiện cả 4 hướng D‑pad (↑ ← → ↓), hướng trống là "+ Tạo layout" (Sao chép từ layout nào / Mới tinh); bấm giữ hoặc ⋯ trên chip: Đổi tên, Đổi hướng D‑pad (vd ↑ chuyển sang →, nếu hướng đó đã có thì đổi chỗ), Sao chép sang hướng khác, Xóa. Khi sửa tổ hợp một thao tác cũng có "Áp dụng cho cả layout…" như màn nổi. Màn nổi trong game vẫn giữ các chức năng này (để thêm nút / chỉnh biên độ nhanh khi đang chơi).
 - Nút ✎ nổi (video 1000044683): ở màn dọc (trong PadMap) thì hiện, sang game màn ngang thì lúc có lúc mất. Nghi: vị trí lưu theo toạ độ màn dọc + thu vào mép (tuck nửa ngoài màn) → sang ngang bị đẩy ra hẳn ngoài màn / sau tai thỏ. Sửa: lưu vị trí theo tỉ lệ + cạnh (trái/phải), khi xoay màn đặt lại cho nằm trong màn; tuck không bao giờ quá nửa nút; khi màn chỉnh đóng thì hiện lại ✎ chắc chắn.
 - Nút Lưu bị mất (video 1000044684): sau "Mặc định → Toàn bộ như mới cài" (bớt Layout 4) hoặc đổi layout, thanh trên cùng hẹp lại theo hàng chip layout → nút Lưu bên phải bị cắt mất. Sửa: thanh trên tự rộng theo hàng nút (+Nút, Mặc định, Hủy, Lưu) – không phụ thuộc hàng chip; hàng chip dài thì cuộn ngang.
 - HƯỚNG DẪN cho người mới tinh (người dùng thấy hiện tại quá sơ sài):
