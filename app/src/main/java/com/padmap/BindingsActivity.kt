@@ -44,13 +44,15 @@ class BindingsActivity : Activity() {
         root.addView(scroll, Ui.lp(h = 0, weight = 1f, top = Ui.dp(this, 8f)))
 
         val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bottom.addView(Ui.button(this, "Mặc định") { confirmReset() }, Ui.lp(w = 0, weight = 1f))
+        bottom.addView(Ui.button(this, "Mặc định") { confirmReset() }.apply { tag = "c:reset" }, Ui.lp(w = 0, weight = 1f))
         bottom.addView(LinearLayout(this), Ui.lp(w = Ui.dp(this, 10f)))
-        bottom.addView(Ui.button(this, "+ Thêm thao tác", primary = true) { addCustom() }, Ui.lp(w = 0, weight = 1f))
+        bottom.addView(Ui.button(this, "+ Thêm thao tác", primary = true) { addCustom() }.apply { tag = "c:add" }, Ui.lp(w = 0, weight = 1f))
         root.addView(bottom, Ui.lp(top = Ui.dp(this, 10f)))
 
         setContentView(root)
         render()
+        Coach.auto(this, "bind", coachSteps())
+        Coach.helpButton(this, "bind") { coachSteps() }
     }
 
     private fun save() = ConfigStore.save(this, cfg)
@@ -64,7 +66,7 @@ class BindingsActivity : Activity() {
         list.removeAllViews()
         val lays = ConfigStore.layoutList(cfg)
         if (showLayout == null || lays.none { it.getString("id") == showLayout }) showLayout = lays.firstOrNull()?.getString("id")
-        list.addView(dpadCard(lays), Ui.lp(top = Ui.dp(this, 8f)))
+        list.addView(dpadCard(lays).apply { tag = "c:dpad" }, Ui.lp(top = Ui.dp(this, 8f)))
         val acts = ConfigStore.actions(cfg)
         val groups = LinkedHashMap<String, MutableList<JSONObject>>()
         for (i in 0 until acts.length()) {
@@ -73,9 +75,11 @@ class BindingsActivity : Activity() {
             if (showLayout != null && m != "all" && m != showLayout) continue
             groups.getOrPut(a.optString("group", "Khác")) { ArrayList() }.add(a)
         }
+        var firstCard = true
         for ((g, items) in groups) {
             list.addView(Ui.header(this, g))
             val card = Ui.card(this)
+            if (firstCard) { card.tag = "c:acts"; firstCard = false }
             items.forEachIndexed { i, a -> card.addView(row(a, i < items.size - 1)) }
             list.addView(card)
         }
@@ -98,6 +102,13 @@ class BindingsActivity : Activity() {
             list.addView(Ui.text(this, "Trò này chưa có thao tác nào. Bấm \"+ Thêm thao tác\" để tạo nút chạm, vuốt hoặc giữ.",
                 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) }, 0)
     }
+
+    private fun coachSteps() = listOf(
+        Coach.Step("c:dpad", "Layout theo D‑pad", "Mỗi hướng D‑pad là một bộ nút riêng (layout), vd ↑ Đá thường, → Phạt góc, ↓ Penalty. Trong game bấm D‑pad để đổi.\n• Chạm ô để xem nút của layout đó.\n• Chạm lần nữa hoặc giữ: Đổi tên, Đổi hướng (đổi chỗ với layout khác), Sao chép sang hướng khác, Xóa.\n• Ô \"+ Tạo\": tạo layout mới, sao chép từ layout có sẵn hoặc mới tinh."),
+        Coach.Step("c:acts", "Thao tác và nút", "Mỗi dòng là một thao tác (chạm, vuốt lên/xuống/trái/phải…). Bấm vào để:\n• Gán nút: bấm thật trên tay cầm. Giữ nút phụ (RB, LB…) rồi bấm nút chính để gán tổ hợp như RB + A.\n• Một thao tác gán được nhiều tổ hợp (\"A hoặc LB\").\n• Áp dụng thay đổi cho cả layout khác có cùng nút."),
+        Coach.Step("c:add", "Thêm thao tác", "Tạo nút mới cho game: chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, hoặc nhấn giữ. Sau đó vào \"Chỉnh vị trí\" để đặt chỗ chạm trên game."),
+        Coach.Step("c:reset", "Mặc định", "Đưa toàn bộ nút về như ban đầu (có hỏi lại trước khi làm)."),
+    )
 
     // ---------- Layout theo D-pad ----------
 

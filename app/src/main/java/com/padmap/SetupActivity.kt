@@ -59,7 +59,17 @@ class SetupActivity : Activity() {
                 "Kích hoạt xong có thể tắt Gỡ lỗi không dây.",
             "Kích hoạt ngay", primary = true) { activate() })
 
+        body.getChildAt(3)?.tag = "c:s1"; body.getChildAt(4)?.tag = "c:s2"; s3.tag = "c:s3"; body.getChildAt(body.childCount - 1)?.tag = "c:s4"
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        val steps = listOf(
+            Coach.Step(null, "Kích hoạt PadMap (làm 1 lần)", "Để PadMap chạm thay bạn, Android cần cấp quyền qua \"Gỡ lỗi không dây\". Không cần máy tính, không cần root. Làm lần lượt 4 bước dưới đây."),
+            Coach.Step("c:s1", "Bước 1", "Mở Thông tin điện thoại → Thông tin phần mềm → chạm 7 lần vào \"Số hiệu bản tạo\" cho tới khi báo đã bật chế độ nhà phát triển."),
+            Coach.Step("c:s2", "Bước 2", "Vào Tùy chọn nhà phát triển → bật \"Gỡ lỗi không dây\" → Cho phép. Máy phải đang bật Wi‑Fi (không cần có mạng)."),
+            Coach.Step("c:s3", "Bước 3 – Ghép nối", "Bấm \"Bắt đầu ghép nối\" → trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã\" → kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap, gõ 6 số đang hiện. Chỉ làm lần đầu."),
+            Coach.Step("c:s4", "Bước 4 – Kích hoạt", "Bấm \"Kích hoạt ngay\". Những lần sau (vd sau khi khởi động lại máy) PadMap tự kích hoạt, hoặc chỉ cần bật Gỡ lỗi không dây rồi bấm nút này."),
+        )
+        Coach.auto(this, "setup", steps)
+        Coach.helpButton(this, "setup") { steps }
         if (Build.VERSION.SDK_INT < 30)
             setStatus("Máy Android 10 trở xuống không có Gỡ lỗi không dây. Hãy dùng Shizuku ở mục Công cụ.")
     }

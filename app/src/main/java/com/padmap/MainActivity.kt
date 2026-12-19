@@ -108,6 +108,7 @@ class MainActivity : Activity() {
         card.addView(wifiBtn)
         mainBtn = Ui.button(this, "", primary = true) { onMain() }.apply { minHeight = Ui.dp(context, 54f); textSize = 17f }
         card.addView(mainBtn)
+        card.tag = "c:status"; mainBtn.tag = "c:mainbtn"
         body.addView(card, Ui.lp(top = Ui.dp(this, 18f)))
 
         updateBox = Ui.card(this).apply { visibility = View.GONE }
@@ -115,12 +116,12 @@ class MainActivity : Activity() {
 
         // ---- Trò chơi ----
         body.addView(Ui.header(this, "Trò chơi"))
-        gamesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        gamesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "c:games" }
         body.addView(gamesBox)
 
         // ---- Công cụ ----
         body.addView(Ui.header(this, "Công cụ"))
-        val tools = Ui.card(this)
+        val tools = Ui.card(this).apply { tag = "c:tools" }
         tools.addView(tile(R.drawable.ic_bolt, "Hướng dẫn kích hoạt", "Gỡ lỗi không dây · ghép nối lần đầu", true) {
             startActivity(Intent(this, SetupActivity::class.java))
         })
@@ -130,9 +131,9 @@ class MainActivity : Activity() {
         tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn nhanh", "Cách dùng PadMap trong 1 phút", true) {
             startActivity(Intent(this, IntroActivity::class.java))
         })
-        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn sử dụng", "Đầy đủ từng tính năng, có phần chi tiết", true) {
+        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn sử dụng", "Đầy đủ từng tính năng, xem lại hướng dẫn từng bước", true) {
             startActivity(Intent(this, GuideActivity::class.java))
-        })
+        }.apply { tag = "c:guide" })
         tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
             call { it.listDevices() }
         })
@@ -148,7 +149,18 @@ class MainActivity : Activity() {
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
         refresh(null)
+        Coach.auto(this, "main", coachSteps())
+        Coach.helpButton(this, "main") { coachSteps() }
     }
+
+    private fun coachSteps() = listOf(
+        Coach.Step(null, "Chào mừng đến PadMap 👋", "PadMap biến tay cầm thành thao tác chạm trên màn hình, để chơi game cảm ứng (vd eFootball) bằng tay cầm.\n\nMình sẽ chỉ nhanh từng phần. Bấm Tiếp để xem, hoặc Bỏ qua."),
+        Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Chấm xanh: đang chạy.\n• Vàng: chờ tay cầm.\n• Xám: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
+        Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (PadMap dẫn bạn bật Gỡ lỗi qua Wi‑Fi và ghép nối, làm 1 lần).\nTừ lần sau: bấm để bật / tắt map phím."),
+        Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
+        Coach.Step("c:tools", "Công cụ", "• Hướng dẫn kích hoạt: làm lại các bước kích hoạt.\n• Bấm thử tay cầm: xem từng nút có nhận không.\n• Hướng dẫn sử dụng: đọc chi tiết mọi tính năng."),
+        Coach.Step("c:guide", "Quên cách dùng?", "Vào Hướng dẫn sử dụng để đọc lại, hoặc bấm \"Xem lại hướng dẫn từ đầu\" để mọi màn hiện lại hướng dẫn như mới cài.\nMỗi màn cũng có nút ? ở góc trên phải."),
+    )
 
     private fun tile(icon: Int, title: String, sub: String, divider: Boolean, onClick: () -> Unit) =
         tile(this, icon, title, sub, divider, onClick)

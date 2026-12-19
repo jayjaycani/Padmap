@@ -712,18 +712,19 @@ class LayoutEditor(private val ctx: Context) {
             else "${ConfigStore.activeGame(ctx).name}: kéo để đặt · chạm để chỉnh", 13f).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
             Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(ctx, 10f) })
-        fun barBtn(t: String, primary: Boolean = false, f: () -> Unit) =
-            bar.addView(Ui.button(ctx, t, primary, f).apply { minHeight = Ui.dp(ctx, 40f); textSize = 14f },
+        fun barBtn(t: String, primary: Boolean = false, tagName: String? = null, f: () -> Unit) =
+            bar.addView(Ui.button(ctx, t, primary, f).apply { minHeight = Ui.dp(ctx, 40f); textSize = 14f; tag = tagName },
                 Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
         if (!portrait) {
-            barBtn("+ Nút") { addPoint() }
-            barBtn("Mặc định") { askResetAll() }
+            barBtn("?") { Coach.show(root, "editor", editorCoach(sw, sh, dot)) }
+            barBtn("+ Nút", tagName = "c:addpt") { addPoint() }
+            barBtn("Mặc định", tagName = "c:ereset") { askResetAll() }
         }
         barBtn("Hủy") { draft = null; close(false) }
-        if (!portrait) barBtn("Lưu", true) { close(true) }
+        if (!portrait) barBtn("Lưu", true, "c:save") { close(true) }
         top.addView(bar)
         if (!portrait) {
-            tabsBox = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            tabsBox = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; tag = "c:tabs" }
             top.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tabsBox) },
                 Ui.lp(w = FrameLayout.LayoutParams.MATCH_PARENT, top = Ui.dp(ctx, 6f)))
         } else tabsBox = LinearLayout(ctx)
@@ -742,6 +743,26 @@ class LayoutEditor(private val ctx: Context) {
         val lp = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true, focusable = true)
         runCatching { wm.addView(root, lp) }.onSuccess { editor = root; root.requestFocus() }
         refresh()
+        if (!portrait) Coach.autoIn(root, "editor", editorCoach(sw, sh, dot))
+    }
+
+    /** Hướng dẫn từng bước của màn chỉnh nổi. */
+    private fun editorCoach(sw: Int, sh: Int, dot: Float): List<Coach.Step> {
+        val k = pts.firstOrNull { it.key == "pass" }?.key ?: pts.firstOrNull()?.key
+        val ptRect: (() -> android.graphics.RectF?)? = k?.let { key -> {
+            val r = dot * 1.9f
+            android.graphics.RectF(fx(key) * sw - r, fy(key) * sh - r, fx(key) * sw + r, fy(key) * sh + r)
+        } }
+        return listOf(
+            Coach.Step(null, "Màn chỉnh nút trên game", "Mỗi chấm cam là một chỗ PadMap sẽ chạm thay bạn. Đặt chấm đúng lên nút của game là tay cầm điều khiển được nút đó."),
+            Coach.Step(null, "Kéo để đặt", "Giữ một chấm và kéo tới đúng nút trên màn game (vd chấm Chuyền lên nút Pass). Mũi tên quanh chấm là hướng vuốt.", ptRect),
+            Coach.Step(null, "Chạm để chỉnh", "Chạm vào chấm để mở bảng chỉnh:\n• Gán nút / tổ hợp, thêm hướng vuốt cho cùng chấm.\n• Độ nhạy riêng, cỡ vòng tròn, ↺ về mặc định.\n• Áp dụng thay đổi cho cả layout khác.\n• Giữ dòng tiêu đề ⠿ để kéo bảng đi chỗ khác. Đang kéo chấm thì bảng tự mờ.\n• 2 ngón chụm / kéo ra: co giãn biên độ của chấm đang chọn.", ptRect),
+            Coach.Step("c:tabs", "Layout (D‑pad)", "Mỗi hướng D‑pad là một bộ nút riêng (vd Đá thường, Phạt góc, Penalty). Chạm để chuyển, chạm lại layout đang chọn để đổi tên / đổi nút D‑pad / xóa. \"+ Layout\" để tạo mới (sao chép hoặc mới tinh)."),
+            Coach.Step("c:addpt", "+ Nút", "Thêm một điểm chạm mới, rồi gán nút cho nó."),
+            Coach.Step("c:ereset", "Mặc định", "Đưa vị trí và thông số về mặc định, hoặc toàn bộ như mới cài. Chưa lưu cho tới khi bấm Lưu."),
+            Coach.Step("c:save", "Lưu", "Lưu và quay lại chơi. Bấm Hủy hoặc phím Back thì PadMap hỏi lưu hay bỏ thay đổi."),
+            Coach.Step(null, "Nút ✎ nổi", "Khi đang chơi, bấm nút ✎ để mở lại màn này. Kéo ✎ vào vòng ✕ ở dưới để ẩn. Chấm nhỏ trên ✎: xanh = đang chạy, vàng = chờ tay cầm, xám = tắt.\nBấm ? trên thanh này để xem lại hướng dẫn."),
+        )
     }
 
     /** Đóng màn chỉnh mà không mất gì: giữ bản đang chỉnh để mở lại. Gọi từ Back, xoay dọc, tắt màn hình, thông báo. */

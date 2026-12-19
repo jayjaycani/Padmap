@@ -43,7 +43,7 @@ class GameActivity : Activity() {
         body.addView(head)
 
         body.addView(Ui.header(this, "Thiết lập"))
-        val tiles = Ui.card(this)
+        val tiles = Ui.card(this).apply { tag = "c:setup" }
         tiles.addView(MainActivity.tile(this, R.drawable.ic_pad, "Bố trí nút", "Tạo nút mới, gán tổ hợp, đổi tên", true) { openBindings() })
         tiles.addView(MainActivity.tile(this, R.drawable.ic_move, "Chỉnh vị trí & thông số",
             "Đặt điểm chạm và chỉnh độ nhạy ngay trên game", true) { openLayoutEditor() })
@@ -54,7 +54,7 @@ class GameActivity : Activity() {
 
         // Game trên máy: icon thật + mở thẳng game
         body.addView(Ui.header(this, "Game trên máy"))
-        val app = Ui.card(this)
+        val app = Ui.card(this).apply { tag = "c:app" }
         val id = ConfigStore.activeId(this)
         val pkg = GameApps.pkgOf(this, id)
         if (pkg != null && GameApps.installed(this, pkg)) app.addView(MainActivity.tile(this, R.drawable.ic_bolt, "▶ Chơi ngay",
@@ -81,12 +81,12 @@ class GameActivity : Activity() {
 
         // ---- Đá AI ----
         body.addView(Ui.header(this, "Đá AI"))
-        aiBox = Ui.card(this)
+        aiBox = Ui.card(this).apply { tag = "c:ai" }
         body.addView(aiBox)
         buildAi()
 
         body.addView(Ui.header(this, "Chia sẻ bộ phím"))
-        val share = Ui.card(this)
+        val share = Ui.card(this).apply { tag = "c:share" }
         share.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xuất bộ phím", "Gửi mã cho bạn bè hoặc lưu lại để đổi máy", true) {
             val code = Share.export(this)
             startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -104,7 +104,7 @@ class GameActivity : Activity() {
         body.addView(share)
 
         body.addView(Ui.header(this, "Màn hình"))
-        val fit = Ui.card(this)
+        val fit = Ui.card(this).apply { tag = "c:fit" }
         val b = Fit.bucketName(ConfigStore.bucketNow(this))
         val on = ConfigStore.autoFit(this)
         fit.addView(MainActivity.tile(this, R.drawable.ic_move,
@@ -127,7 +127,18 @@ class GameActivity : Activity() {
             .apply { setPadding(0, Ui.dp(context, 16f), 0, 0) })
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        Coach.auto(this, "game", coachSteps())
+        Coach.helpButton(this, "game") { coachSteps() }
     }
+
+    private fun coachSteps() = listOf(
+        Coach.Step(null, "Trang của trò chơi", "Mọi thứ của riêng trò này nằm ở đây: nút, vị trí, độ nhạy, đá AI, chia sẻ bộ phím."),
+        Coach.Step("c:setup", "Thiết lập nút", "• Bố trí nút: danh sách thao tác, gán nút / tổ hợp (vd RB + A), tạo và quản lý layout theo D‑pad.\n• Chỉnh vị trí & thông số: mở game rồi kéo các chấm tới đúng nút trên màn game, chỉnh biên độ ngay trên game.\n• Độ nhạy chung: tốc độ vuốt, độ nhạy cần trái… cho mọi nút."),
+        Coach.Step("c:app", "Game trên máy", "• Chọn game đã cài: để ▶ Chơi mở thẳng game và lấy icon thật.\n• ▶ Chơi ngay: bật map phím rồi mở game.\n• Đổi ảnh: chọn ảnh riêng cho thẻ trò chơi."),
+        Coach.Step("c:ai", "Đá AI", "• Bắt đầu tự đá: PadMap mở game và tự bấm qua mọi màn giữa các trận (Continue, To Match, Next, nhận thưởng, bỏ qua Replay), đá tới khi xong hết sự kiện.\n• Bật thủ công: cho máy có nhiều bản eFootball — tự vào game rồi bấm Tiếp tục trên nút AI.\n• Nút AI nổi trong game: Tạm dừng / Tiếp tục / Dừng hẳn.\n• Tùy chỉnh nâng cao: bật tắt từng bước, tự thêm bước."),
+        Coach.Step("c:share", "Chia sẻ bộ phím", "Xuất ra một đoạn mã để gửi bạn bè hoặc lưu khi đổi máy. Nhập mã của người khác để dùng bộ phím của họ."),
+        Coach.Step("c:fit", "Tự canh theo màn hình", "Bật thì vị trí nút tự quy đổi khi dùng bộ phím trên máy khác cỡ (điện thoại ↔ tablet)."),
+    )
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {

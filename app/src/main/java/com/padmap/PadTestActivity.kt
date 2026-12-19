@@ -40,7 +40,7 @@ class PadTestActivity : Activity() {
         body.addView(Ui.title(this, "Bấm thử tay cầm"))
         status = Ui.text(this, "", 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 12f)) }
         body.addView(status)
-        val card = Ui.card(this).apply { val p = Ui.dp(context, 12f); setPadding(p, p, p, p) }
+        val card = Ui.card(this).apply { val p = Ui.dp(context, 12f); setPadding(p, p, p, p); tag = "c:keys" }
         names.chunked(4).forEach { row ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for ((k, label) in row) {
@@ -54,12 +54,12 @@ class PadTestActivity : Activity() {
             card.addView(r)
         }
         body.addView(card)
-        sticks = StickView()
+        sticks = StickView().apply { tag = "c:sticks" }
         body.addView(sticks, Ui.lp(h = Ui.dp(this, 150f), top = Ui.dp(this, 12f)))
         body.addView(Ui.text(this, "Nút sáng cam khi bấm. Bấm sai nút (vd bấm A mà B sáng) hoặc không sáng gì: chuyển tay cầm sang chế độ Android / X-input (GameSir: xem hướng dẫn tổ hợp nút bật nguồn của tay cầm).",
             13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) })
         // Chi tiết kỹ thuật (trước là "Xem mã nút" ở màn chính)
-        body.addView(Ui.header(this, "Chi tiết kỹ thuật"))
+        body.addView(Ui.header(this, "Chi tiết kỹ thuật").apply { tag = "c:tech" })
         val tech = Ui.card(this)
         tech.addView(MainActivity.tile(this, R.drawable.ic_tool, "Gửi dữ liệu cần trái",
             "Vào trận rê rồi buông cần vài lần, quay lại bấm đây để gửi cho người hỗ trợ", true) {
@@ -88,6 +88,13 @@ class PadTestActivity : Activity() {
         body.addView(tech)
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        val steps = listOf(
+            Coach.Step("c:keys", "Bấm thử từng nút", "Bấm nút nào trên tay cầm thì ô đó sáng cam. Không sáng hoặc sáng sai nút: chuyển tay cầm sang chế độ Android / X‑input."),
+            Coach.Step("c:sticks", "Hai cần analog", "Đẩy cần trái, cần phải: chấm di chuyển theo. Buông tay chấm phải về giữa."),
+            Coach.Step("c:tech", "Chi tiết kỹ thuật", "Dành khi cần hỗ trợ: \"Gửi dữ liệu cần trái\" (khi joystick bị trôi) và nhật ký phần chạy nền (khi đá AI hay kích hoạt lỗi)."),
+        )
+        Coach.auto(this, "padtest", steps)
+        Coach.helpButton(this, "padtest") { steps }
         updateStatus()
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(id: Int) = updateStatus()

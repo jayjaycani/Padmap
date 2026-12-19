@@ -35,10 +35,21 @@ class AutoRulesActivity : Activity() {
 
     override fun onResume() { super.onResume(); build() }
 
+    override fun onPostCreate(b: Bundle?) {
+        super.onPostCreate(b)
+        val steps = listOf(
+            Coach.Step(null, "Tùy chỉnh nâng cao", "Khi tự đá, PadMap chụp màn hình liên tục: thấy thứ nào trong danh sách thì làm việc của thứ đó. Thường không cần chỉnh gì."),
+            Coach.Step("c:rules", "Các bước tự bấm", "• Công tắc bên phải: bật / tắt từng bước.\n• Bấm vào tên: Đổi tên, dùng bước đó để đếm trận, Xóa.\nBước \"có sẵn\" do PadMap làm cho eFootball."),
+            Coach.Step("c:more", "Thêm và giới hạn", "• Giới hạn số trận: mặc định đá tới khi xong hết sự kiện.\n• + Thêm bước tự bấm: chọn việc (bấm, bấm liên tục, vuốt), mở game tới đúng màn, bấm \"📍 Khoanh vùng\" rồi kéo khung ôm sát thứ cần nhận ra.\n• Về mặc định: dùng lại bộ có sẵn."),
+        )
+        Coach.auto(this, "autorules", steps)
+        Coach.helpButton(this, "autorules") { steps }
+    }
+
     private fun build() {
         list.removeAllViews()
         val arr = AutoRules.load(this)
-        val card = Ui.card(this)
+        val card = Ui.card(this).apply { tag = "c:rules" }
         for (i in 0 until arr.length()) {
             val r = arr.getJSONObject(i)
             if (r.optBoolean("helper")) continue
@@ -63,7 +74,7 @@ class AutoRulesActivity : Activity() {
             card.addView(row)
         }
         list.addView(card)
-        val more = Ui.card(this)
+        val more = Ui.card(this).apply { tag = "c:more" }
         val limit = ConfigStore.load(this).optInt("autoLimit", 0)
         more.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Giới hạn số trận: " + if (limit > 0) "$limit trận" else "không giới hạn",
             "Mặc định đá tới khi xong hết sự kiện", true) {
