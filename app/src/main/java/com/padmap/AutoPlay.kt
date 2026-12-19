@@ -182,6 +182,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     private var lastT = 0L
 
     @Volatile private var manual = false
+    private var worker: Thread? = null
 
     /**
      * Gói của cửa sổ đang được dùng thật (mCurrentFocus). Màn tắt → "screen-off"; màn khóa → systemui.
