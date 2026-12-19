@@ -28,7 +28,11 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- TỰ ĐÁ AI theo quy tắc (video 1000044611, eFootball Tour Event). Đổi từ "1 điểm + 1 màu" sang danh sách quy tắc "thấy hình X ở vùng Y → làm Z" (so mẫu ảnh nhỏ, không so 1 điểm màu). Các quy tắc người dùng muốn:
+  (1) Màn danh sách sự kiện: thẻ ở ô đang chọn có tích xanh góc trên phải (đã xong) → tự vuốt sang thẻ tiếp, kiểm tra lại; thẻ chưa có tích → bấm Continue của thẻ đó. Tích chỉ có ở màn danh sách, vào trong sự kiện không còn → không ảnh hưởng.
+  (2) Trong sự kiện: bấm nút xanh biển góc dưới phải ("To Match", sau đó "Next" ở màn sân) — cùng chỗ, chỉ cần quy tắc "thấy nút xanh ở góc dưới phải → bấm".
+  (3) Trong trận: thấy khung "Replay" (nền xanh đậm, chữ vàng, góc trên trái) → chạm màn hình liên tục (~0,5s/lần, chỗ trống giữa sân) tới khi khung biến mất để bỏ qua replay.
+  (4) Màn sau trận (chưa có video) → cần người dùng quay thêm để biết bấm gì. Đếm trận nên dựa vào màn kết quả trận.
 
 ## Gợi ý chờ người dùng duyệt
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
