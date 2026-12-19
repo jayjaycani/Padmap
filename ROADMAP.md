@@ -28,16 +28,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Lỗi nhỏ Đá AI: tắt màn rồi mở lại (đang ở app khác) → viên "Tự đá" hiện ~1s rồi mới ẩn (do mỗi 1s mới hỏi trạng thái 1 lần). Sửa: tắt màn thì ẩn viên ngay, mở màn chỉ hiện lại khi đã xác nhận đang ở trong game; phía chạy nền coi màn tắt/khóa là rời game.
-- Đá AI (video 1000044637): ở màn "Tap to Close" PadMap chạm GIỮA màn → trúng ô phần thưởng → mở bảng thông tin vật phẩm (eFootball Coins, Random Skill Token) có nút X xanh → mất vài giây mới thoát. Sửa: chạm ngay vào chữ "Tap to Close" (hoặc khoảng trống phía dưới), không chạm giữa; thêm bước dự phòng: thấy bảng thông tin có nút X tròn xanh góc trên phải → bấm X. Phần còn lại cả vòng chạy đúng (hết trận → Next… → Back → Continue → To Match → trận 2).
-- Nút nổi Tự đá (build-48 viên tối + 2 nút tròn): người dùng thấy xấu → quay lại kiểu cũ build-47 (nút tròn xanh/cam có số trận, menu chữ Tạm dừng / Dừng hẳn / Đóng) GIỮ icon ▶ và ■; riêng ⏸ (emoji có nền vàng/cam) thay bằng 2 sọc trắng không nền (vẽ tay hoặc ký tự ❚❚), cả trong menu và trên nút tròn lúc tạm dừng.
-- Đá AI – nhiều acc (2 eFootball trên 1 máy, app nhân bản): ngoài "Bắt đầu tự đá" (tự mở game) thêm cách bật thủ công: hiện viên Tự đá ở trạng thái TẠM DỪNG, không mở game; người dùng tự vào bản game muốn đá rồi bấm Tiếp tục. Lưu ý: tự tạm dừng khi rời game đang dò theo tên gói game đã chọn → bản nhân bản có tên gói khác (hoặc cùng tên gói nhưng user 999) sẽ bị coi là "rời game". Cách làm: khi bấm Tiếp tục thì lấy app đang mở lúc đó làm game cần theo dõi.
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-50: dò app đang dùng theo cửa sổ focus (tắt/khóa màn = rời game; nút AI ẩn ngay khi tắt màn, chỉ hiện khi xác nhận trong game); Tap to Close bấm vào chữ + bước bấm X bảng thông tin; nút tròn kiểu cũ (AI / 2 sọc trắng khi tạm dừng, menu ▶ / 2 sọc / ■ Dừng hẳn / Đóng); "Bật thủ công" cho nhiều acc (bấm Tiếp tục trong game nào thì theo dõi game đó).
 - build-48: màn sau trận (Next hết hiệp/hết trận/kết quả, Tap to Close, OK), tách Next ≠ To Match, tự dừng khi vuốt 8 lần liền toàn thẻ có tích, bỏ hỏi số trận (giới hạn trong Tùy chỉnh nâng cao), viên "Tự đá" mới. Người dùng xác nhận (build-47): Back → xem tích → Continue → vào trận chạy được.
 - build-47: Đá AI gọn (Bắt đầu / Giấu tay cầm / Tùy chỉnh nâng cao ›). Sau trận thấy To Match mà không vừa bấm Continue/Next (<90s) → bấm Back ra danh sách kiểm tra tích. Nút AI nổi (tạm dừng/tiếp tục/dừng), rời game tự tạm dừng + ẩn, vào lại chạy tiếp. Bắt đầu tự mở game. Không cần tay cầm. Chưa biết: sau trận game về đâu, tích có hiện ngay không.
 - build-46: tự đá theo quy tắc so mẫu ảnh. Bộ eFootball có sẵn: tích xanh → vuốt sang thẻ sau; Continue thẻ đầu; nút xanh góc dưới phải (To Match/Next, đếm trận, 1 lần/2 phút); Replay → chạm liên tục. Người dùng tự thêm (khoanh vùng + chọn chạm/chạm liên tục/vuốt), bật/tắt, đổi tên, đếm trận, nới/siết, đưa lên, xóa, về bộ có sẵn. Mẫu lấy từ video 2340x1080, máy tỉ lệ khác có thể phải khoanh lại.
