@@ -28,7 +28,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Đá AI – hết hiệp (video 1000044618): màn thống kê "Half Time" có nút Next góc dưới phải (cùng chỗ To Match) nhưng PadMap không bấm (đang hiểu nhầm là "vừa đá xong" → bấm Back vào chỗ trống). Thêm quy tắc nhận màn thống kê (cột chữ Possession/Shots… giữa màn, ảnh lưu ở /home/claude/gen/halftime.png) → bấm Next, đặt trước quy tắc To Match. Chắc dùng được cả màn Full Time. Chưa biết màn sau trận.
+- Nút AI nổi trông "AI"/nghiệp dư: làm lại kiểu chuyên nghiệp – viên nhỏ tối mờ, icon ▶/⏸ + "2/5", tự thụt mép như ✎; menu gọn dạng hàng icon (Tạm dừng/Tiếp tục, Dừng), bỏ chữ "AI" xanh lá và nút "Đóng" (chạm ra ngoài là đóng).
 
 ## Gợi ý chờ người dùng duyệt
 - Bỏ hỏi số trận khi Bắt đầu: mặc định đá tới khi hết sự kiện (vuốt liên tiếp ~8 lần mà toàn thẻ có tích → tự dừng, báo "Đã xong hết sự kiện"). Giới hạn số trận chuyển vào Tùy chỉnh nâng cao (mặc định: không giới hạn).
