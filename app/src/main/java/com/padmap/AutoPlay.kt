@@ -181,13 +181,32 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     private var lastId = ""
     private var lastT = 0L
 
-    /** Gói của app đang ở trên cùng. */
-    private fun topPkg(): String? = try {
-        val p = ProcessBuilder("sh", "-c", "dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'").start()
-        val out = p.inputStream.bufferedReader().readText(); p.waitFor()
-        Regex(""" u\d+ ([\w.]+)/""").find(out)?.groupValues?.get(1)
-    } catch (_: Throwable) { null }
-    private var worker: Thread? = null
+    @Volatile private var manual = false
+
+    /**
+     * Gói của cửa sổ đang được dùng thật (mCurrentFocus). Màn tắt → "screen-off"; màn khóa → systemui.
+     * Không đọc được → null (coi như rời game cho an toàn).
+     */
+    private fun sh(cmd: String): String = try {
+        val p = ProcessBuilder("sh", "-c", cmd).start()
+        p.inputStream.bufferedReader().readText().also { p.waitFor() }
+    } catch (_: Throwable) { "" }
+
+    private fun topPkg(): String? {
+        val power = sh("dumpsys power | grep -m1 'mWakefulness='")
+        if (power.contains("mWakefulness=") && !power.contains("mWakefulness=Awake")) return "screen-off"
+        var out = sh("dumpsys window displays | grep -m1 'mCurrentFocus='")
+        if (!out.contains("mCurrentFocus=")) out = sh("dumpsys window windows | grep -m1 'mCurrentFocus='")
+        if (out.contains("mCurrentFocus=")) return Regex("""mCurrentFocus=Window\{\S+ u\d+ ([\w.]+)""").find(out)?.groupValues?.get(1)
+        // máy cũ không có mCurrentFocus: dùng app đang chạy trên cùng
+        out = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
+        return Regex(""" u\d+ ([\w.]+)/""").find(out)?.groupValues?.get(1)
+    }
+
+    private fun isAway(): Boolean {
+        if (pkg.isEmpty()) return false
+        return topPkg() != pkg
+    }
 
     fun start(json: String): String {
         stop()
@@ -199,6 +218,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         target = j.optInt("matches", 0); done = 0; last = ""; running = true; paused = false; away = false
         endMsg = ""; run = 0; lastRuleId = ""
         pkg = j.optString("pkg", ""); lastId = ""; lastT = 0L
+        manual = j.optBoolean("manual", false)
+        if (manual) { pkg = ""; paused = true } // thủ công: chờ người dùng vào game rồi bấm Tiếp tục
         val gapMs = j.optLong("countGapMs", 120_000)
         worker = thread(name = "autoplay") {
             log("► Tự đá: bắt đầu, " + (if (target > 0) "$target trận" else "không giới hạn") + ", ${rules.size} quy tắc")
@@ -206,9 +227,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             try {
                 while (running) {
                     if (pkg.isNotEmpty()) {
-                        val top = topPkg()
                         val wasAway = away
-                        away = top != null && top != pkg
+                        away = isAway()
                         if (away != wasAway) log(if (away) "Tự đá: rời game → tạm dừng" else "Tự đá: vào lại game")
                     }
                     if (paused || away) { SystemClock.sleep(1000); continue }
@@ -260,9 +280,22 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     fun stop() { running = false; paused = false; worker?.interrupt(); worker = null }
 
     /** Cho nút nổi: {"st":"run|pause|away|off","done":n,"target":n,"last":"..."} */
-    fun state(): String = JSONObject().put("st", when {
+    fun state(): String {
+        if (running && pkg.isNotEmpty()) away = isAway() // đọc tươi, không dùng kết quả cũ của vòng chạy
+        return JSONObject().put("st", when {
         !running -> "off"; away -> "away"; paused -> "pause"; else -> "run"
     }).put("done", done).put("target", target).put("last", last).put("end", endMsg).toString()
+    }
+
+    private fun resume(): String {
+        if (manual) {
+            // thủ công: game nào đang mở lúc bấm Tiếp tục thì theo dõi game đó (hỗ trợ bản nhân bản)
+            val t = topPkg()
+            if (t != null && t != "screen-off" && !t.startsWith("com.padmap") && t != "com.android.systemui") pkg = t
+        }
+        paused = false
+        return "ok"
+    }
 
     fun status(): String = when {
         running -> "Đang tự đá: trận $done" + (if (target > 0) "/$target" else "") + if (last.isNotEmpty()) " · vừa làm: $last" else ""
@@ -280,7 +313,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             "status" -> status()
             "state" -> state()
             "pause" -> { paused = true; "ok" }
-            "resume" -> { paused = false; "ok" }
+            "resume" -> resume()
             "grab" -> arg.split(" ").map { it.toDouble() }.let { grab(it[0], it[1], it[2], it[3]) }
             "hide" -> { hidePad(arg); if (hidden.isEmpty()) "fail" else "ok" }
             "show" -> { showPad(); "ok" }

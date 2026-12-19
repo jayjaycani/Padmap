@@ -151,6 +151,8 @@ class GameActivity : Activity() {
         val hide = ConfigStore.load(this).optBoolean("hidePad", false)
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
             autoStatus.ifEmpty { "Đá tới khi xong hết sự kiện rồi tự dừng. Không cần tay cầm." }, true) { toggleAuto() })
+        if (!autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Bật thủ công",
+            "Cho máy có nhiều bản eFootball: tự vào game muốn đá rồi bấm Tiếp tục trên nút AI", true) { toggleAuto(manual = true) })
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
             "Bật nếu vừa cầm tay cầm vừa để máy đá AI", true) {
             val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
@@ -161,7 +163,7 @@ class GameActivity : Activity() {
         })
     }
 
-    private fun toggleAuto() {
+    private fun toggleAuto(manual: Boolean = false) {
         val s = Bridge.svc ?: run { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
         if (autoOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; runOnUiThread { autoOn = false; autoStatus = r; buildAi() } }; return }
         val arr = AutoRules.load(this)
@@ -169,10 +171,11 @@ class GameActivity : Activity() {
             Toast.makeText(this, "Chưa có bước tự bấm nào đang bật (xem Tùy chỉnh nâng cao)", Toast.LENGTH_LONG).show(); return
         }
         if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        val pkg = GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
+        val pkg = if (manual) null else GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
         val limit = ConfigStore.load(this).optInt("autoLimit", 0)
-        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").toString()
-        if (pkg == null) Toast.makeText(this, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
+        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual).toString()
+        if (manual) Toast.makeText(this, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()
+        else if (pkg == null) Toast.makeText(this, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
         thread {
             val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
             runOnUiThread {

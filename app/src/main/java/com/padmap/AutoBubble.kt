@@ -1,13 +1,14 @@
 package com.padmap
 
-import android.animation.ValueAnimator
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -22,22 +23,20 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * Viên điều khiển tự đá: chấm trạng thái + số trận, tự thu vào mép khi để yên.
- * Bấm để hiện 2 nút Tạm dừng/Tiếp tục và Dừng. Rời game thì ẩn (phần chạy nền tự tạm dừng).
+ * Nút tròn khi đang tự đá: xanh = đang chạy, cam = tạm dừng, kèm số trận.
+ * Bấm để hiện menu Tạm dừng / Tiếp tục, Dừng hẳn, Đóng.
+ * Rời game hoặc tắt màn thì ẩn ngay; chỉ hiện lại khi phần chạy nền xác nhận đang ở trong game.
  */
 class AutoBubble(private val ctx: Context) {
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val main = Handler(Looper.getMainLooper())
     private val prefs = ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE)
-    private var pill: LinearLayout? = null
-    private var dot: View? = null
-    private var label: TextView? = null
+    private var bubble: Round? = null
     private var lp: WindowManager.LayoutParams? = null
     private var menu: View? = null
-    private var menuPause: Glyph? = null
     @Volatile private var polling = false
     private var st = "off"
-    private val tuckRun = Runnable { tuck() }
+    private var screenRx: BroadcastReceiver? = null
 
     private fun dp(v: Float) = Ui.dp(ctx, v)
 
@@ -52,84 +51,81 @@ class AutoBubble(private val ctx: Context) {
         if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
 
-    private fun glass(radius: Float) = GradientDrawable().apply {
-        cornerRadius = dp(radius).toFloat(); setColor(Color.argb(225, 22, 24, 30))
-        setStroke(dp(1f), Color.argb(50, 255, 255, 255))
+    /** Nút tròn vẽ tay: dòng trên "AI" (hoặc 2 sọc trắng khi tạm dừng), dòng dưới số trận. */
+    private class Round(c: Context) : View(c) {
+        var paused = false
+        var count = ""
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
+        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val r = w / 2
+            ring.strokeWidth = w * 0.045f
+            bg.color = if (paused) Color.rgb(222, 150, 40) else Color.rgb(30, 150, 90)
+            c.drawCircle(r, r, r - ring.strokeWidth, bg)
+            c.drawCircle(r, r, r - ring.strokeWidth, ring)
+            txt.textSize = w * 0.25f
+            if (paused) {
+                val bh = w * 0.2f; val bw = w * 0.07f; val gap = w * 0.06f; val top = w * 0.2f
+                c.drawRoundRect(r - gap - bw, top, r - gap, top + bh, 2f, 2f, bar)
+                c.drawRoundRect(r + gap, top, r + gap + bw, top + bh, 2f, 2f, bar)
+            } else c.drawText("AI", r, w * 0.42f, txt)
+            c.drawText(count, r, w * 0.73f, txt)
+        }
     }
 
-    /** Biểu tượng vẽ tay: tạm dừng / chạy / dừng. */
-    private class Glyph(c: Context, var kind: Int) : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    /** Biểu tượng trong menu: 0 = 2 sọc trắng, 1 = ▶ trắng, 2 = ■ đỏ. */
+    private class Icon(c: Context, val kind: Int) : View(c) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat(); val s = minOf(w, h) * 0.36f
+            val w = width.toFloat(); val h = height.toFloat(); val s = minOf(w, h) * 0.38f
             val cx = w / 2; val cy = h / 2
+            p.color = if (kind == 2) Color.rgb(255, 110, 110) else Color.WHITE
             when (kind) {
-                0 -> { // tạm dừng
-                    val bw = s * 0.42f
-                    c.drawRoundRect(cx - s * 0.75f, cy - s, cx - s * 0.75f + bw, cy + s, 3f, 3f, p)
-                    c.drawRoundRect(cx + s * 0.75f - bw, cy - s, cx + s * 0.75f, cy + s, 3f, 3f, p)
-                }
-                1 -> c.drawPath(Path().apply { moveTo(cx - s * 0.7f, cy - s); lineTo(cx + s, cy); lineTo(cx - s * 0.7f, cy + s); close() }, p)
-                else -> c.drawRoundRect(cx - s * 0.8f, cy - s * 0.8f, cx + s * 0.8f, cy + s * 0.8f, 5f, 5f, p)
+                0 -> { val bw = s * 0.5f
+                    c.drawRoundRect(cx - s * 0.8f, cy - s, cx - s * 0.8f + bw, cy + s, 2f, 2f, p)
+                    c.drawRoundRect(cx + s * 0.8f - bw, cy - s, cx + s * 0.8f, cy + s, 2f, 2f, p) }
+                1 -> c.drawPath(Path().apply { moveTo(cx - s * 0.75f, cy - s); lineTo(cx + s, cy); lineTo(cx - s * 0.75f, cy + s); close() }, p)
+                else -> c.drawRect(cx - s * 0.8f, cy - s * 0.8f, cx + s * 0.8f, cy + s * 0.8f, p)
             }
         }
     }
 
     fun show() {
-        if (pill == null) {
-            val v = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12f), 0, dp(14f), 0); background = glass(18f); elevation = dp(4f).toFloat()
-            }
-            val d = View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(52, 199, 89)) } }
-            v.addView(d, LinearLayout.LayoutParams(dp(8f), dp(8f)))
-            val t = TextView(ctx).apply {
-                textSize = 13f; setTextColor(Color.WHITE); typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(dp(8f), 0, 0, 0); text = "Tự đá"
-            }
-            v.addView(t)
-            val p = params(WindowManager.LayoutParams.WRAP_CONTENT, dp(36f)).apply {
-                x = prefs.getInt("aiBubbleX", 0); y = prefs.getInt("aiBubbleY", dp(110f))
+        if (bubble == null) {
+            val size = dp(58f)
+            val v = Round(ctx).apply { elevation = dp(6f).toFloat(); count = "0" }
+            val p = params(size, size).apply {
+                x = prefs.getInt("aiBubbleX", dp(8f)); y = prefs.getInt("aiBubbleY", dp(120f))
             }
             var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var moved = false
             v.setOnTouchListener { _, e ->
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { untuck(); dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y; moved = false }
+                    MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = p.x; sy = p.y; moved = false }
                     MotionEvent.ACTION_MOVE -> {
                         if (abs(e.rawX - dx) + abs(e.rawY - dy) > dp(8f)) { moved = true; closeMenu() }
                         if (moved) { p.x = sx + (e.rawX - dx).toInt(); p.y = sy + (e.rawY - dy).toInt(); runCatching { wm.updateViewLayout(v, p) } }
                     }
-                    MotionEvent.ACTION_UP -> {
-                        if (moved) snap() else toggleMenu()
-                        scheduleTuck()
-                    }
+                    MotionEvent.ACTION_UP -> if (moved) prefs.edit().putInt("aiBubbleX", p.x).putInt("aiBubbleY", p.y).apply() else toggleMenu()
                 }
                 true
             }
-            runCatching { wm.addView(v, p) }.onSuccess { pill = v; dot = d; label = t; lp = p; v.post { snap() }; scheduleTuck() }
+            v.visibility = View.GONE // chỉ hiện khi đã xác nhận đang ở trong game
+            runCatching { wm.addView(v, p) }.onSuccess { bubble = v; lp = p }
+        }
+        if (screenRx == null) {
+            screenRx = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (i.action == Intent.ACTION_SCREEN_OFF) { closeMenu(); bubble?.visibility = View.GONE }
+                }
+            }
+            runCatching { ctx.registerReceiver(screenRx, IntentFilter(Intent.ACTION_SCREEN_OFF)) }
         }
         if (!polling) { polling = true; Thread { poll() }.start() }
     }
-
-    private fun screenW(): Int = ctx.resources.displayMetrics.widthPixels.let { w ->
-        if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width() else w
-    }
-
-    /** Dính vào mép gần nhất. */
-    private fun snap() {
-        val v = pill ?: return; val p = lp ?: return
-        val target = if (p.x + v.width / 2 < screenW() / 2) 0 else screenW() - v.width
-        ValueAnimator.ofInt(p.x, target).apply {
-            duration = 220
-            addUpdateListener { p.x = it.animatedValue as Int; runCatching { wm.updateViewLayout(v, p) } }
-            start()
-        }
-        prefs.edit().putInt("aiBubbleX", target).putInt("aiBubbleY", p.y).apply()
-    }
-
-    private fun scheduleTuck() { main.removeCallbacks(tuckRun); main.postDelayed(tuckRun, 3000) }
-    private fun tuck() { if (menu == null) pill?.animate()?.alpha(0.55f)?.setDuration(250)?.start() }
-    private fun untuck() { main.removeCallbacks(tuckRun); pill?.animate()?.alpha(1f)?.setDuration(120)?.start() }
 
     private fun poll() {
         var offCount = 0
@@ -144,50 +140,60 @@ class AutoBubble(private val ctx: Context) {
                 main.post { if (end.isNotEmpty()) Toast.makeText(ctx, "PadMap: $end", Toast.LENGTH_LONG).show(); hide() }
                 break
             }
-            Thread.sleep(1000)
+            Thread.sleep(700)
         }
     }
 
     private fun update(s: String, j: JSONObject?) {
         st = s
-        val v = pill ?: return
-        v.visibility = if (s == "away") View.GONE else View.VISIBLE
-        if (s == "away") closeMenu()
+        val v = bubble ?: return
+        val visible = s == "run" || s == "pause"
+        v.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) closeMenu()
         val n = j?.optInt("done") ?: 0; val t = j?.optInt("target") ?: 0
-        label?.text = (if (s == "pause") "Tạm dừng" else "Tự đá") + " · " + (if (t > 0) "$n/$t" else "trận $n")
-        (dot?.background as? GradientDrawable)?.setColor(if (s == "pause") Color.rgb(255, 159, 10) else Color.rgb(52, 199, 89))
-        menuPause?.let { it.kind = if (s == "pause") 1 else 0; it.invalidate() }
+        v.paused = s == "pause"; v.count = if (t > 0) "$n/$t" else "$n"
+        v.invalidate()
     }
 
     private fun send(cmd: String) = Thread { try { Bridge.svc?.auto(cmd) } catch (_: Throwable) {} }.start()
 
-    private fun closeMenu() { menu?.let { runCatching { wm.removeView(it) } }; menu = null; menuPause = null }
+    private fun closeMenu() { menu?.let { runCatching { wm.removeView(it) } }; menu = null }
 
     private fun toggleMenu() {
         if (menu != null) { closeMenu(); return }
-        val b = lp ?: return; val v = pill ?: return
+        val b = lp ?: return
         val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4f), dp(4f), dp(4f), dp(4f)); background = glass(22f)
+            orientation = LinearLayout.VERTICAL
+            val pad = dp(6f); setPadding(pad, pad, pad, pad)
+            background = Ui.bg(Color.argb(235, 25, 27, 34), 16f, null, ctx)
         }
-        fun btn(kind: Int, tint: Int, act: () -> Unit): Glyph = Glyph(ctx, kind).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tint) }
-            setOnClickListener { act(); closeMenu(); scheduleTuck() }
-        }.also { box.addView(it, LinearLayout.LayoutParams(dp(40f), dp(40f)).apply { setMargins(dp(2f), 0, dp(2f), 0) }) }
-        menuPause = btn(if (st == "pause") 1 else 0, Color.argb(40, 255, 255, 255)) { send(if (st == "pause") "resume" else "pause") }
-        btn(2, Color.argb(200, 255, 69, 58)) { send("stop") }
-        box.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { closeMenu(); scheduleTuck() }; false }
-        val left = b.x < screenW() / 2
+        fun item(icon: Int?, t: String, color: Int, act: () -> Unit) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14f), dp(10f), dp(18f), dp(10f))
+                setOnClickListener { closeMenu(); act() }
+            }
+            if (icon != null) row.addView(Icon(ctx, icon), LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { rightMargin = dp(10f) })
+            row.addView(TextView(ctx).apply {
+                text = t; textSize = 15f; setTextColor(color); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            box.addView(row)
+        }
+        if (st == "pause") item(1, "Tiếp tục", Color.WHITE) { send("resume") }
+        else item(0, "Tạm dừng", Color.WHITE) { send("pause") }
+        item(2, "Dừng hẳn", Color.rgb(255, 110, 110)) { send("stop") }
+        item(null, "Đóng", Color.rgb(170, 170, 180)) {}
+        box.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) closeMenu(); false }
         val p = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, outside = true).apply {
-            x = if (left) b.x + v.width + dp(8f) else b.x - dp(108f); y = b.y - dp(6f)
+            x = b.x + dp(64f); y = b.y
         }
         runCatching { wm.addView(box, p) }.onSuccess { menu = box }
     }
 
     fun hide() {
         polling = false
-        main.removeCallbacks(tuckRun)
         closeMenu()
-        pill?.let { runCatching { wm.removeView(it) } }; pill = null
+        screenRx?.let { runCatching { ctx.unregisterReceiver(it) } }; screenRx = null
+        bubble?.let { runCatching { wm.removeView(it) } }; bubble = null
     }
 }

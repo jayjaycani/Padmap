@@ -46,7 +46,8 @@ class GuideActivity : Activity() {
         Triple("7. Đá AI",
             "Trong trang của trò bấm \"Bắt đầu tự đá\": PadMap mở game, tự bấm qua mọi màn giữa các trận và đá tới khi xong hết sự kiện. Không cần tay cầm.",
             "• eFootball có sẵn: sự kiện có tích xanh thì vuốt sang sự kiện sau, Continue, To Match, Next (cả hết hiệp, hết trận), nhận thưởng (Tap to Close, OK), bỏ qua Replay. Đá xong trận thì Back ra ngoài xem sự kiện đã đủ chưa.\n" +
-            "• Viên \"Tự đá\" nổi trong game: bấm để Tạm dừng / Tiếp tục hoặc Dừng. Rời game thì tự tạm dừng và ẩn đi, vào lại thì chạy tiếp.\n" +
+            "• Nút AI nổi trong game: bấm để Tạm dừng / Tiếp tục hoặc Dừng hẳn. Rời game thì tự tạm dừng và ẩn đi, vào lại thì chạy tiếp.\n" +
+            "• Máy có nhiều bản eFootball (nhiều acc): bấm \"Bật thủ công\", tự vào bản muốn đá rồi bấm nút AI → Tiếp tục.\n" +
             "• Muốn chỉ đá vài trận: Tùy chỉnh nâng cao → Giới hạn số trận.\n" +
             "• Tùy chỉnh nâng cao: bật/tắt từng bước, tự thêm bước bằng cách khoanh vùng trên màn game.\n" +
             "• Giấu tay cầm khỏi game (thử nghiệm): dùng khi vừa cầm tay cầm vừa để máy đá."),
