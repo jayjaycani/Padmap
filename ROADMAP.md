@@ -29,7 +29,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Chờ sửa
 - HƯỚNG DẪN cho người mới tinh (người dùng thấy hiện tại quá sơ sài):
-  (1) Hướng dẫn từng bước ngay trên từng màn (kiểu "coach mark"): nền tối mờ, khoét sáng đúng nút/vùng đang nói, ô chú thích ngắn + mũi tên; nút "Tiếp" (sang bước sau), "Bỏ qua" (bỏ hết hướng dẫn của màn đó), có số bước (2/7). Tự hiện lần đầu vào mỗi màn; mỗi màn có nút "?" để xem lại; Cài đặt có "Xem lại toàn bộ hướng dẫn".
+  (1) Hướng dẫn từng bước ngay trên từng màn (kiểu "coach mark"): nền tối mờ, khoét sáng đúng nút/vùng đang nói, ô chú thích ngắn + mũi tên; nút "Tiếp" (sang bước sau), "Bỏ qua" (bỏ hướng dẫn của màn này), "Bỏ qua tất cả" (tắt hướng dẫn ở MỌI màn còn lại), có số bước (2/7). Tự hiện lần đầu vào mỗi màn; mỗi màn có nút "?" để xem lại màn đó. Trong trang Hướng dẫn sử dụng có nút "Xem lại hướng dẫn từ đầu": đặt lại như mới cài (mọi màn sẽ hiện hướng dẫn lại, kể cả đã Bỏ qua tất cả).
   Các màn: màn chính (kích hoạt, thẻ trạng thái, thẻ game, ▶ Chơi, công cụ), Kích hoạt (từng bước gỡ lỗi Wi‑Fi), trang trò (chỉnh vị trí, độ nhạy chung, chọn app game, ảnh, chia sẻ, Đá AI), màn chỉnh bố cục nổi (nút ✎, kéo chấm, bấm chấm → gán nút/tổ hợp/đa hướng, chụm 2 ngón đổi cỡ, bảng layout + D‑pad + sao chép + áp dụng cho layout khác, độ nhạy & ↺, Lưu/Back), Phím đã gán (lọc layout, cố định, thêm thao tác), Đá AI (Bắt đầu, Bật thủ công, nút AI nổi, Tùy chỉnh nâng cao, Khoanh vùng), Bấm thử tay cầm.
   (2) Trang Hướng dẫn sử dụng viết lại chi tiết từng bước cho người mới (có thể kèm ảnh minh họa), từ cài đặt → kích hoạt → đặt nút → chơi → đá AI → xử lý lỗi.
 
