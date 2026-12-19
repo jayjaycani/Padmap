@@ -28,6 +28,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Đá AI – nút "Enter" (ảnh 1000044663): sự kiện chưa đá trận nào có nút Enter thay cho Continue → PadMap không nhận, đứng im. Đồng thời sau khi vuốt, thẻ không nằm đúng ô đã đo (thẻ có tích lệch sang trái, thẻ mới ở bên phải) → cả quy tắc tích lẫn Continue đều trượt. Sửa: thêm mẫu Enter; dò Continue/Enter khắp chiều ngang; với mỗi nút tìm được, kiểm tra góc trên phải của thẻ đó có tích không → bấm nút đầu tiên (từ trái) mà thẻ chưa có tích; không còn nút nào hợp lệ mà có tích → vuốt sang.
+- Đá AI – bảng thông báo nút OK nền xanh nhạt (ảnh 1000044667 "Using Exclusive Game Plan"; thua AI có bảng "Lost"… cũng OK): mẫu OK hiện là nút trắng → không khớp nền xanh nhạt. Sửa: so mẫu chữ OK theo kiểu bỏ màu nền (norm), dò cả màn theo chiều dọc như hiện tại.
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
