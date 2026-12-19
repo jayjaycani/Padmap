@@ -87,6 +87,18 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         return out
     }
 
+    /** So sau khi trừ màu trung bình (bỏ qua nền đổi sáng/tối, vd chữ trắng trên nền tím đậm nhạt khác nhau). */
+    private fun ndiff(a: ByteArray, b: ByteArray): Double {
+        val n = a.size / 3; var out = 0.0
+        for (k in 0 until 3) {
+            var ma = 0.0; var mb = 0.0
+            for (i in 0 until n) { ma += a[i * 3 + k].toInt() and 255; mb += b[i * 3 + k].toInt() and 255 }
+            ma /= n; mb /= n
+            for (i in 0 until n) out += abs(((a[i * 3 + k].toInt() and 255) - ma) - ((b[i * 3 + k].toInt() and 255) - mb))
+        }
+        return out / a.size
+    }
+
     private fun diff(a: ByteArray, b: ByteArray): Double {
         var sum = 0L
         for (i in a.indices) sum += abs((a[i].toInt() and 255) - (b[i].toInt() and 255))
@@ -114,6 +126,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val gw = j.getInt("gw"); val gh = j.getInt("gh")
         val data: ByteArray = Base64.decode(j.getString("data"), Base64.DEFAULT)
         val sx0 = j.optDouble("sx0", x); val sx1 = j.optDouble("sx1", x)
+        val sy0 = j.optDouble("sy0", y); val sy1 = j.optDouble("sy1", y)
+        val norm = j.optBoolean("norm", false)
+        /** Làm liên tiếp chừng này lần mà không có bước nào khác chen vào → coi như xong hết, tự dừng. */
+        val stopAfter = j.optInt("stopAfter", 0)
         val thr = j.optDouble("thr", 25.0)
         val act = j.optString("act", "tap")
         val tx = j.optDouble("tx", Double.NaN); val ty = j.optDouble("ty", Double.NaN)
@@ -121,16 +137,22 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val counts = j.optBoolean("counts", false)
     }
 
-    /** Vị trí khớp (mép trái vùng) hoặc null. */
-    private fun find(s: Shot, r: Rule): Double? {
-        val step = r.w / r.gw / 2
-        var best = Double.MAX_VALUE; var bx = r.sx0; var x = r.sx0
+    /** Vị trí khớp (góc trên trái vùng) hoặc null. */
+    private fun find(s: Shot, r: Rule): Pair<Double, Double>? {
+        val stepX = r.w / r.gw / 2; val stepY = r.h / r.gh / 2
+        var best = Double.MAX_VALUE; var bx = r.sx0; var by = r.sy0
+        var x = r.sx0
         while (x <= r.sx1 + 1e-9) {
-            val d = diff(r.data, sample(s, x, r.y, r.w, r.h, r.gw, r.gh))
-            if (d < best) { best = d; bx = x }
-            x += step
+            var y = r.sy0
+            while (y <= r.sy1 + 1e-9) {
+                val g = sample(s, x, y, r.w, r.h, r.gw, r.gh)
+                val d = if (r.norm) ndiff(r.data, g) else diff(r.data, g)
+                if (d < best) { best = d; bx = x; by = y }
+                y += stepY
+            }
+            x += stepX
         }
-        return if (best <= r.thr) bx else null
+        return if (best <= r.thr) bx to by else null
     }
 
     private fun tap(x: Float, y: Float) = synchronized(inj) {
@@ -151,6 +173,9 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     @Volatile private var target = 0
     @Volatile private var last = ""
     @Volatile private var paused = false
+    @Volatile private var endMsg = ""
+    private var run = 0
+    private var lastRuleId = ""
     @Volatile private var away = false
     private var pkg = ""
     private var lastId = ""
@@ -171,11 +196,12 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val rules = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optBoolean("on", true) }
             .mapNotNull { try { Rule(it) } catch (_: Throwable) { null } }
         if (rules.isEmpty()) return "Chưa có quy tắc nào đang bật"
-        target = j.optInt("matches", 5); done = 0; last = ""; running = true; paused = false; away = false
+        target = j.optInt("matches", 0); done = 0; last = ""; running = true; paused = false; away = false
+        endMsg = ""; run = 0; lastRuleId = ""
         pkg = j.optString("pkg", ""); lastId = ""; lastT = 0L
         val gapMs = j.optLong("countGapMs", 120_000)
         worker = thread(name = "autoplay") {
-            log("► Tự đá: bắt đầu, $target trận, ${rules.size} quy tắc")
+            log("► Tự đá: bắt đầu, " + (if (target > 0) "$target trận" else "không giới hạn") + ", ${rules.size} quy tắc")
             var lastCount = 0L
             try {
                 while (running) {
@@ -189,10 +215,11 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     val s = capture()
                     val hit = s?.let { sh -> rules.firstNotNullOfOrNull { r -> find(sh, r)?.let { r to it } } }
                     if (s == null || hit == null) { SystemClock.sleep(1500); continue }
-                    val (r, fx) = hit
+                    val (r, pos) = hit
+                    val (fx, fy) = pos
                     last = r.name
                     val px = if (r.tx.isNaN()) ((fx + r.w / 2) * s.w).toFloat() else (r.tx * s.w).toFloat()
-                    val py = if (r.ty.isNaN()) ((r.y + r.h / 2) * s.h).toFloat() else (r.ty * s.h).toFloat()
+                    val py = if (r.ty.isNaN()) ((fy + r.h / 2) * s.h).toFloat() else (r.ty * s.h).toFloat()
                     val now = SystemClock.uptimeMillis()
                     // Vừa đá xong (không phải vừa bấm Continue/Next) → bấm Back ra danh sách để xem tích xanh
                     if (r.after != null && r.elseTap != null && !(lastId in r.after && now - lastT < r.afterMs)) {
@@ -202,7 +229,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                         SystemClock.sleep(2500); continue
                     }
                     val newMatch = r.counts && now - lastCount > gapMs
-                    if (newMatch && done >= target) { log("► Tự đá: đủ $target trận"); running = false; break }
+                    if (newMatch && target > 0 && done >= target) { log("► Tự đá: đủ $target trận"); endMsg = "Đã đá đủ $target trận"; running = false; break }
+                    run = if (r.id == lastRuleId) run + 1 else 1
+                    lastRuleId = r.id
+                    if (r.stopAfter > 0 && run > r.stopAfter) { log("► Tự đá: hết sự kiện"); endMsg = "Đã xong hết sự kiện"; running = false; break }
                     lastId = r.id; lastT = now
                     when (r.act) {
                         "swipe" -> r.sw?.let { swipe(s, it) }
@@ -224,7 +254,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             } catch (_: InterruptedException) {}
             log("► Tự đá: đã dừng")
         }
-        return "Đang tự đá: 0/$target trận"
+        return "Đang tự đá"
     }
 
     fun stop() { running = false; paused = false; worker?.interrupt(); worker = null }
@@ -232,10 +262,11 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     /** Cho nút nổi: {"st":"run|pause|away|off","done":n,"target":n,"last":"..."} */
     fun state(): String = JSONObject().put("st", when {
         !running -> "off"; away -> "away"; paused -> "pause"; else -> "run"
-    }).put("done", done).put("target", target).put("last", last).toString()
+    }).put("done", done).put("target", target).put("last", last).put("end", endMsg).toString()
 
     fun status(): String = when {
-        running -> "Đang tự đá: trận $done/$target" + if (last.isNotEmpty()) " · vừa làm: $last" else ""
+        running -> "Đang tự đá: trận $done" + (if (target > 0) "/$target" else "") + if (last.isNotEmpty()) " · vừa làm: $last" else ""
+        endMsg.isNotEmpty() -> "$endMsg ($done trận)"
         done > 0 -> "Đã dừng sau $done trận"
         else -> "Đang tắt"
     }

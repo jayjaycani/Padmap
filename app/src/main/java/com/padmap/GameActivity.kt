@@ -150,7 +150,7 @@ class GameActivity : Activity() {
         aiBox.removeAllViews()
         val hide = ConfigStore.load(this).optBoolean("hidePad", false)
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
-            autoStatus.ifEmpty { "Tự bấm qua các màn giữa các trận. Không cần tay cầm." }, true) { toggleAuto() })
+            autoStatus.ifEmpty { "Đá tới khi xong hết sự kiện rồi tự dừng. Không cần tay cầm." }, true) { toggleAuto() })
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
             "Bật nếu vừa cầm tay cầm vừa để máy đá AI", true) {
             val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
@@ -170,24 +170,19 @@ class GameActivity : Activity() {
         }
         if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
         val pkg = GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
-        val f = EditText(this).apply { setText("5"); inputType = android.text.InputType.TYPE_CLASS_NUMBER; setSelectAllOnFocus(true) }
-        AlertDialog.Builder(this).setTitle("Đá bao nhiêu trận?")
-            .setMessage(if (pkg != null) "PadMap sẽ mở game và bắt đầu. Bấm nút AI nổi để tạm dừng hoặc dừng." else "Chưa chọn app game nên PadMap không tự tạm dừng khi bạn rời game được. Chọn app game ở trên để có tính năng này.")
-            .setView(f)
-            .setPositiveButton("Bắt đầu") { _, _ ->
-                val n = f.text.toString().toIntOrNull()?.coerceIn(1, 999) ?: 5
-                val json = org.json.JSONObject().put("matches", n).put("rules", arr).put("pkg", pkg ?: "").toString()
-                thread {
-                    val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
-                    runOnUiThread {
-                        autoOn = r.startsWith("Đang"); autoStatus = r; buildAi()
-                        if (autoOn) {
-                            startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE))
-                            pkg?.let { GameApps.launch(this, it) }
-                        } else Toast.makeText(this, r, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }.setNegativeButton("Hủy", null).show()
+        val limit = ConfigStore.load(this).optInt("autoLimit", 0)
+        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").toString()
+        if (pkg == null) Toast.makeText(this, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
+        thread {
+            val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
+            runOnUiThread {
+                autoOn = r.startsWith("Đang"); autoStatus = r; buildAi()
+                if (autoOn) {
+                    startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE))
+                    pkg?.let { GameApps.launch(this, it) }
+                } else Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onResume() {

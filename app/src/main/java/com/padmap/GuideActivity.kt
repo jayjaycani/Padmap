@@ -44,10 +44,10 @@ class GuideActivity : Activity() {
             "• Chọn app game trong trang của trò để nút ▶ mở đúng game.\n" +
             "• Đổi ảnh trò bằng \"Chọn ảnh từ thư viện\", về lại bằng \"Về ảnh mặc định\"."),
         Triple("7. Đá AI",
-            "Trong trang của trò bấm \"Bắt đầu tự đá\": PadMap mở game và tự bấm qua các màn giữa các trận. Không cần tay cầm.",
-            "• eFootball có sẵn: sự kiện có tích xanh thì vuốt sang sự kiện sau, bấm Continue, To Match, Next; đá xong trận thì bấm Back ra ngoài xem đã đủ chưa; gặp Replay thì chạm để bỏ qua.\n" +
-            "• Nút AI nổi trong game: bấm để Tạm dừng / Tiếp tục / Dừng hẳn. Rời game thì tự tạm dừng và nút ẩn đi, vào lại thì chạy tiếp.\n" +
-            "• Đủ số trận đã nhập thì tự dừng.\n" +
+            "Trong trang của trò bấm \"Bắt đầu tự đá\": PadMap mở game, tự bấm qua mọi màn giữa các trận và đá tới khi xong hết sự kiện. Không cần tay cầm.",
+            "• eFootball có sẵn: sự kiện có tích xanh thì vuốt sang sự kiện sau, Continue, To Match, Next (cả hết hiệp, hết trận), nhận thưởng (Tap to Close, OK), bỏ qua Replay. Đá xong trận thì Back ra ngoài xem sự kiện đã đủ chưa.\n" +
+            "• Viên \"Tự đá\" nổi trong game: bấm để Tạm dừng / Tiếp tục hoặc Dừng. Rời game thì tự tạm dừng và ẩn đi, vào lại thì chạy tiếp.\n" +
+            "• Muốn chỉ đá vài trận: Tùy chỉnh nâng cao → Giới hạn số trận.\n" +
             "• Tùy chỉnh nâng cao: bật/tắt từng bước, tự thêm bước bằng cách khoanh vùng trên màn game.\n" +
             "• Giấu tay cầm khỏi game (thử nghiệm): dùng khi vừa cầm tay cầm vừa để máy đá."),
         Triple("8. Chia sẻ bộ phím",
