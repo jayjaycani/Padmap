@@ -36,6 +36,7 @@ class AutoBubble(private val ctx: Context) {
     private var menu: View? = null
     @Volatile private var polling = false
     private var st = "off"
+    private var lastWarn = ""
     private var screenRx: BroadcastReceiver? = null
 
     private fun dp(v: Float) = Ui.dp(ctx, v)
@@ -152,6 +153,9 @@ class AutoBubble(private val ctx: Context) {
         if (!visible) closeMenu()
         val n = j?.optInt("done") ?: 0; val t = j?.optInt("target") ?: 0
         v.paused = s == "pause"; v.count = if (t > 0) "$n/$t" else "$n"
+        val w = j?.optString("warn").orEmpty()
+        if (w.isNotEmpty() && w != lastWarn) Toast.makeText(ctx, "PadMap: $w", Toast.LENGTH_LONG).show()
+        lastWarn = w
         v.invalidate()
     }
 

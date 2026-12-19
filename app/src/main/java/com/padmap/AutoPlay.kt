@@ -182,6 +182,14 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     private var lastT = 0L
 
     @Volatile private var manual = false
+    @Volatile private var warn = ""
+    private var blackN = 0
+
+    private fun isBlack(s: Shot): Boolean {
+        var sum = 0L; var n = 0
+        for (j in 1..9) for (i in 1..16) { val x = s.w * i / 17; val y = s.h * j / 10; sum += s.at(x, y, 0) + s.at(x, y, 1) + s.at(x, y, 2); n++ }
+        return sum / (n * 3) < 6
+    }
     private var worker: Thread? = null
 
     /**
@@ -193,20 +201,28 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         p.inputStream.bufferedReader().readText().also { p.waitFor() }
     } catch (_: Throwable) { "" }
 
-    private fun topPkg(): String? {
+    /** app = app đang được focus (bỏ qua cửa sổ nổi như thanh quay màn, bàn phím); cur = cửa sổ đang focus. */
+    private class Focus(val app: String?, val cur: String?, val screenOff: Boolean)
+
+    private fun focus(): Focus {
         val power = sh("dumpsys power | grep -m1 'mWakefulness='")
-        if (power.contains("mWakefulness=") && !power.contains("mWakefulness=Awake")) return "screen-off"
-        var out = sh("dumpsys window displays | grep -m1 'mCurrentFocus='")
-        if (!out.contains("mCurrentFocus=")) out = sh("dumpsys window windows | grep -m1 'mCurrentFocus='")
-        if (out.contains("mCurrentFocus=")) return Regex("""mCurrentFocus=Window\{\S+ u\d+ ([\w.]+)""").find(out)?.groupValues?.get(1)
-        // máy cũ không có mCurrentFocus: dùng app đang chạy trên cùng
-        out = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
-        return Regex(""" u\d+ ([\w.]+)/""").find(out)?.groupValues?.get(1)
+        if (power.contains("mWakefulness=") && !power.contains("mWakefulness=Awake")) return Focus(null, null, true)
+        var out = sh("dumpsys window displays | grep -E 'mCurrentFocus=|mFocusedApp='")
+        if (!out.contains("mFocusedApp=") && !out.contains("mCurrentFocus=")) out = sh("dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp='")
+        var app = Regex("""mFocusedApp=.*?ActivityRecord\{\S+ u\d+ ([\w.]+)/""").find(out)?.groupValues?.get(1)
+        val cur = Regex("""mCurrentFocus=Window\{\S+ u\d+ ([^}\s]+)""").find(out)?.groupValues?.get(1)
+        if (app == null && cur != null && cur.contains("/")) app = cur.substringBefore("/")
+        if (app == null) app = Regex(""" u\d+ ([\w.]+)/""").find(sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"))?.groupValues?.get(1)
+        return Focus(app, cur, false)
     }
 
     private fun isAway(): Boolean {
         if (pkg.isEmpty()) return false
-        return topPkg() != pkg
+        val f = focus()
+        if (f.screenOff) return true
+        val c = f.cur.orEmpty()
+        if (c.contains("NotificationShade") || c.contains("Keyguard") || c.contains("StatusBar") || c.contains("ShadeWindow")) return true
+        return f.app != pkg
     }
 
     fun start(json: String): String {
@@ -234,6 +250,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     }
                     if (paused || away) { SystemClock.sleep(1000); continue }
                     val s = capture()
+                    if (s != null) {
+                        if (isBlack(s)) { blackN++; if (blackN == 8) { warn = "Không nhìn được màn hình game (màn đen). Game có thể đang chặn chụp màn hình, vd nằm trong Thư mục bảo mật."; log("Tự đá: $warn") } }
+                        else { blackN = 0; warn = "" }
+                    }
                     val hit = s?.let { sh -> rules.firstNotNullOfOrNull { r -> find(sh, r)?.let { r to it } } }
                     if (s == null || hit == null) { SystemClock.sleep(1500); continue }
                     val (r, pos) = hit
@@ -246,7 +266,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     if (r.after != null && r.elseTap != null && !(lastId in r.after && now - lastT < r.afterMs)) {
                         tap((r.elseTap.getDouble(0) * s.w).toFloat(), (r.elseTap.getDouble(1) * s.h).toFloat())
                         lastId = "back"; lastT = now; last = "Back (ra danh sách)"
-                        log("Tự đá: hết trận → Back ra danh sách")
+                        log("Tự đá: thấy To Match nhưng trước đó không phải Continue/Next (${lastId.ifEmpty { "chưa có" }}) → Back ra danh sách")
                         SystemClock.sleep(2500); continue
                     }
                     val newMatch = r.counts && now - lastCount > gapMs
@@ -254,6 +274,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     run = if (r.id == lastRuleId) run + 1 else 1
                     lastRuleId = r.id
                     if (r.stopAfter > 0 && run > r.stopAfter) { log("► Tự đá: hết sự kiện"); endMsg = "Đã xong hết sự kiện"; running = false; break }
+                    val prevId = lastId
                     lastId = r.id; lastT = now
                     when (r.act) {
                         "swipe" -> r.sw?.let { swipe(s, it) }
@@ -268,7 +289,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                         }
                         else -> tap(px, py)
                     }
-                    log("Tự đá: ${r.name}")
+                    log("Tự đá: ${r.name}" + if (r.id == "tomatch") " (trước đó: ${prevId.ifEmpty { "chưa có" }})" else "")
                     if (newMatch) { lastCount = now; done++; log("► Tự đá: vào trận $done/$target") }
                     SystemClock.sleep(if (r.act == "swipe") 1500 else 2500)
                 }
@@ -285,14 +306,15 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         if (running && pkg.isNotEmpty()) away = isAway() // đọc tươi, không dùng kết quả cũ của vòng chạy
         return JSONObject().put("st", when {
         !running -> "off"; away -> "away"; paused -> "pause"; else -> "run"
-    }).put("done", done).put("target", target).put("last", last).put("end", endMsg).toString()
+    }).put("done", done).put("target", target).put("last", last).put("end", endMsg).put("warn", warn).toString()
     }
 
     private fun resume(): String {
         if (manual) {
             // thủ công: game nào đang mở lúc bấm Tiếp tục thì theo dõi game đó (hỗ trợ bản nhân bản)
-            val t = topPkg()
-            if (t != null && t != "screen-off" && !t.startsWith("com.padmap") && t != "com.android.systemui") pkg = t
+            val t = focus().app
+            if (t != null && !t.startsWith("com.padmap") && t != "com.android.systemui") { pkg = t; log("Tự đá: theo dõi $t") }
+            lastId = ""; lastT = 0L
         }
         paused = false
         return "ok"
