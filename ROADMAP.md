@@ -31,6 +31,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 (trống)
 
 ## Gợi ý chờ người dùng duyệt
+- Bỏ hỏi số trận khi Bắt đầu: mặc định đá tới khi hết sự kiện (vuốt liên tiếp ~8 lần mà toàn thẻ có tích → tự dừng, báo "Đã xong hết sự kiện"). Giới hạn số trận chuyển vào Tùy chỉnh nâng cao (mặc định: không giới hạn).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
