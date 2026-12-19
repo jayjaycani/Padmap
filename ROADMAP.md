@@ -28,7 +28,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Đá AI – nhiều acc (2 eFootball trên 1 máy, app nhân bản): ngoài "Bắt đầu tự đá" (tự mở game) thêm cách bật thủ công: hiện viên Tự đá ở trạng thái TẠM DỪNG, không mở game; người dùng tự vào bản game muốn đá rồi bấm Tiếp tục. Lưu ý: tự tạm dừng khi rời game đang dò theo tên gói game đã chọn → bản nhân bản có tên gói khác (hoặc cùng tên gói nhưng user 999) sẽ bị coi là "rời game". Cách làm: khi bấm Tiếp tục thì lấy app đang mở lúc đó làm game cần theo dõi.
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
