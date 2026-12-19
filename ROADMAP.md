@@ -28,16 +28,15 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- TỰ ĐÁ AI theo quy tắc (video 1000044611, eFootball Tour Event). Đổi từ "1 điểm + 1 màu" sang danh sách quy tắc "thấy hình X ở vùng Y → làm Z" (so mẫu ảnh nhỏ, không so 1 điểm màu). Các quy tắc người dùng muốn:
-  (1) Màn danh sách sự kiện: thẻ ở ô đang chọn có tích xanh góc trên phải (đã xong) → tự vuốt sang thẻ tiếp, kiểm tra lại; thẻ chưa có tích → bấm Continue của thẻ đó. Tích chỉ có ở màn danh sách, vào trong sự kiện không còn → không ảnh hưởng.
-  (2) Trong sự kiện: bấm nút xanh biển góc dưới phải ("To Match", sau đó "Next" ở màn sân) — cùng chỗ, chỉ cần quy tắc "thấy nút xanh ở góc dưới phải → bấm".
-  (3) Trong trận: thấy khung "Replay" (nền xanh đậm, chữ vàng, góc trên trái) → chạm màn hình liên tục (~0,5s/lần, chỗ trống giữa sân) tới khi khung biến mất để bỏ qua replay.
-  (4) Màn sau trận (chưa có video) → cần người dùng quay thêm để biết bấm gì. Đếm trận nên dựa vào màn kết quả trận.
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
+- Nút dừng tự đá ngay trên bong bóng ✎ (đang phải vào app mới dừng được).
+- Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-46: tự đá theo quy tắc so mẫu ảnh. Bộ eFootball có sẵn: tích xanh → vuốt sang thẻ sau; Continue thẻ đầu; nút xanh góc dưới phải (To Match/Next, đếm trận, 1 lần/2 phút); Replay → chạm liên tục. Người dùng tự thêm (khoanh vùng + chọn chạm/chạm liên tục/vuốt), bật/tắt, đổi tên, đếm trận, nới/siết, đưa lên, xóa, về bộ có sẵn. Mẫu lấy từ video 2340x1080, máy tỉ lệ khác có thể phải khoanh lại.
 - build-45: joystick mới (nhấc ngón khi buông nhanh, bỏ qua nảy) + "Gửi dữ liệu cần trái"; layout theo D-pad (tạo bằng Sao chép/Mới tinh, chuyển cấu hình cũ); "Áp dụng thay đổi cho cả"; Back hỏi Lưu/Bỏ; Mặc định rồi Hủy; nút ✎ bong bóng; Về ảnh mặc định; RT phạt góc trong Cố định; Hướng dẫn sử dụng; Đá AI (giấu tay cầm, tự bấm qua màn hết trận).
 - (Theo dõi, không ưu tiên) Chạm tay lên màn hình cùng lúc với tay cầm — người dùng không chạm khi chơi.
 - Đã test OK (18/12 23:30): tự kích hoạt sau khởi động máy (build-42).
