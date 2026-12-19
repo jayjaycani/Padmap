@@ -1,7 +1,9 @@
 package com.padmap
 
 import android.os.SystemClock
+import android.util.Base64
 import android.view.InputDevice
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -9,9 +11,9 @@ import kotlin.math.abs
 /**
  * Chạy trong phần chạy nền (quyền shell).
  *
- * 1. Giấu tay cầm khỏi game: tắt thiết bị ở tầng Android (game không thấy tay cầm nên giữ điều khiển cảm ứng),
- *    còn PadMap vẫn đọc tay cầm trực tiếp từ /dev/input.
- * 2. Tự đá AI liên tục: chụp màn hình vài giây một lần; thấy đúng màn đã đánh dấu (màu tại điểm khớp) thì chạm vào đó.
+ * 1. Giấu tay cầm khỏi game: tắt thiết bị ở tầng Android, PadMap vẫn đọc trực tiếp /dev/input.
+ * 2. Tự đá theo quy tắc: chụp màn hình định kỳ; quy tắc nào thấy đúng mẫu ảnh (so một lưới màu nhỏ,
+ *    không phụ thuộc độ phân giải) thì làm hành động của quy tắc đó: chạm / chạm liên tục tới khi hết / vuốt.
  */
 class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit) {
 
@@ -32,7 +34,6 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         } catch (e: Throwable) { log("Không giấu được tay cầm: ${e.cause ?: e}"); false }
     }
 
-    /** Tắt tay cầm có tên [name] ở tầng Android. */
     @Synchronized fun hidePad(name: String) {
         if (hidden.isNotEmpty()) return
         for (id in InputDevice.getDeviceIds()) {
@@ -50,23 +51,14 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         hidden.clear()
     }
 
-    // ---------- Chụp màn hình ----------
+    // ---------- Chụp màn hình + so mẫu ----------
 
     private class Shot(val w: Int, val h: Int, val px: ByteArray, val off: Int) {
-        /** Màu trung bình 5x5 quanh (x, y) dạng 0xRRGGBB. */
-        fun color(x: Int, y: Int): Int {
-            var r = 0; var g = 0; var b = 0; var n = 0
-            for (dy in -2..2) for (dx in -2..2) {
-                val xx = (x + dx).coerceIn(0, w - 1); val yy = (y + dy).coerceIn(0, h - 1)
-                val i = off + (yy * w + xx) * 4
-                r += px[i].toInt() and 255; g += px[i + 1].toInt() and 255; b += px[i + 2].toInt() and 255; n++
-            }
-            return ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
-        }
+        fun at(x: Int, y: Int, k: Int) = px[off + (y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)) * 4 + k].toInt() and 255
     }
 
     private fun capture(): Shot? = try {
-        val p = ProcessBuilder("screencap").redirectErrorStream(false).start()
+        val p = ProcessBuilder("screencap").start()
         val data = p.inputStream.use { it.readBytes() }
         p.waitFor()
         if (data.size < 16) null else {
@@ -78,70 +70,147 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         }
     } catch (e: Throwable) { log("Không chụp được màn hình: $e"); null }
 
-    /** Màu tại điểm (tỉ lệ màn hình) – dùng khi người dùng đánh dấu điểm. */
-    fun sample(fx: Float, fy: Float): String {
-        val s = capture() ?: return "ERR"
-        return s.color((fx * s.w).toInt(), (fy * s.h).toInt()).toString()
+    /** Lưới màu gw x gh của vùng (x, y, w, h) theo tỉ lệ màn hình. Mỗi ô lấy trung bình 9 điểm. */
+    private fun sample(s: Shot, x: Double, y: Double, w: Double, h: Double, gw: Int, gh: Int): ByteArray {
+        val out = ByteArray(gw * gh * 3)
+        val cw = w * s.w / gw; val ch = h * s.h / gh
+        var n = 0
+        for (j in 0 until gh) for (i in 0 until gw) {
+            val cx = (x + (i + 0.5) / gw * w) * s.w; val cy = (y + (j + 0.5) / gh * h) * s.h
+            var r = 0; var g = 0; var b = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                val px = (cx + dx * cw / 4).toInt(); val py = (cy + dy * ch / 4).toInt()
+                r += s.at(px, py, 0); g += s.at(px, py, 1); b += s.at(px, py, 2)
+            }
+            out[n++] = (r / 9).toByte(); out[n++] = (g / 9).toByte(); out[n++] = (b / 9).toByte()
+        }
+        return out
     }
 
-    // ---------- Tự đá liên tục ----------
+    private fun diff(a: ByteArray, b: ByteArray): Double {
+        var sum = 0L
+        for (i in a.indices) sum += abs((a[i].toInt() and 255) - (b[i].toInt() and 255))
+        return sum.toDouble() / a.size
+    }
 
-    private class P(val fx: Float, val fy: Float, val color: Int, val counts: Boolean)
+    /** Cắt mẫu cho quy tắc mới (người dùng vừa khoanh vùng). */
+    fun grab(x: Double, y: Double, w: Double, h: Double): String {
+        val s = capture() ?: return "ERR"
+        val gw = (w * s.w / 16).toInt().coerceIn(4, 24); val gh = (h * s.h / 16).toInt().coerceIn(3, 16)
+        val d = sample(s, x, y, w, h, gw, gh)
+        return JSONObject().put("gw", gw).put("gh", gh).put("data", Base64.encodeToString(d, Base64.NO_WRAP)).toString()
+    }
 
-    @Volatile private var running = false
-    @Volatile private var done = 0
-    @Volatile private var target = 0
-    private var worker: Thread? = null
+    // ---------- Quy tắc ----------
 
-    private fun close(a: Int, b: Int) = abs((a shr 16 and 255) - (b shr 16 and 255)) +
-        abs((a shr 8 and 255) - (b shr 8 and 255)) + abs((a and 255) - (b and 255)) < 50
+    private class Rule(j: JSONObject) {
+        val name = j.optString("name", "Quy tắc")
+        val x = j.getDouble("x"); val y = j.getDouble("y"); val w = j.getDouble("w"); val h = j.getDouble("h")
+        val gw = j.getInt("gw"); val gh = j.getInt("gh")
+        val data: ByteArray = Base64.decode(j.getString("data"), Base64.DEFAULT)
+        val sx0 = j.optDouble("sx0", x); val sx1 = j.optDouble("sx1", x)
+        val thr = j.optDouble("thr", 25.0)
+        val act = j.optString("act", "tap")
+        val tx = j.optDouble("tx", Double.NaN); val ty = j.optDouble("ty", Double.NaN)
+        val sw = j.optJSONArray("sw")
+        val counts = j.optBoolean("counts", false)
+    }
+
+    /** Vị trí khớp (mép trái vùng) hoặc null. */
+    private fun find(s: Shot, r: Rule): Double? {
+        val step = r.w / r.gw / 2
+        var best = Double.MAX_VALUE; var bx = r.sx0; var x = r.sx0
+        while (x <= r.sx1 + 1e-9) {
+            val d = diff(r.data, sample(s, x, r.y, r.w, r.h, r.gw, r.gh))
+            if (d < best) { best = d; bx = x }
+            x += step
+        }
+        return if (best <= r.thr) bx else null
+    }
 
     private fun tap(x: Float, y: Float) = synchronized(inj) {
         inj.down(40, x, y); SystemClock.sleep(60); inj.up(40)
     }
 
+    private fun swipe(s: Shot, a: JSONArray) = synchronized(inj) {
+        val x1 = (a.getDouble(0) * s.w).toFloat(); val y1 = (a.getDouble(1) * s.h).toFloat()
+        val x2 = (a.getDouble(2) * s.w).toFloat(); val y2 = (a.getDouble(3) * s.h).toFloat()
+        inj.down(41, x1, y1)
+        for (k in 1..20) { SystemClock.sleep(20); inj.move(41, x1 + (x2 - x1) * k / 20, y1 + (y2 - y1) * k / 20) }
+        SystemClock.sleep(150) // giữ lại chút để danh sách không trôi quá
+        inj.up(41)
+    }
+
+    @Volatile private var running = false
+    @Volatile private var done = 0
+    @Volatile private var target = 0
+    @Volatile private var last = ""
+    private var worker: Thread? = null
+
     fun start(json: String): String {
         stop()
         val j = JSONObject(json)
-        val arr = j.optJSONArray("points") ?: return "Chưa có điểm nào"
-        val pts = (0 until arr.length()).map { arr.getJSONObject(it) }
-            .map { P(it.getDouble("x").toFloat(), it.getDouble("y").toFloat(), it.getInt("color"), it.optBoolean("counts")) }
-        if (pts.isEmpty()) return "Chưa có điểm nào"
-        target = j.optInt("matches", 5); done = 0; running = true
+        val arr = j.optJSONArray("rules") ?: JSONArray()
+        val rules = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optBoolean("on", true) }
+            .mapNotNull { try { Rule(it) } catch (_: Throwable) { null } }
+        if (rules.isEmpty()) return "Chưa có quy tắc nào đang bật"
+        target = j.optInt("matches", 5); done = 0; last = ""; running = true
+        val gapMs = j.optLong("countGapMs", 120_000)
         worker = thread(name = "autoplay") {
-            log("► Tự đá: bắt đầu, $target trận")
-            while (running) {
-                val s = capture()
-                if (s != null) {
-                    val hit = pts.firstOrNull { close(s.color((it.fx * s.w).toInt(), (it.fy * s.h).toInt()), it.color) }
-                    if (hit != null) {
-                        tap(hit.fx * s.w, hit.fy * s.h)
-                        if (hit.counts) {
-                            done++; log("► Tự đá: xong $done/$target trận")
-                            if (done >= target) { running = false; log("► Tự đá: đủ $target trận, dừng"); break }
+            log("► Tự đá: bắt đầu, $target trận, ${rules.size} quy tắc")
+            var lastCount = 0L
+            try {
+                while (running) {
+                    val s = capture()
+                    val hit = s?.let { sh -> rules.firstNotNullOfOrNull { r -> find(sh, r)?.let { r to it } } }
+                    if (s == null || hit == null) { SystemClock.sleep(1500); continue }
+                    val (r, fx) = hit
+                    last = r.name
+                    val px = if (r.tx.isNaN()) ((fx + r.w / 2) * s.w).toFloat() else (r.tx * s.w).toFloat()
+                    val py = if (r.ty.isNaN()) ((r.y + r.h / 2) * s.h).toFloat() else (r.ty * s.h).toFloat()
+                    val now = SystemClock.uptimeMillis()
+                    val newMatch = r.counts && now - lastCount > gapMs
+                    if (newMatch && done >= target) { log("► Tự đá: đủ $target trận"); running = false; break }
+                    when (r.act) {
+                        "swipe" -> r.sw?.let { swipe(s, it) }
+                        "repeat" -> {
+                            // chạm liên tục tới khi mẫu biến mất (tối đa ~40 lần)
+                            var k = 0
+                            while (running && k < 40) {
+                                tap(px, py); SystemClock.sleep(450); k++
+                                val s2 = capture() ?: break
+                                if (find(s2, r) == null) break
+                            }
                         }
-                        SystemClock.sleep(3000) // chờ màn chuyển, tránh bấm 2 lần
-                        continue
+                        else -> tap(px, py)
                     }
+                    log("Tự đá: ${r.name}")
+                    if (newMatch) { lastCount = now; done++; log("► Tự đá: vào trận $done/$target") }
+                    SystemClock.sleep(if (r.act == "swipe") 1500 else 2500)
                 }
-                SystemClock.sleep(2000)
-            }
+            } catch (_: InterruptedException) {}
+            log("► Tự đá: đã dừng")
         }
         return "Đang tự đá: 0/$target trận"
     }
 
     fun stop() { running = false; worker?.interrupt(); worker = null }
 
-    fun status(): String = if (running) "Đang tự đá: $done/$target trận" else if (done > 0) "Đã dừng sau $done trận" else "Đang tắt"
+    fun status(): String = when {
+        running -> "Đang tự đá: trận $done/$target" + if (last.isNotEmpty()) " · vừa làm: $last" else ""
+        done > 0 -> "Đã dừng sau $done trận"
+        else -> "Đang tắt"
+    }
 
     fun handle(cmd: String): String {
         val parts = cmd.split(" ", limit = 2)
+        val arg = parts.getOrElse(1) { "" }
         return when (parts[0]) {
-            "start" -> start(parts.getOrElse(1) { "{}" })
+            "start" -> start(arg.ifEmpty { "{}" })
             "stop" -> { stop(); "Đã dừng tự đá" }
             "status" -> status()
-            "sample" -> parts.getOrElse(1) { "" }.split(" ").let { sample(it[0].toFloat(), it[1].toFloat()) }
-            "hide" -> { hidePad(parts.getOrElse(1) { "" }); if (hidden.isEmpty()) "fail" else "ok" }
+            "grab" -> arg.split(" ").map { it.toDouble() }.let { grab(it[0], it[1], it[2], it[3]) }
+            "hide" -> { hidePad(arg); if (hidden.isEmpty()) "fail" else "ok" }
             "show" -> { showPad(); "ok" }
             else -> "?"
         }

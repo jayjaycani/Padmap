@@ -44,11 +44,12 @@ class GuideActivity : Activity() {
             "• Chọn app game trong trang của trò để nút ▶ mở đúng game.\n" +
             "• Đổi ảnh trò bằng \"Chọn ảnh từ thư viện\", về lại bằng \"Về ảnh mặc định\"."),
         Triple("7. Đá AI",
-            "Trong trang của trò: bật \"Giấu tay cầm khỏi game\" để game không chiếm tay cầm, và đánh dấu nút qua màn để PadMap tự đá nhiều trận.",
-            "• Giấu tay cầm là tính năng thử nghiệm, máy không hỗ trợ sẽ báo trong nhật ký.\n" +
-            "• Thêm điểm bấm: mở game tới màn hết trận → bấm \"📍 Chọn điểm\" → chạm vào nút Tiếp. Điểm đầu tiên được đếm là 1 trận.\n" +
-            "• Có nhiều màn cần bấm thì thêm nhiều điểm.\n" +
-            "• Bấm \"Bắt đầu tự đá\", nhập số trận. Đủ trận thì tự dừng."),
+            "Trong trang của trò: bật \"Giấu tay cầm khỏi game\" để game vẫn dùng vuốt của bạn, và bấm \"Bắt đầu tự đá\" để PadMap tự bấm qua các màn giữa các trận.",
+            "• eFootball có sẵn bộ quy tắc: thẻ sự kiện có tích xanh thì vuốt sang thẻ sau, bấm Continue, bấm nút xanh góc dưới phải (To Match / Next), gặp Replay thì chạm liên tục để bỏ qua.\n" +
+            "• Quy tắc được kiểm tra từ trên xuống, thấy cái nào trước làm cái đó.\n" +
+            "• Tự thêm: \"+ Thêm quy tắc\" → chọn việc cần làm → mở game tới đúng màn → bấm \"📍 Khoanh vùng\" → kéo khung ôm sát thứ cần nhận ra.\n" +
+            "• Bấm vào một quy tắc để bật/tắt, đổi tên, chọn đếm trận, nhận dễ hơn / khắt khe hơn, xóa.\n" +
+            "• Đủ số trận đã nhập thì tự dừng. Giấu tay cầm là tính năng thử nghiệm."),
         Triple("8. Chia sẻ bộ phím",
             "Xuất bộ phím thành đoạn mã để gửi bạn bè, nhập mã để dùng bộ phím của người khác.",
             "• Màn hình khác cỡ vẫn dùng được nhờ tự căn vị trí theo kiểu màn hình."),

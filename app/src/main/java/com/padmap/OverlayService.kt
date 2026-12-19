@@ -57,18 +57,29 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }
         if (intent?.action == ACTION_PICK_POINT) {
-            layoutEditor.armPicker { fx, fy ->
+            val act = intent.getStringExtra("act") ?: "tap"
+            val name = intent.getStringExtra("name") ?: "Quy tắc"
+            layoutEditor.armPicker { fx, fy, fw, fh ->
                 Thread {
-                    Thread.sleep(350) // chờ lớp chọn điểm biến mất rồi mới chụp màn
-                    val c = try { Bridge.svc?.auto("sample $fx $fy") } catch (_: Throwable) { null }
-                    val color = c?.toIntOrNull()
-                    val msg = if (color == null) "Không đọc được màn hình. Kiểm tra PadMap đã kích hoạt chưa." else {
+                    Thread.sleep(400) // chờ lớp khoanh vùng biến mất rồi mới chụp màn
+                    val g = try { Bridge.svc?.auto("grab $fx $fy $fw $fh") } catch (_: Throwable) { null }
+                    val msg = if (g == null || !g.startsWith("{")) "Không đọc được màn hình. Kiểm tra PadMap đã kích hoạt chưa." else {
+                        val rule = org.json.JSONObject(g).put("x", fx.toDouble()).put("y", fy.toDouble())
+                            .put("w", fw.toDouble()).put("h", fh.toDouble())
+                            .put("name", name).put("act", if (act.startsWith("swipe")) "swipe" else act)
+                            .put("on", true).put("thr", 22).put("counts", false)
+                        when (act) { // vuốt từ giữa màn hình
+                            "swipeL" -> rule.put("sw", org.json.JSONArray(listOf(0.7, 0.5, 0.25, 0.5)))
+                            "swipeR" -> rule.put("sw", org.json.JSONArray(listOf(0.3, 0.5, 0.75, 0.5)))
+                            "swipeU" -> rule.put("sw", org.json.JSONArray(listOf(0.5, 0.7, 0.5, 0.3)))
+                            "swipeD" -> rule.put("sw", org.json.JSONArray(listOf(0.5, 0.3, 0.5, 0.7)))
+                            "repeat" -> { rule.put("tx", 0.5); rule.put("ty", 0.6) }
+                        }
                         val cfg = ConfigStore.load(this)
-                        val arr = cfg.optJSONArray("autoTaps") ?: org.json.JSONArray().also { cfg.put("autoTaps", it) }
-                        arr.put(org.json.JSONObject().put("x", fx.toDouble()).put("y", fy.toDouble()).put("color", color)
-                            .put("counts", arr.length() == 0))
+                        val arr = cfg.optJSONArray("autoRules") ?: org.json.JSONArray().also { cfg.put("autoRules", it) }
+                        arr.put(rule)
                         ConfigStore.save(this, cfg)
-                        "Đã thêm điểm bấm thứ ${arr.length()}"
+                        "Đã thêm quy tắc \"$name\""
                     }
                     android.os.Handler(mainLooper).post { android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show() }
                 }.start()

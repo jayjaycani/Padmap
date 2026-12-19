@@ -138,11 +138,11 @@ class LayoutEditor(private val ctx: Context) {
     // ----- Chọn một điểm trên game (cho tự đá AI) -----
     private var pickChip: View? = null
 
-    /** Hiện nút nổi "Chọn điểm": người dùng mở tới đúng màn rồi bấm nó, sau đó chạm vào nút cần bấm. */
-    fun armPicker(onPick: (Float, Float) -> Unit) {
+    /** Hiện nút nổi "Khoanh vùng": người dùng mở tới đúng màn rồi bấm nó, sau đó kéo khung quanh thứ cần nhận ra. */
+    fun armPicker(onPick: (Float, Float, Float, Float) -> Unit) {
         pickChip?.let { runCatching { wm.removeView(it) } }
         val chip = TextView(ctx).apply {
-            text = "📍 Chọn điểm"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
+            text = "📍 Khoanh vùng"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(Ui.dp(ctx, 16f), Ui.dp(ctx, 10f), Ui.dp(ctx, 16f), Ui.dp(ctx, 10f))
             background = Ui.bg(Ui.ACCENT, 22f, null, ctx)
@@ -150,24 +150,39 @@ class LayoutEditor(private val ctx: Context) {
         val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 40f) }
         chip.setOnClickListener {
             runCatching { wm.removeView(chip) }; pickChip = null
-            val catcher = FrameLayout(ctx).apply {
-                setBackgroundColor(Color.argb(40, 0, 0, 0))
-                addView(Ui.text(ctx, "Chạm vào đúng nút cần bấm (vd \"Tiếp\")", 16f, Color.WHITE, true).apply {
-                    setShadowLayer(6f, 0f, 1f, Color.BLACK)
-                }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 40f) })
+            val rect = android.graphics.RectF()
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 2f).toFloat(); color = Color.YELLOW }
+            var sx = 0f; var sy = 0f
+            val catcher = object : FrameLayout(ctx) {
+                init { setWillNotDraw(false) }
+                override fun onDraw(c: Canvas) { super.onDraw(c); if (!rect.isEmpty) c.drawRect(rect, paint) }
             }
-            catcher.setOnTouchListener { _, e ->
-                if (e.actionMasked == MotionEvent.ACTION_UP) {
-                    val (sw, sh) = realSize()
-                    runCatching { wm.removeView(catcher) }
-                    onPick(e.rawX / sw, e.rawY / sh)
+            catcher.setBackgroundColor(Color.argb(30, 0, 0, 0))
+            catcher.addView(Ui.text(ctx, "Kéo một khung ôm sát thứ cần nhận ra (nút, dấu tích, chữ…)", 16f, Color.WHITE, true).apply {
+                setShadowLayer(6f, 0f, 1f, Color.BLACK)
+            }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 40f) })
+            catcher.setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { sx = e.x; sy = e.y; rect.setEmpty() }
+                    MotionEvent.ACTION_MOVE -> { rect.set(minOf(sx, e.x), minOf(sy, e.y), maxOf(sx, e.x), maxOf(sy, e.y)); v.invalidate() }
+                    MotionEvent.ACTION_UP -> {
+                        val (sw, sh) = realSize()
+                        val off = IntArray(2).also { v.getLocationOnScreen(it) }
+                        var l = minOf(sx, e.x) + off[0]; var t = minOf(sy, e.y) + off[1]
+                        var r = maxOf(sx, e.x) + off[0]; var b = maxOf(sy, e.y) + off[1]
+                        val min = Ui.dp(ctx, 24f)
+                        if (r - l < min) { val c = (l + r) / 2; l = c - min; r = c + min } // chỉ chạm: lấy ô nhỏ quanh chỗ chạm
+                        if (b - t < min) { val c = (t + b) / 2; t = c - min; b = c + min }
+                        runCatching { wm.removeView(catcher) }
+                        onPick(l / sw, t / sh, (r - l) / sw, (b - t) / sh)
+                    }
                 }
                 true
             }
             runCatching { wm.addView(catcher, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true)) }
         }
         runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip }
-        toast("Mở game tới màn cần bấm (vd hết trận), rồi bấm \"📍 Chọn điểm\"")
+        toast("Mở game tới màn cần nhận ra, rồi bấm \"📍 Khoanh vùng\"")
     }
 
     /** Chấm trạng thái trên nút ✎: xanh = đang map, vàng = mất tay cầm (đang chờ), xám = đang tắt. */
