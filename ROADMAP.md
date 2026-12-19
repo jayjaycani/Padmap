@@ -31,13 +31,11 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 (trống)
 
 ## Gợi ý chờ người dùng duyệt
-- Đá AI gọn lại: mục chính chỉ còn Giấu tay cầm + Bắt đầu tự đá (kèm trạng thái) + "Tùy chỉnh nâng cao ›" (màn riêng). Trong đó bỏ Nhận dễ/khắt khe, bỏ Đưa lên, chữ dễ hiểu, mỗi quy tắc 1 công tắc + Đổi tên/Xóa.
-- Đá AI nhiều sự kiện (TBN 2 trận, Anh 2, C1 4): sau mỗi trận ra ngoài danh sách để kiểm tra tích xanh. Thấy To Match mà không phải vừa bấm Continue/Next (<60s) thì bấm Back ra danh sách → có tích thì vuốt, chưa thì Continue. Dự phòng: cho nhập số trận từng sự kiện theo thứ tự. Cần video màn sau trận (game quay về đâu).
-- Nút dừng tự đá ngay trên bong bóng ✎ (đang phải vào app mới dừng được).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-47: Đá AI gọn (Bắt đầu / Giấu tay cầm / Tùy chỉnh nâng cao ›). Sau trận thấy To Match mà không vừa bấm Continue/Next (<90s) → bấm Back ra danh sách kiểm tra tích. Nút AI nổi (tạm dừng/tiếp tục/dừng), rời game tự tạm dừng + ẩn, vào lại chạy tiếp. Bắt đầu tự mở game. Không cần tay cầm. Chưa biết: sau trận game về đâu, tích có hiện ngay không.
 - build-46: tự đá theo quy tắc so mẫu ảnh. Bộ eFootball có sẵn: tích xanh → vuốt sang thẻ sau; Continue thẻ đầu; nút xanh góc dưới phải (To Match/Next, đếm trận, 1 lần/2 phút); Replay → chạm liên tục. Người dùng tự thêm (khoanh vùng + chọn chạm/chạm liên tục/vuốt), bật/tắt, đổi tên, đếm trận, nới/siết, đưa lên, xóa, về bộ có sẵn. Mẫu lấy từ video 2340x1080, máy tỉ lệ khác có thể phải khoanh lại.
 - build-45: joystick mới (nhấc ngón khi buông nhanh, bỏ qua nảy) + "Gửi dữ liệu cần trái"; layout theo D-pad (tạo bằng Sao chép/Mới tinh, chuyển cấu hình cũ); "Áp dụng thay đổi cho cả"; Back hỏi Lưu/Bỏ; Mặc định rồi Hủy; nút ✎ bong bóng; Về ảnh mặc định; RT phạt góc trong Cố định; Hướng dẫn sử dụng; Đá AI (giấu tay cầm, tự bấm qua màn hết trận).
 - (Theo dõi, không ưu tiên) Chạm tay lên màn hình cùng lúc với tay cầm — người dùng không chạm khi chơi.
