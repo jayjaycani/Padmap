@@ -188,7 +188,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         var tmr = 0.0; var tmg = 0.0; var tmb = 0.0
         if (r.norm) { for (k in 0 until n) { tmr += t[k * 3]; tmg += t[k * 3 + 1]; tmb += t[k * 3 + 2] }; tmr /= n; tmg /= n; tmb /= n }
         val coarse = r.thr * 1.8 + 4
-        val limit = coarse * n * 3
+        var limit = coarse * n * 3
         val cs = ArrayList<DoubleArray>()
         for (y in y0..y1) for (x in x0..x1) {
             var sum = 0.0
@@ -209,7 +209,14 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     sum += abs((sm.r[i] - gr) - (t[k * 3] - tmr)) + abs((sm.g[i] - gg) - (t[k * 3 + 1] - tmg)) + abs((sm.b[i] - gb) - (t[k * 3 + 2] - tmb))
                 }
             }
-            if (sum <= limit && cs.size < 4000) cs.add(doubleArrayOf(sum / (n * 3), x.toDouble(), y.toDouble()))
+            if (sum <= limit) {
+                cs.add(doubleArrayOf(sum / (n * 3), x.toDouble(), y.toDouble()))
+                if (cs.size >= 3000) { // giữ 600 chỗ giống nhất, siết ngưỡng dò thô theo đó
+                    cs.sortBy { it[0] }
+                    while (cs.size > 600) cs.removeAt(cs.size - 1)
+                    limit = cs.last()[0] * n * 3
+                }
+            }
         }
         cs.sortBy { it[0] }
         val picked = ArrayList<DoubleArray>()
