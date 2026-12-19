@@ -28,6 +28,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Đá AI – màn sau trận (video 1000044623, ảnh ở /home/claude/gen/post*.png). Thứ tự: Full Time thống kê → Next; màn kết quả đỏ (Stats/Player Ratings) → Next; nền đỏ → Next; Campaign hub (Details + Next) → Next; tím "Campaign Hub Reward / Event Reward … Tap to Close" → chạm giữa; popup "Event Points Acquired" nút OK trắng giữa → OK; màn sự kiện To Match → Back → danh sách → Continue (đã chạy).
+  Cách làm: tách To Match và Next thành 2 quy tắc (mẫu vùng chữ để phân biệt). Next: luôn bấm. To Match: giữ logic Back sau trận. Thêm "Tap to Close" (mẫu chữ, chạm giữa) và "OK" (nút trắng, cho dò theo cả chiều dọc). Đều là giao diện chung của eFootball nên đổi sự kiện vẫn chạy.
 - Đá AI – hết hiệp (video 1000044618): màn thống kê "Half Time" có nút Next góc dưới phải (cùng chỗ To Match) nhưng PadMap không bấm (đang hiểu nhầm là "vừa đá xong" → bấm Back vào chỗ trống). Thêm quy tắc nhận màn thống kê (cột chữ Possession/Shots… giữa màn, ảnh lưu ở /home/claude/gen/halftime.png) → bấm Next, đặt trước quy tắc To Match. Chắc dùng được cả màn Full Time. Chưa biết màn sau trận.
 - Nút AI nổi trông "AI"/nghiệp dư: làm lại kiểu chuyên nghiệp – viên nhỏ tối mờ, icon ▶/⏸ + "2/5", tự thụt mép như ✎; menu gọn dạng hàng icon (Tạm dừng/Tiếp tục, Dừng), bỏ chữ "AI" xanh lá và nút "Đóng" (chạm ra ngoài là đóng).
 
