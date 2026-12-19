@@ -53,6 +53,10 @@ class AutoRulesActivity : Activity() {
             col.setOnClickListener { edit(i) }
             row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(Switch(this).apply {
+                // Màu sáng rõ trên nền tối: bật = cam, tắt = xám sáng
+                val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                thumbTintList = android.content.res.ColorStateList(st, intArrayOf(Ui.ACCENT, android.graphics.Color.rgb(200, 205, 214)))
+                trackTintList = android.content.res.ColorStateList(st, intArrayOf(android.graphics.Color.argb(150, 255, 154, 60), android.graphics.Color.rgb(90, 98, 112)))
                 isChecked = r.optBoolean("on", true)
                 setOnCheckedChangeListener { _, on -> r.put("on", on); AutoRules.save(this@AutoRulesActivity, arr) }
             })

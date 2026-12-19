@@ -85,15 +85,15 @@ class LayoutEditor(private val ctx: Context) {
             background = Ui.bg(Ui.ACCENT, 26f, null, ctx)
             contentDescription = "Chỉnh nút trên game"
         }
-        val lp = overlayParams(size, size, true).apply {
-            x = prefs.getInt("floaterX", Ui.dp(ctx, 12f)); y = prefs.getInt("floaterY", Ui.dp(ctx, 120f))
-        }
+        val lp = overlayParams(size, size, true)
+        floaterHome(lp, size)
         val slop = ViewConfiguration.get(ctx).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false; var magnet = false
         fun place(x: Int, y: Int) { lp.x = x; lp.y = y; runCatching { wm.updateViewLayout(v, lp) } }
         v.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    floaterTouch = true
                     ui.removeCallbacks(tuck); untuck(v, lp)
                     downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; dragging = false; magnet = false
                 }
@@ -112,6 +112,7 @@ class LayoutEditor(private val ctx: Context) {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    floaterTouch = false
                     if (dragging) {
                         if (magnet) {
                             // Thu nhỏ rồi biến mất
@@ -192,6 +193,7 @@ class LayoutEditor(private val ctx: Context) {
         val r = object : Runnable {
             override fun run() {
                 if (floater !== v) return
+                keepFloaterOnScreen(v)
                 val s = Bridge.svc
                 thread {
                     val st = if (s == null || !Bridge.running) "stopped" else try { s.status() } catch (_: Throwable) { "stopped" }
@@ -279,10 +281,32 @@ class LayoutEditor(private val ctx: Context) {
     }
 
     /** Thả nút ở chỗ khác: tự trượt dính vào mép trái/phải, vài giây không dùng thì thụt vào một nửa và mờ đi. */
+    /** Vị trí nút ✎ theo cạnh (trái/phải) + tỉ lệ chiều cao: xoay màn vẫn nằm trong màn. */
+    private fun floaterHome(lp: WindowManager.LayoutParams, size: Int) {
+        val (sw, sh) = realSize()
+        val right = prefs.getBoolean("floaterRight", false)
+        val fy = prefs.getFloat("floaterYF", 0.3f)
+        lp.x = if (right) sw - size else 0
+        lp.y = (fy * sh).toInt().coerceIn(Ui.dp(ctx, 24f), maxOf(Ui.dp(ctx, 24f), sh - size - Ui.dp(ctx, 24f)))
+    }
+
+    /** Nút ✎ lọt ra ngoài màn (vd sau khi xoay) thì đưa về mép. */
+    private var floaterTouch = false
+    private fun keepFloaterOnScreen(v: View) {
+        if (floaterTouch) return
+        val lp = v.layoutParams as? WindowManager.LayoutParams ?: return
+        val (sw, sh) = realSize()
+        val size = v.width.takeIf { it > 0 } ?: Ui.dp(ctx, 52f)
+        val out = lp.x < -size / 2 - 2 || lp.x > sw - size / 2 + 2 || lp.y < 0 || lp.y > sh - size ||
+            (lp.x > size && lp.x < sw - size * 2) // nằm lửng giữa màn do toạ độ của chiều cũ
+        if (out) { tucked = false; v.alpha = 1f; floaterHome(lp, size); runCatching { wm.updateViewLayout(v, lp) }; ui.removeCallbacks(tuck); ui.postDelayed(tuck, 3000) }
+    }
+
     private fun snapToEdge(v: View, lp: WindowManager.LayoutParams, size: Int) {
         val (sw, sh) = realSize()
         val toX = if (lp.x + size / 2 < sw / 2) 0 else sw - size
         val y = lp.y.coerceIn(Ui.dp(ctx, 24f), sh - size - Ui.dp(ctx, 24f))
+        prefs.edit().putBoolean("floaterRight", toX > 0).putFloat("floaterYF", y.toFloat() / sh).apply()
         android.animation.ValueAnimator.ofInt(lp.x, toX).apply {
             duration = 220; interpolator = android.view.animation.OvershootInterpolator(1.2f)
             addUpdateListener { lp.x = it.animatedValue as Int; lp.y = y; runCatching { wm.updateViewLayout(v, lp) } }
@@ -606,6 +630,8 @@ class LayoutEditor(private val ctx: Context) {
                             chooser(list, e.rawX, e.rawY)
                         }
                         if (k != null && moved) {
+                            // Đang kéo: bảng mờ hẳn để thấy chấm (chạm vẫn đi theo chấm đang kéo, không bị bảng chặn)
+                            if (panel.visibility == View.VISIBLE && panel.alpha > 0.2f) panel.animate().alpha(0.12f).setDuration(120).start()
                             val nx = (e.rawX / sw).coerceIn(0f, 1f); val ny = (e.rawY / sh).coerceIn(0f, 1f)
                             setPos(k, nx, ny)
                             if (k == applyFor) for (sk in sibPoints(k)) setPos(sk, nx, ny)
@@ -614,6 +640,16 @@ class LayoutEditor(private val ctx: Context) {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         val k = dragging
+                        if (k != null && moved && panel.visibility == View.VISIBLE) {
+                            // Thả tay: bảng hiện lại ở phía không che chấm
+                            if (k == selected && !panelMoved) {
+                                val lpP = panel.layoutParams as FrameLayout.LayoutParams
+                                val onLeft = lpP.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.START
+                                val ptLeft = fx(k) < 0.5f
+                                if (onLeft == ptLeft) showPanelAt(!ptLeft, keepScroll = true)
+                            }
+                            panel.animate().alpha(1f).setDuration(150).start()
+                        }
                         when {
                             k != null && !moved -> pts.firstOrNull { it.key == k }?.let { selected = k; showPanel(it) }
                             k == null && ambiguous.isNotEmpty() -> chooser(ambiguous, e.rawX, e.rawY)
@@ -673,8 +709,9 @@ class LayoutEditor(private val ctx: Context) {
         }
         val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         bar.addView(Ui.text(ctx, if (portrait) "Hãy mở game (màn hình ngang) rồi bấm ✎ lại."
-            else "${ConfigStore.activeGame(ctx).name}: kéo để đặt · chạm để chỉnh", 13f),
-            Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 10f) })
+            else "${ConfigStore.activeGame(ctx).name}: kéo để đặt · chạm để chỉnh", 13f).apply {
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+            Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(ctx, 10f) })
         fun barBtn(t: String, primary: Boolean = false, f: () -> Unit) =
             bar.addView(Ui.button(ctx, t, primary, f).apply { minHeight = Ui.dp(ctx, 40f); textSize = 14f },
                 Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
@@ -688,10 +725,11 @@ class LayoutEditor(private val ctx: Context) {
         if (!portrait) {
             tabsBox = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             top.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tabsBox) },
-                Ui.lp(w = WRAP_CONTENT, top = Ui.dp(ctx, 6f)))
+                Ui.lp(w = FrameLayout.LayoutParams.MATCH_PARENT, top = Ui.dp(ctx, 6f)))
         } else tabsBox = LinearLayout(ctx)
-        root.addView(top, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-            .apply { topMargin = Ui.dp(ctx, 10f) })
+        // Thanh trên rộng hết màn (trừ lề): nút Lưu luôn hiện, hàng layout dài thì cuộn ngang
+        root.addView(top, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, WRAP_CONTENT, Gravity.TOP)
+            .apply { topMargin = Ui.dp(ctx, 10f); leftMargin = Ui.dp(ctx, 48f); rightMargin = Ui.dp(ctx, 48f) })
 
         modal = FrameLayout(ctx).apply {
             visibility = View.GONE
@@ -1007,7 +1045,20 @@ class LayoutEditor(private val ctx: Context) {
 
     private fun header(bx: LinearLayout, title: String, onRename: (() -> Unit)? = null) {
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(Ui.text(ctx, title, 16f, Ui.TEXT, true), Ui.lp(w = 0, weight = 1f))
+        // Giữ tiêu đề (có vạch ⠿) để kéo bảng đi chỗ khác
+        val grip = Ui.text(ctx, "⠿  $title", 16f, Ui.TEXT, true)
+        var gx = 0f; var gy = 0f; var tx0 = 0f; var ty0 = 0f
+        grip.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { gx = e.rawX; gy = e.rawY; tx0 = panel.translationX; ty0 = panel.translationY }
+                MotionEvent.ACTION_MOVE -> {
+                    if (hypot(e.rawX - gx, e.rawY - gy) > Ui.dp(ctx, 6f)) panelMoved = true
+                    panel.translationX = tx0 + e.rawX - gx; panel.translationY = ty0 + e.rawY - gy
+                }
+            }
+            true
+        }
+        head.addView(grip, Ui.lp(w = 0, weight = 1f))
         if (onRename != null) head.addView(Ui.text(ctx, "Đổi tên", 13f, Ui.ACCENT, true).apply {
             setPadding(Ui.dp(ctx, 10f), Ui.dp(ctx, 6f), Ui.dp(ctx, 6f), Ui.dp(ctx, 6f)); setOnClickListener { onRename() }
         })
@@ -1187,14 +1238,19 @@ class LayoutEditor(private val ctx: Context) {
     }
 
     /** Đặt bảng ở phía đối diện với điểm để không che nó. */
-    private fun showPanelAt(left: Boolean) {
-        (panel.layoutParams as FrameLayout.LayoutParams).gravity = (if (left) Gravity.START else Gravity.END) or Gravity.BOTTOM
-        panel.requestLayout()
+    private var panelMoved = false
+    private fun showPanelAt(left: Boolean, keepScroll: Boolean = false) {
+        if (!panelMoved) {
+            (panel.layoutParams as FrameLayout.LayoutParams).gravity = (if (left) Gravity.START else Gravity.END) or Gravity.BOTTOM
+            panel.translationX = 0f; panel.translationY = 0f
+            panel.requestLayout()
+        }
+        panel.alpha = 1f
         panel.visibility = View.VISIBLE
-        panel.scrollTo(0, 0)
+        if (!keepScroll) panel.scrollTo(0, 0)
     }
 
-    private fun hidePanel() { panel.visibility = View.GONE; selected = null }
+    private fun hidePanel() { panel.visibility = View.GONE; selected = null; panelMoved = false }
 
     private fun hideKeyboard(v: View) {
         (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
