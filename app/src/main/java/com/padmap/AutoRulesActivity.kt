@@ -41,6 +41,7 @@ class AutoRulesActivity : Activity() {
         val card = Ui.card(this)
         for (i in 0 until arr.length()) {
             val r = arr.getJSONObject(i)
+            if (r.optBoolean("helper")) continue
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 val p = Ui.dp(this@AutoRulesActivity, 14f); setPadding(p, p / 2, p, p / 2)

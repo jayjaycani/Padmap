@@ -5,7 +5,7 @@ import org.json.JSONArray
 
 /** Quy tắc tự đá của trò đang chọn (lưu trong bộ phím, key "autoRules"). */
 object AutoRules {
-    private val presetIds = setOf("tick", "cont", "tomatch", "replay")
+    private val presetIds = setOf("tick", "cont", "enter", "next", "tomatch", "back", "xclose", "tapclose", "ok", "replay")
 
     fun load(c: Context): JSONArray {
         val cfg = ConfigStore.load(c)

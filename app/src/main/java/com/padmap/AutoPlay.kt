@@ -70,47 +70,63 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         }
     } catch (e: Throwable) { log("Không chụp được màn hình: $e"); null }
 
-    /** Lưới màu gw x gh của vùng (x, y, w, h) theo tỉ lệ màn hình. Mỗi ô lấy trung bình 9 điểm. */
-    private fun sample(s: Shot, x: Double, y: Double, w: Double, h: Double, gw: Int, gh: Int): ByteArray {
-        val out = ByteArray(gw * gh * 3)
-        val cw = w * s.w / gw; val ch = h * s.h / gh
+    /** Lưới màu gw x gh của vùng (x, y, w, h) tính bằng điểm ảnh. Mỗi ô lấy trung bình 9 điểm. */
+    private fun samplePx(s: Shot, x: Double, y: Double, w: Double, h: Double, gw: Int, gh: Int): IntArray {
+        val out = IntArray(gw * gh * 3)
+        val cw = w / gw; val ch = h / gh
         var n = 0
         for (j in 0 until gh) for (i in 0 until gw) {
-            val cx = (x + (i + 0.5) / gw * w) * s.w; val cy = (y + (j + 0.5) / gh * h) * s.h
+            val cx = x + (i + 0.5) * cw; val cy = y + (j + 0.5) * ch
             var r = 0; var g = 0; var b = 0
             for (dy in -1..1) for (dx in -1..1) {
                 val px = (cx + dx * cw / 4).toInt(); val py = (cy + dy * ch / 4).toInt()
                 r += s.at(px, py, 0); g += s.at(px, py, 1); b += s.at(px, py, 2)
             }
-            out[n++] = (r / 9).toByte(); out[n++] = (g / 9).toByte(); out[n++] = (b / 9).toByte()
+            out[n++] = r / 9; out[n++] = g / 9; out[n++] = b / 9
         }
         return out
     }
 
-    /** So sau khi trừ màu trung bình (bỏ qua nền đổi sáng/tối, vd chữ trắng trên nền tím đậm nhạt khác nhau). */
-    private fun ndiff(a: ByteArray, b: ByteArray): Double {
-        val n = a.size / 3; var out = 0.0
+    private fun score(t: IntArray, g: IntArray, norm: Boolean): Double {
+        val n = t.size / 3; var out = 0.0
         for (k in 0 until 3) {
-            var ma = 0.0; var mb = 0.0
-            for (i in 0 until n) { ma += a[i * 3 + k].toInt() and 255; mb += b[i * 3 + k].toInt() and 255 }
-            ma /= n; mb /= n
-            for (i in 0 until n) out += abs(((a[i * 3 + k].toInt() and 255) - ma) - ((b[i * 3 + k].toInt() and 255) - mb))
+            var mt = 0.0; var mg = 0.0
+            if (norm) { for (i in 0 until n) { mt += t[i * 3 + k]; mg += g[i * 3 + k] }; mt /= n; mg /= n }
+            for (i in 0 until n) out += abs((t[i * 3 + k] - mt) - (g[i * 3 + k] - mg))
         }
-        return out / a.size
+        return out / t.size
     }
 
-    private fun diff(a: ByteArray, b: ByteArray): Double {
-        var sum = 0L
-        for (i in a.indices) sum += abs((a[i].toInt() and 255) - (b[i].toInt() and 255))
-        return sum.toDouble() / a.size
+    /** Ảnh thu nhỏ (cao ~360 điểm) để dò thô nhanh trên cả vùng rộng. */
+    private class Small(s: Shot) {
+        val f = maxOf(1, Math.round(s.h / 360.0).toInt())
+        val w = s.w / f; val h = s.h / f
+        val r = IntArray(w * h); val g = IntArray(w * h); val b = IntArray(w * h)
+        init {
+            val ff = f * f
+            for (y in 0 until h) for (x in 0 until w) {
+                var sr = 0; var sg = 0; var sb = 0
+                for (yy in 0 until f) {
+                    var o = s.off + ((y * f + yy) * s.w + x * f) * 4
+                    for (xx in 0 until f) {
+                        sr += s.px[o].toInt() and 255; sg += s.px[o + 1].toInt() and 255; sb += s.px[o + 2].toInt() and 255; o += 4
+                    }
+                }
+                val i = y * w + x; r[i] = sr / ff; g[i] = sg / ff; b[i] = sb / ff
+            }
+        }
     }
 
-    /** Cắt mẫu cho quy tắc mới (người dùng vừa khoanh vùng). */
+    /** Cắt mẫu cho quy tắc mới (người dùng vừa khoanh vùng). Kích thước tính theo chiều cao màn hình để không méo. */
     fun grab(x: Double, y: Double, w: Double, h: Double): String {
         val s = capture() ?: return "ERR"
         val gw = (w * s.w / 16).toInt().coerceIn(4, 24); val gh = (h * s.h / 16).toInt().coerceIn(3, 16)
-        val d = sample(s, x, y, w, h, gw, gh)
-        return JSONObject().put("gw", gw).put("gh", gh).put("data", Base64.encodeToString(d, Base64.NO_WRAP)).toString()
+        val d = samplePx(s, x * s.w, y * s.h, w * s.w, h * s.h, gw, gh)
+        val cx = x + w / 2; val cy = y + h / 2
+        return JSONObject().put("gw", gw).put("gh", gh)
+            .put("data", Base64.encodeToString(ByteArray(d.size) { d[it].toByte() }, Base64.NO_WRAP))
+            .put("wh", w * s.w / s.h).put("hh", h)
+            .put("region", JSONArray(listOf(cx - 0.08, cy - 0.08, cx + 0.08, cy + 0.08))).toString()
     }
 
     // ---------- Quy tắc ----------
@@ -118,15 +134,25 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     private class Rule(j: JSONObject) {
         val id = j.optString("id", "")
         val name = j.optString("name", "Quy tắc")
-        /** Chỉ làm khi lần chạm trước là một trong các quy tắc này (trong afterMs); không thì chạm elseTap (vd nút Back). */
+        /** Chỉ làm khi lần chạm trước là một trong các quy tắc này (trong afterMs); không thì bấm elseRule / elseTap (nút Back). */
         val after: Set<String>? = j.optJSONArray("after")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
         val afterMs = j.optLong("afterMs", 90_000)
         val elseTap = j.optJSONArray("elseTap")
-        val x = j.getDouble("x"); val y = j.getDouble("y"); val w = j.getDouble("w"); val h = j.getDouble("h")
+        val elseRule = j.optString("elseRule", "")
+        val helper = j.optBoolean("helper", false)
         val gw = j.getInt("gw"); val gh = j.getInt("gh")
-        val data: ByteArray = Base64.decode(j.getString("data"), Base64.DEFAULT)
-        val sx0 = j.optDouble("sx0", x); val sx1 = j.optDouble("sx1", x)
-        val sy0 = j.optDouble("sy0", y); val sy1 = j.optDouble("sy1", y)
+        val data: IntArray = Base64.decode(j.getString("data"), Base64.DEFAULT).let { d -> IntArray(d.size) { d[it].toInt() and 255 } }
+        // Mẫu mới: kích thước theo chiều cao màn (wh, hh) + vùng tìm tâm (region). Mẫu cũ: x, y, w, h theo tỉ lệ màn.
+        val newFmt = j.has("wh")
+        val wh = j.optDouble("wh", 0.0); val hh = j.optDouble("hh", 0.0)
+        val region: DoubleArray = j.optJSONArray("region")?.let { a -> DoubleArray(4) { a.getDouble(it) } } ?: run {
+            val x = j.optDouble("x"); val y = j.optDouble("y"); val w = j.optDouble("w"); val h = j.optDouble("h")
+            doubleArrayOf(j.optDouble("sx0", x) + w / 2 - 0.01, j.optDouble("sy0", y) + h / 2 - 0.01,
+                j.optDouble("sx1", x) + w / 2 + 0.01, j.optDouble("sy1", y) + h / 2 + 0.01)
+        }
+        val oldW = j.optDouble("w", 0.0); val oldH = j.optDouble("h", 0.0)
+        /** Nút trên thẻ sự kiện: bỏ qua nếu góc trên phải của thẻ có tích (dx, dy, bán kính theo chiều cao màn). */
+        val noTick: DoubleArray? = j.optJSONArray("noTick")?.let { a -> DoubleArray(3) { a.getDouble(it) } }
         val norm = j.optBoolean("norm", false)
         /** Làm liên tiếp chừng này lần mà không có bước nào khác chen vào → coi như xong hết, tự dừng. */
         val stopAfter = j.optInt("stopAfter", 0)
@@ -135,24 +161,76 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val tx = j.optDouble("tx", Double.NaN); val ty = j.optDouble("ty", Double.NaN)
         val sw = j.optJSONArray("sw")
         val counts = j.optBoolean("counts", false)
+
+        fun pw(s: Shot) = if (newFmt) wh * s.h else oldW * s.w
+        fun ph(s: Shot) = if (newFmt) hh * s.h else oldH * s.h
     }
 
-    /** Vị trí khớp (góc trên trái vùng) hoặc null. */
-    private fun find(s: Shot, r: Rule): Pair<Double, Double>? {
-        val stepX = r.w / r.gw / 2; val stepY = r.h / r.gh / 2
-        var best = Double.MAX_VALUE; var bx = r.sx0; var by = r.sy0
-        var x = r.sx0
-        while (x <= r.sx1 + 1e-9) {
-            var y = r.sy0
-            while (y <= r.sy1 + 1e-9) {
-                val g = sample(s, x, y, r.w, r.h, r.gw, r.gh)
-                val d = if (r.norm) ndiff(r.data, g) else diff(r.data, g)
-                if (d < best) { best = d; bx = x; by = y }
-                y += stepY
+    /** Một chỗ khớp: góc trên trái + kích thước (điểm ảnh). */
+    private class Hit(val score: Double, val x: Double, val y: Double, val w: Double, val h: Double) {
+        val cx get() = x + w / 2
+        val cy get() = y + h / 2
+    }
+
+    /** Tìm mọi chỗ khớp trong vùng của quy tắc: dò thô trên ảnh nhỏ rồi so kỹ ở độ phân giải gốc. Sắp từ trái sang phải. */
+    private fun findAll(s: Shot, sm: Small, r: Rule, maxN: Int): List<Hit> {
+        val f = sm.f
+        val pw = r.pw(s); val ph = r.ph(s)
+        val tw = pw / f; val th = ph / f
+        if (tw < 2 || th < 2) return emptyList()
+        val x0 = maxOf(0, (r.region[0] * sm.w - tw / 2).toInt()); val x1 = minOf(sm.w - tw.toInt() - 1, (r.region[2] * sm.w - tw / 2).toInt())
+        val y0 = maxOf(0, (r.region[1] * sm.h - th / 2).toInt()); val y1 = minOf(sm.h - th.toInt() - 1, (r.region[3] * sm.h - th / 2).toInt())
+        if (x1 < x0 || y1 < y0) return emptyList()
+        val n = r.gw * r.gh
+        val ox = IntArray(n); val oy = IntArray(n)
+        for (j in 0 until r.gh) for (i in 0 until r.gw) { ox[j * r.gw + i] = ((i + 0.5) * tw / r.gw).toInt(); oy[j * r.gw + i] = ((j + 0.5) * th / r.gh).toInt() }
+        val t = r.data
+        var tmr = 0.0; var tmg = 0.0; var tmb = 0.0
+        if (r.norm) { for (k in 0 until n) { tmr += t[k * 3]; tmg += t[k * 3 + 1]; tmb += t[k * 3 + 2] }; tmr /= n; tmg /= n; tmb /= n }
+        val coarse = r.thr * 1.8 + 4
+        val limit = coarse * n * 3
+        val cs = ArrayList<DoubleArray>()
+        for (y in y0..y1) for (x in x0..x1) {
+            var sum = 0.0
+            if (!r.norm) {
+                var k = 0
+                while (k < n) {
+                    val i = (y + oy[k]) * sm.w + x + ox[k]
+                    sum += abs(sm.r[i] - t[k * 3]) + abs(sm.g[i] - t[k * 3 + 1]) + abs(sm.b[i] - t[k * 3 + 2])
+                    if (sum > limit) break
+                    k++
+                }
+            } else {
+                var gr = 0.0; var gg = 0.0; var gb = 0.0
+                for (k in 0 until n) { val i = (y + oy[k]) * sm.w + x + ox[k]; gr += sm.r[i]; gg += sm.g[i]; gb += sm.b[i] }
+                gr /= n; gg /= n; gb /= n
+                for (k in 0 until n) {
+                    val i = (y + oy[k]) * sm.w + x + ox[k]
+                    sum += abs((sm.r[i] - gr) - (t[k * 3] - tmr)) + abs((sm.g[i] - gg) - (t[k * 3 + 1] - tmg)) + abs((sm.b[i] - gb) - (t[k * 3 + 2] - tmb))
+                }
             }
-            x += stepX
+            if (sum <= limit && cs.size < 4000) cs.add(doubleArrayOf(sum / (n * 3), x.toDouble(), y.toDouble()))
         }
-        return if (best <= r.thr) bx to by else null
+        cs.sortBy { it[0] }
+        val picked = ArrayList<DoubleArray>()
+        for (c in cs) {
+            if (picked.size >= maxN * 3) break
+            if (picked.any { abs(it[1] - c[1]) < tw / 2 && abs(it[2] - c[2]) < th / 2 }) continue
+            picked.add(c)
+        }
+        val out = ArrayList<Hit>()
+        val offs = doubleArrayOf(-1.0, -0.5, 0.0, 0.5, 1.0)
+        for (c in picked) {
+            var best = Double.MAX_VALUE; var bx = 0.0; var by = 0.0
+            for (dy in offs) for (dx in offs) {
+                val x = (c[1] + dx) * f; val y = (c[2] + dy) * f
+                val sc = score(t, samplePx(s, x, y, pw, ph, r.gw, r.gh), r.norm)
+                if (sc < best) { best = sc; bx = x; by = y }
+            }
+            if (best <= r.thr) out.add(Hit(best, bx, by, pw, ph))
+        }
+        out.sortBy { it.x }
+        return out.take(maxN)
     }
 
     private fun tap(x: Float, y: Float) = synchronized(inj) {
@@ -229,9 +307,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         stop()
         val j = JSONObject(json)
         val arr = j.optJSONArray("rules") ?: JSONArray()
-        val rules = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optBoolean("on", true) }
-            .mapNotNull { try { Rule(it) } catch (_: Throwable) { null } }
-        if (rules.isEmpty()) return "Chưa có quy tắc nào đang bật"
+        val all = (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { j -> try { Rule(j) to j.optBoolean("on", true) } catch (_: Throwable) { null } }
+        val byId = all.associate { it.first.id to it.first } // gồm cả bước đang tắt / bước phụ (tích, Back) để tra cứu
+        val rules = all.filter { it.second }.map { it.first }
+        if (rules.none { !it.helper }) return "Chưa có quy tắc nào đang bật"
         target = j.optInt("matches", 0); done = 0; last = ""; running = true; paused = false; away = false
         endMsg = ""; run = 0; lastRuleId = ""
         pkg = j.optString("pkg", ""); lastId = ""; lastT = 0L
@@ -254,17 +333,33 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                         if (isBlack(s)) { blackN++; if (blackN == 8) { warn = "Không nhìn được màn hình game (màn đen). Game có thể đang chặn chụp màn hình, vd nằm trong Thư mục bảo mật."; log("Tự đá: $warn") } }
                         else { blackN = 0; warn = "" }
                     }
-                    val hit = s?.let { sh -> rules.firstNotNullOfOrNull { r -> find(sh, r)?.let { r to it } } }
-                    if (s == null || hit == null) { SystemClock.sleep(1500); continue }
-                    val (r, pos) = hit
-                    val (fx, fy) = pos
+                    if (s == null) { SystemClock.sleep(1500); continue }
+                    val sm = Small(s)
+                    var tickCache: List<Hit>? = null
+                    fun ticks(): List<Hit> = tickCache ?: (byId["tick"]?.let { findAll(s, sm, it, 10) } ?: emptyList()).also { tickCache = it }
+                    var hit: Pair<Rule, Hit>? = null
+                    for (r in rules) {
+                        if (r.helper) continue
+                        val h = if (r.noTick != null) {
+                            // nút trên thẻ sự kiện: chọn nút đầu tiên (từ trái) mà thẻ chưa có tích
+                            findAll(s, sm, r, 6).firstOrNull { b ->
+                                val ex = b.cx + r.noTick[0] * s.h; val ey = b.cy + r.noTick[1] * s.h; val rad = r.noTick[2] * s.h
+                                ex < s.w - rad && ticks().none { abs(it.cx - ex) < rad && abs(it.cy - ey) < rad }
+                            }
+                        } else findAll(s, sm, r, 1).firstOrNull()
+                        if (h != null) { hit = r to h; break }
+                    }
+                    if (hit == null) { SystemClock.sleep(1500); continue }
+                    val (r, hp) = hit
                     last = r.name
-                    val px = if (r.tx.isNaN()) ((fx + r.w / 2) * s.w).toFloat() else (r.tx * s.w).toFloat()
-                    val py = if (r.ty.isNaN()) ((fy + r.h / 2) * s.h).toFloat() else (r.ty * s.h).toFloat()
+                    val px = if (r.tx.isNaN()) hp.cx.toFloat() else (r.tx * s.w).toFloat()
+                    val py = if (r.ty.isNaN()) hp.cy.toFloat() else (r.ty * s.h).toFloat()
                     val now = SystemClock.uptimeMillis()
                     // Vừa đá xong (không phải vừa bấm Continue/Next) → bấm Back ra danh sách để xem tích xanh
-                    if (r.after != null && r.elseTap != null && !(lastId in r.after && now - lastT < r.afterMs)) {
-                        tap((r.elseTap.getDouble(0) * s.w).toFloat(), (r.elseTap.getDouble(1) * s.h).toFloat())
+                    if (r.after != null && (r.elseTap != null || r.elseRule.isNotEmpty()) && !(lastId in r.after && now - lastT < r.afterMs)) {
+                        val back = byId[r.elseRule]?.let { findAll(s, sm, it, 1).firstOrNull() }
+                        if (back != null) tap(back.cx.toFloat(), back.cy.toFloat())
+                        else if (r.elseTap != null) tap((r.elseTap.getDouble(0) * s.w).toFloat(), (r.elseTap.getDouble(1) * s.h).toFloat())
                         lastId = "back"; lastT = now; last = "Back (ra danh sách)"
                         log("Tự đá: thấy To Match nhưng trước đó không phải Continue/Next (${lastId.ifEmpty { "chưa có" }}) → Back ra danh sách")
                         SystemClock.sleep(2500); continue
@@ -284,7 +379,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                             while (running && k < 40) {
                                 tap(px, py); SystemClock.sleep(450); k++
                                 val s2 = capture() ?: break
-                                if (find(s2, r) == null) break
+                                if (findAll(s2, Small(s2), r, 1).isEmpty()) break
                             }
                         }
                         else -> tap(px, py)
