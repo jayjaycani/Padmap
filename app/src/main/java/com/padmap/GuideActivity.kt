@@ -44,12 +44,12 @@ class GuideActivity : Activity() {
             "• Chọn app game trong trang của trò để nút ▶ mở đúng game.\n" +
             "• Đổi ảnh trò bằng \"Chọn ảnh từ thư viện\", về lại bằng \"Về ảnh mặc định\"."),
         Triple("7. Đá AI",
-            "Trong trang của trò: bật \"Giấu tay cầm khỏi game\" để game vẫn dùng vuốt của bạn, và bấm \"Bắt đầu tự đá\" để PadMap tự bấm qua các màn giữa các trận.",
-            "• eFootball có sẵn bộ quy tắc: thẻ sự kiện có tích xanh thì vuốt sang thẻ sau, bấm Continue, bấm nút xanh góc dưới phải (To Match / Next), gặp Replay thì chạm liên tục để bỏ qua.\n" +
-            "• Quy tắc được kiểm tra từ trên xuống, thấy cái nào trước làm cái đó.\n" +
-            "• Tự thêm: \"+ Thêm quy tắc\" → chọn việc cần làm → mở game tới đúng màn → bấm \"📍 Khoanh vùng\" → kéo khung ôm sát thứ cần nhận ra.\n" +
-            "• Bấm vào một quy tắc để bật/tắt, đổi tên, chọn đếm trận, nhận dễ hơn / khắt khe hơn, xóa.\n" +
-            "• Đủ số trận đã nhập thì tự dừng. Giấu tay cầm là tính năng thử nghiệm."),
+            "Trong trang của trò bấm \"Bắt đầu tự đá\": PadMap mở game và tự bấm qua các màn giữa các trận. Không cần tay cầm.",
+            "• eFootball có sẵn: sự kiện có tích xanh thì vuốt sang sự kiện sau, bấm Continue, To Match, Next; đá xong trận thì bấm Back ra ngoài xem đã đủ chưa; gặp Replay thì chạm để bỏ qua.\n" +
+            "• Nút AI nổi trong game: bấm để Tạm dừng / Tiếp tục / Dừng hẳn. Rời game thì tự tạm dừng và nút ẩn đi, vào lại thì chạy tiếp.\n" +
+            "• Đủ số trận đã nhập thì tự dừng.\n" +
+            "• Tùy chỉnh nâng cao: bật/tắt từng bước, tự thêm bước bằng cách khoanh vùng trên màn game.\n" +
+            "• Giấu tay cầm khỏi game (thử nghiệm): dùng khi vừa cầm tay cầm vừa để máy đá."),
         Triple("8. Chia sẻ bộ phím",
             "Xuất bộ phím thành đoạn mã để gửi bạn bè, nhập mã để dùng bộ phím của người khác.",
             "• Màn hình khác cỡ vẫn dùng được nhờ tự căn vị trí theo kiểu màn hình."),

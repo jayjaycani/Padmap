@@ -56,6 +56,10 @@ class OverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }
+        if (intent?.action == ACTION_AUTO_BUBBLE) {
+            if (Settings.canDrawOverlays(this)) autoBubble.show()
+            return START_STICKY
+        }
         if (intent?.action == ACTION_PICK_POINT) {
             val act = intent.getStringExtra("act") ?: "tap"
             val name = intent.getStringExtra("name") ?: "Quy tắc"
@@ -66,7 +70,7 @@ class OverlayService : Service() {
                     val msg = if (g == null || !g.startsWith("{")) "Không đọc được màn hình. Kiểm tra PadMap đã kích hoạt chưa." else {
                         val rule = org.json.JSONObject(g).put("x", fx.toDouble()).put("y", fy.toDouble())
                             .put("w", fw.toDouble()).put("h", fh.toDouble())
-                            .put("name", name).put("act", if (act.startsWith("swipe")) "swipe" else act)
+                            .put("id", "u${System.currentTimeMillis()}").put("name", name).put("act", if (act.startsWith("swipe")) "swipe" else act)
                             .put("on", true).put("thr", 22).put("counts", false)
                         when (act) { // vuốt từ giữa màn hình
                             "swipeL" -> rule.put("sw", org.json.JSONArray(listOf(0.7, 0.5, 0.25, 0.5)))
@@ -93,6 +97,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        autoBubble.hide()
         runCatching { unregisterReceiver(screenOff) }
         layoutEditor.hideAll()
         instance = null
@@ -102,6 +107,7 @@ class OverlayService : Service() {
     }
 
     private val wm by lazy { getSystemService(Context.WINDOW_SERVICE) as WindowManager }
+    private val autoBubble by lazy { AutoBubble(this) }
     private var cursorView: View? = null
     private val size = 56
     private val lp by lazy {
@@ -153,6 +159,7 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_AUTO_BUBBLE = "com.padmap.AUTO_BUBBLE"
         const val ACTION_PICK_POINT = "com.padmap.PICK_POINT"
         const val ACTION_CLOSE_EDITOR = "com.padmap.CLOSE_EDITOR"
         const val ACTION_EDIT = "com.padmap.EDIT_LAYOUT"

@@ -143,117 +143,49 @@ class GameActivity : Activity() {
     companion object { private const val PICK_IMG = 41 }
 
     private lateinit var aiBox: LinearLayout
-    private lateinit var autoTile: android.view.View
     private var autoOn = false
     private var autoStatus = ""
-
-    private val actNames = linkedMapOf("tap" to "Chạm vào đó", "repeat" to "Chạm liên tục tới khi hết",
-        "swipeL" to "Vuốt sang trái", "swipeR" to "Vuốt sang phải", "swipeU" to "Vuốt lên", "swipeD" to "Vuốt xuống")
-
-    private fun actLabel(r: org.json.JSONObject): String = when (r.optString("act")) {
-        "repeat" -> "chạm liên tục tới khi hết"
-        "swipe" -> "vuốt"
-        else -> "chạm"
-    } + if (r.optBoolean("counts")) " · đếm trận" else ""
-
-    /** Bộ có sẵn cho eFootball tự nạp lần đầu. */
-    private fun rules(): org.json.JSONArray {
-        val c = ConfigStore.load(this)
-        c.optJSONArray("autoRules")?.let { return it }
-        val arr = if (ConfigStore.isEfootball(this)) org.json.JSONArray(AutoPresets.EFOOTBALL) else org.json.JSONArray()
-        c.put("autoRules", arr); ConfigStore.save(this, c)
-        return arr
-    }
-
-    private fun saveRules(arr: org.json.JSONArray) {
-        val c = ConfigStore.load(this); c.put("autoRules", arr); ConfigStore.save(this, c); buildAi()
-    }
 
     private fun buildAi() {
         aiBox.removeAllViews()
         val hide = ConfigStore.load(this).optBoolean("hidePad", false)
+        aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
+            autoStatus.ifEmpty { "Tự bấm qua các màn giữa các trận. Không cần tay cầm." }, true) { toggleAuto() })
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
-            "Bật khi đá AI: game không thấy tay cầm nên vẫn dùng vuốt và tổ hợp của bạn", true) {
+            "Bật nếu vừa cầm tay cầm vừa để máy đá AI", true) {
             val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
             thread { Bridge.reload(this) }; buildAi()
         })
-        val arr = rules()
-        aiBox.addView(Ui.text(this, "Quy tắc tự bấm (kiểm tra từ trên xuống, thấy cái nào trước làm cái đó):", 13f, Ui.MUTED).apply {
-            setPadding(Ui.dp(context, 14f), Ui.dp(context, 10f), Ui.dp(context, 14f), Ui.dp(context, 4f))
+        aiBox.addView(MainActivity.tile(this, R.drawable.ic_tool, "Tùy chỉnh nâng cao ›", "Thêm hoặc tắt các bước tự bấm", false) {
+            startActivity(Intent(this, AutoRulesActivity::class.java))
         })
-        for (i in 0 until arr.length()) {
-            val r = arr.getJSONObject(i)
-            val on = r.optBoolean("on", true)
-            aiBox.addView(MainActivity.tile(this, R.drawable.ic_move, (if (on) "✓ " else "✗ ") + r.optString("name"),
-                (if (on) "" else "Đang tắt · ") + "Thấy là " + actLabel(r), true) { editRule(i) })
-        }
-        aiBox.addView(MainActivity.tile(this, R.drawable.ic_tool, "+ Thêm quy tắc", "Khoanh một thứ trên màn game, chọn việc cần làm khi thấy nó", true) { addRule() })
-        if (ConfigStore.isEfootball(this)) aiBox.addView(MainActivity.tile(this, R.drawable.ic_tool, "Về bộ quy tắc có sẵn", "Bỏ các quy tắc tự thêm, dùng lại bộ eFootball gốc", true) {
-            AlertDialog.Builder(this).setTitle("Về bộ có sẵn?").setMessage("Các quy tắc bạn tự thêm sẽ bị xóa.")
-                .setPositiveButton("Về bộ có sẵn") { _, _ -> saveRules(org.json.JSONArray(AutoPresets.EFOOTBALL)) }
-                .setNegativeButton("Hủy", null).show()
-        })
-        autoTile = MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
-            autoStatus.ifEmpty { "Vào màn sự kiện của game, bật AI đá trong trận, rồi bấm đây" }, false) { toggleAuto() }
-        aiBox.addView(autoTile)
-    }
-
-    private fun editRule(i: Int) {
-        val arr = rules(); val r = arr.getJSONObject(i)
-        val on = r.optBoolean("on", true); val counts = r.optBoolean("counts")
-        val items = arrayOf(if (on) "Tắt quy tắc này" else "Bật quy tắc này", "Đổi tên",
-            if (counts) "Bỏ đếm trận ở quy tắc này" else "Dùng quy tắc này để đếm trận",
-            "Nhận dễ hơn (khi không bấm)", "Nhận khắt khe hơn (khi bấm nhầm)", "Đưa lên trên", "Xóa")
-        AlertDialog.Builder(this).setTitle(r.optString("name"))
-            .setItems(items) { _, w ->
-                when (w) {
-                    0 -> { r.put("on", !on); saveRules(arr) }
-                    1 -> { val f = EditText(this).apply { setText(r.optString("name")); setSelectAllOnFocus(true) }
-                        AlertDialog.Builder(this).setTitle("Tên quy tắc").setView(f)
-                            .setPositiveButton("Lưu") { _, _ -> r.put("name", f.text.toString().ifBlank { "Quy tắc" }); saveRules(arr) }
-                            .setNegativeButton("Hủy", null).show() }
-                    2 -> { r.put("counts", !counts); saveRules(arr) }
-                    3 -> { r.put("thr", (r.optDouble("thr", 22.0) * 1.3).coerceAtMost(60.0)); saveRules(arr)
-                        Toast.makeText(this, "Đã nới: ${r.getDouble("thr").toInt()}", Toast.LENGTH_SHORT).show() }
-                    4 -> { r.put("thr", (r.optDouble("thr", 22.0) / 1.3).coerceAtLeast(4.0)); saveRules(arr)
-                        Toast.makeText(this, "Đã siết: ${r.getDouble("thr").toInt()}", Toast.LENGTH_SHORT).show() }
-                    5 -> if (i > 0) { val list = (0 until arr.length()).map { arr.get(it) }.toMutableList()
-                        val x = list.removeAt(i); list.add(i - 1, x); saveRules(org.json.JSONArray(list)) }
-                    6 -> { arr.remove(i); saveRules(arr) }
-                }
-            }.show()
-    }
-
-    private fun addRule() {
-        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
-        val keys = actNames.keys.toList()
-        AlertDialog.Builder(this).setTitle("Khi thấy nó thì làm gì?")
-            .setItems(actNames.values.toTypedArray()) { _, w ->
-                val f = EditText(this).apply { hint = "Tên, vd: Nút OK sau trận" }
-                AlertDialog.Builder(this).setTitle("Đặt tên quy tắc").setView(f)
-                    .setPositiveButton("Tiếp") { _, _ ->
-                        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_PICK_POINT)
-                            .putExtra("act", keys[w]).putExtra("name", f.text.toString().ifBlank { actNames[keys[w]] }))
-                    }.setNegativeButton("Hủy", null).show()
-            }.show()
     }
 
     private fun toggleAuto() {
         val s = Bridge.svc ?: run { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
         if (autoOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; runOnUiThread { autoOn = false; autoStatus = r; buildAi() } }; return }
-        val arr = rules()
+        val arr = AutoRules.load(this)
         if ((0 until arr.length()).none { arr.getJSONObject(it).optBoolean("on", true) }) {
-            Toast.makeText(this, "Chưa có quy tắc nào đang bật", Toast.LENGTH_LONG).show(); return
+            Toast.makeText(this, "Chưa có bước tự bấm nào đang bật (xem Tùy chỉnh nâng cao)", Toast.LENGTH_LONG).show(); return
         }
+        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
+        val pkg = GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
         val f = EditText(this).apply { setText("5"); inputType = android.text.InputType.TYPE_CLASS_NUMBER; setSelectAllOnFocus(true) }
-        AlertDialog.Builder(this).setTitle("Đá bao nhiêu trận?").setView(f)
+        AlertDialog.Builder(this).setTitle("Đá bao nhiêu trận?")
+            .setMessage(if (pkg != null) "PadMap sẽ mở game và bắt đầu. Bấm nút AI nổi để tạm dừng hoặc dừng." else "Chưa chọn app game nên PadMap không tự tạm dừng khi bạn rời game được. Chọn app game ở trên để có tính năng này.")
+            .setView(f)
             .setPositiveButton("Bắt đầu") { _, _ ->
                 val n = f.text.toString().toIntOrNull()?.coerceIn(1, 999) ?: 5
-                val json = org.json.JSONObject().put("matches", n).put("rules", arr).toString()
+                val json = org.json.JSONObject().put("matches", n).put("rules", arr).put("pkg", pkg ?: "").toString()
                 thread {
                     val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
-                    runOnUiThread { autoOn = r.startsWith("Đang"); autoStatus = r; buildAi() }
+                    runOnUiThread {
+                        autoOn = r.startsWith("Đang"); autoStatus = r; buildAi()
+                        if (autoOn) {
+                            startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE))
+                            pkg?.let { GameApps.launch(this, it) }
+                        } else Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+                    }
                 }
             }.setNegativeButton("Hủy", null).show()
     }
