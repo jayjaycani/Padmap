@@ -28,14 +28,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Đá AI: bật quay màn hình (thanh công cụ quay màn của Samsung) → PadMap tưởng rời game và tạm dừng. Do dò theo mCurrentFocus: thanh quay màn / bàn phím / cửa sổ nổi lấy focus. Sửa: dùng mFocusedApp (app đang focus, bỏ qua cửa sổ nổi) + màn tắt; chỉ coi là rời game khi mFocusedApp khác game, hoặc mCurrentFocus là NotificationShade/Keyguard (kéo thanh thông báo, màn khóa).
-- Đá AI – bản eFootball trong Thư mục bảo mật (Samsung Secure Folder, chế độ thủ công): vào Continue xong không bấm To Match. Chưa rõ nguyên nhân (video 3,8s không thấy). Nghi: (a) Thư mục bảo mật chặn chụp màn → PadMap thấy màn đen; (b) Continue do người dùng tự bấm nên PadMap hiểu To Match là "vừa đá xong" → bấm Back; (c) màn sau Continue khác (popup lần đầu vào sự kiện). Cần ảnh chụp màn lúc kẹt + nhật ký (Bấm thử tay cầm → Chi tiết kỹ thuật → Nhật ký phần chạy nền).
+- (Chờ ảnh + nhật ký từ build-51) Đá AI – bản eFootball trong Thư mục bảo mật (Samsung Secure Folder, chế độ thủ công): vào Continue xong không bấm To Match. Chưa rõ nguyên nhân (video 3,8s không thấy). Nghi: (a) Thư mục bảo mật chặn chụp màn → PadMap thấy màn đen; (b) Continue do người dùng tự bấm nên PadMap hiểu To Match là "vừa đá xong" → bấm Back; (c) màn sau Continue khác (popup lần đầu vào sự kiện). Cần ảnh chụp màn lúc kẹt + nhật ký (Bấm thử tay cầm → Chi tiết kỹ thuật → Nhật ký phần chạy nền).
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-51: dò rời game theo app đang focus (mFocusedApp), bỏ qua thanh quay màn/bàn phím; kéo thông báo/khóa màn vẫn tính rời game. Báo "màn đen" nếu không chụp được màn game. Nhật ký ghi rõ bước trước To Match. Bật thủ công: bấm Tiếp tục thì bắt đầu lại từ đầu (To Match đầu tiên → Back ra danh sách).
 - build-50: dò app đang dùng theo cửa sổ focus (tắt/khóa màn = rời game; nút AI ẩn ngay khi tắt màn, chỉ hiện khi xác nhận trong game); Tap to Close bấm vào chữ + bước bấm X bảng thông tin; nút tròn kiểu cũ (AI / 2 sọc trắng khi tạm dừng, menu ▶ / 2 sọc / ■ Dừng hẳn / Đóng); "Bật thủ công" cho nhiều acc (bấm Tiếp tục trong game nào thì theo dõi game đó).
 - build-48: màn sau trận (Next hết hiệp/hết trận/kết quả, Tap to Close, OK), tách Next ≠ To Match, tự dừng khi vuốt 8 lần liền toàn thẻ có tích, bỏ hỏi số trận (giới hạn trong Tùy chỉnh nâng cao), viên "Tự đá" mới. Người dùng xác nhận (build-47): Back → xem tích → Continue → vào trận chạy được.
 - build-47: Đá AI gọn (Bắt đầu / Giấu tay cầm / Tùy chỉnh nâng cao ›). Sau trận thấy To Match mà không vừa bấm Continue/Next (<90s) → bấm Back ra danh sách kiểm tra tích. Nút AI nổi (tạm dừng/tiếp tục/dừng), rời game tự tạm dừng + ẩn, vào lại chạy tiếp. Bắt đầu tự mở game. Không cần tay cầm. Chưa biết: sau trận game về đâu, tích có hiện ngay không.
