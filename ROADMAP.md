@@ -22,12 +22,14 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
 Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Cách làm việc
+- CHỈ sửa khi người dùng nói "bây giờ sửa đi" / "sửa". "Bạn tự làm" = để mình tự nghĩ cách làm, KHÔNG phải cho phép sửa.
 - Ý tưởng / vấn đề Claude tự nghĩ ra: chỉ GỢI Ý cho người dùng, không tự ghi vào "Chờ sửa", không tự sửa. Người dùng duyệt mới ghi.
 - Không gửi lại file/tài liệu cho người dùng. Người dùng báo "ok phần N" → tự nhắc bước tiếp theo.
 - Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
+- Đá AI – ăn mừng bàn thắng (ảnh 1000044635): khi ghi bàn hiện 3 nút trắng chữ xanh bên phải (Skip / Goal Celebration / On the Counter) → bấm Skip. Mẫu: nút "Skip" (nền trắng, chữ xanh), vùng phải trên.
 - Cần phải (video 1000044704): hiện cần phải = flick (vuốt nhanh) nên không làm được kiểu kéo chậm rồi giữ như tay (2 đường chuyền cuối video: kéo từ nút Chuyền chậm, có vạch ngắm). Đề xuất: đẩy nhanh rồi buông (< ~100ms) = flick skill như cũ; đẩy chậm / giữ = "kéo giữ": ngón ảo chạm tại điểm gốc (mặc định nút Chuyền, chọn được), đi theo cần phải trong bán kính, buông cần = nhấc ngón. Chờ người dùng xác nhận điểm gốc + bảo "sửa".
 
 ## Gợi ý chờ người dùng duyệt
@@ -50,7 +52,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Đã test OK (18/12): bắt lại tay cầm, lật 180°, thoát màn chỉnh không kẹt, ▶ Chơi (tạm ổn, còn ý kiến).
 
 ## Để sau
-- (Mai, chờ video) Bắt đầu tự đá → mở game → tự đi từ màn đầu tới danh sách sự kiện AI rồi chạy tiếp như hiện tại. Sau reset 9h sáng: đóng thông báo/sự kiện/box cầu thủ bằng nút X, nhận quà đăng nhập. Cần 2 video: mở game lúc không có gì, và lúc có thông báo/quà. Nút X dò khắp màn (vị trí khác nhau). Đường vào sự kiện có thể đổi theo mùa → ưu tiên nhận các nút chung (tab Events, Tour Event…). Lỗi thì người dùng dùng Bật thủ công.
+- Tự vào game tới danh sách sự kiện AI (video 1000044702 lần đầu trong ngày, 1000044703 bình thường): KONAMI → logo eFootball → màn tiêu đề eFootball 2027 (nút tròn ○ giữa dưới, chạm để vào) → [lần đầu trong ngày: Login Bonus (nút Continue trắng) → Festive Season Campaign (nút Continue trắng)] → Home (Manchester United…) → nút Match (tròn xanh ngọc góc dưới trái) → thẻ Tournament / Events / eFootball League / First Pitch → Events → thẻ "Event - VS AI" / "Event - PvP" → Event - VS AI → danh sách Tour Event (Long Journey, European Club Championship…) → chạy tiếp như hiện tại. Thứ 2 & 5 có sự kiện / thông báo khác: người dùng sẽ quay thêm (nút thoát X ở đâu).
+- (cũ) Bắt đầu tự đá → mở game → tự đi từ màn đầu tới danh sách sự kiện AI rồi chạy tiếp như hiện tại. Sau reset 9h sáng: đóng thông báo/sự kiện/box cầu thủ bằng nút X, nhận quà đăng nhập. Cần 2 video: mở game lúc không có gì, và lúc có thông báo/quà. Nút X dò khắp màn (vị trí khác nhau). Đường vào sự kiện có thể đổi theo mùa → ưu tiên nhận các nút chung (tab Events, Tour Event…). Lỗi thì người dùng dùng Bật thủ công.
 - Thẻ trạng thái: bỏ chữ kỹ thuật (trục, /dev/input…); chữ "Sẵn sàng" dễ hiểu nhầm → "Đã kích hoạt · chưa bật map phím", và cho biết tay cầm đã kết nối chưa.
 - Làm đẹp: màn chính, thẻ trò chơi, màn chỉnh nổi, icon, hiệu ứng.
 - Trước khi bán: repo Private + khóa ký mới; đổi URL báo bản mới (Updater.kt).
