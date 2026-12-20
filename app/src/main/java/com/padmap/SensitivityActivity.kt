@@ -32,7 +32,7 @@ class SensitivityActivity : Activity() {
         "Flick skill (cần phải)" to listOf(
             Item("flickDist", "Độ dài flick", 0.05, 0.40, 0.01, "%", 0.20, "Dài hơn nếu game không nhận flick"),
             Item("flickTimeMs", "Thời gian flick", 20.0, 300.0, 10.0, "ms", 120.0, "Thấp hơn = flick nhanh và gắt hơn"),
-            Item("rDragRadius", "Cần phải giữ: độ dài kéo", 0.05, 0.35, 0.01, "%", 0.15, "Đẩy chậm / giữ cần phải = kéo giữ từ nút Chuyền (có vạch ngắm). Buông cần = chuyền."),
+            Item("rDragRadius", "Cần phải giữ: độ dài kéo", 0.05, 0.35, 0.01, "%", 0.15, "Đẩy chậm / giữ cần phải = giữ và kéo chậm ở nút Dash (thả bóng, skill). Buông cần = nhấc tay."),
             Item("rDragDelayMs", "Cần phải: ranh giới flick / kéo giữ", 30.0, 200.0, 10.0, "ms", 70.0, "Đẩy hết cỡ nhanh hơn mức này = flick skill. Chậm hơn = kéo giữ."),
         ),
         "Phạt góc" to listOf(

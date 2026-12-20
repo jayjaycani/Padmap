@@ -50,7 +50,7 @@ class Config(json: String) {
     val flickRearm = raw.optDouble("flickRearm", 0.3).toFloat()
     /** Cần phải đẩy chậm / giữ = kéo giữ từ một nút (vd Chuyền có vạch ngắm). Đẩy nhanh vẫn là flick. */
     val rDrag = raw.optBoolean("rDrag", true)
-    val rDragFrom = raw.optString("rDragFrom", "pass")
+    val rDragFrom = raw.optString("rDragFrom", "dash")
     val rDragRadius = raw.optDouble("rDragRadius", 0.15).toFloat() * screenH
     val rDragDelayMs = raw.optLong("rDragDelayMs", 70)
     val triggerThreshold = raw.optDouble("triggerThreshold", 0.3).toFloat()

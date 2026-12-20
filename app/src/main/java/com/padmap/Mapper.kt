@@ -347,7 +347,7 @@ class Mapper(
     private val rDragCheck = Runnable { updateFlick() }
 
     private fun rAnchor(): FloatArray? = when {
-        cfg.hasPoint(cfg.rDragFrom + "@" + mode) -> cfg.point(cfg.rDragFrom + "@" + mode) // nút Chuyền của layout đang dùng
+        cfg.hasPoint(cfg.rDragFrom + "@" + mode) -> cfg.point(cfg.rDragFrom + "@" + mode) // điểm của layout đang dùng
         cfg.hasPoint(cfg.rDragFrom) -> cfg.point(cfg.rDragFrom)
         cfg.hasPoint("dash") -> cfg.point("dash")
         else -> null
@@ -384,6 +384,7 @@ class Mapper(
                 val a = rAnchor() ?: return
                 flickArmed = false; rDragging = true; flicking = true
                 h.removeCallbacks(rDragCheck)
+                inj.up(1) // nhấc ngón đang giữ Dash (nếu có) để game nhận cú kéo mới
                 inj.down(2, a[0], a[1])
                 val m = min(mag, 1f) / mag
                 h.postDelayed({ if (rDragging) inj.move(2, a[0] + x * m * cfg.rDragRadius, a[1] + y * m * cfg.rDragRadius) }, 16)
