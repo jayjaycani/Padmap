@@ -29,7 +29,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Cần phải kéo giữ: điểm bắt đầu kéo phải là nút DASH (chỗ flick của cần phải), không phải nút Chuyền. Đổi mặc định rDragFrom "pass" → "dash" (cả cấu hình đã lưu); chữ trong Độ nhạy chung sửa theo.
 
 ## Gợi ý chờ người dùng duyệt
 - MACRO kiểu GameSir (người dùng muốn giống app GameSir): danh sách bước, mỗi bước = nút / tổ hợp bấm cùng lúc + GIỮ bao nhiêu ms + CHỜ bao nhiêu ms tới bước sau. Tạo: Bố trí nút → "+ Macro" → chọn nút kích hoạt (vd nút sau lưng / tổ hợp) → "Ghi": bấm thật trên tay cầm, PadMap ghi lúc nhấn/nhả từng nút → hiện danh sách "1. RB + A · giữ 120 ms · chờ 80 ms"; chạm bước để sửa số ms, xóa, chèn, kéo đổi thứ tự; "Phát thử". Có cả bước cần trái (hướng + giữ ms) để làm macro hành trình. Kiểu chạy: bấm 1 lần chạy 1 lượt / giữ để lặp / bấm lại để dừng. Khi chạy, mỗi nút trong macro đi qua bộ map hiện tại (đúng layout đang dùng). Tối đa ~64 bước, tối thiểu 16 ms. Nút sau lưng phải ra mã riêng (kiểm tra ở Bấm thử tay cầm; nếu không thì gán nút sau lưng thành L3/R3 hoặc nút ít dùng trong app GameSir).
