@@ -175,7 +175,7 @@ class GameActivity : Activity() {
         val p = getSharedPreferences("padmap", MODE_PRIVATE)
         var open = p.getBoolean(prefKey, false)
         lateinit var row: android.view.View
-        fun mk() = MainActivity.tile(this, icon, title + if (open) "  ⌄" else "  ›", sub, false) {
+        fun mk(): android.view.View = MainActivity.tile(this, icon, title + if (open) "  ⌄" else "  ›", sub, false) {
             open = !open; p.edit().putBoolean(prefKey, open).apply()
             content.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
             val i = head.indexOfChild(row); head.removeView(row); row = mk(); head.addView(row, i)
