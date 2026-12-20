@@ -28,13 +28,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Cần phải (video 1000044704): hiện cần phải = flick (vuốt nhanh) nên không làm được kiểu kéo chậm rồi giữ như tay (2 đường chuyền cuối video: kéo từ nút Chuyền chậm, có vạch ngắm). Đề xuất: đẩy nhanh rồi buông (< ~100ms) = flick skill như cũ; đẩy chậm / giữ = "kéo giữ": ngón ảo chạm tại điểm gốc (mặc định nút Chuyền, chọn được), đi theo cần phải trong bán kính, buông cần = nhấc ngón. Chờ người dùng xác nhận điểm gốc + bảo "sửa".
 
 ## Gợi ý chờ người dùng duyệt
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-57: cần trái bớt nhạy khi đẩy nhẹ (joyCurve 1.3, có thanh "Độ nhạy khi đẩy nhẹ" ở Độ nhạy chung + màn chỉnh nổi; 1.0 = như cũ), vùng chết 0.15 → 0.17. Dữ liệu cần trái 20/12: gần hết trôi, còn đôi khi.
 - build-56 (sửa tổng 20/12): bảng chỉnh mờ khi kéo chấm, thả tay tự sang phía không che, kéo bảng bằng tiêu đề ⠿; thanh trên rộng hết màn (Lưu luôn hiện); nút ✎ nhớ cạnh + tỉ lệ cao, lọt ngoài màn thì tự về mép; Bố trí nút có bảng D‑pad 4 hướng (+ Tạo: sao chép / mới tinh; chạm lại / giữ: đổi tên, đổi hướng (đổi chỗ), sao chép sang hướng khác, xóa) + "Áp dụng thay đổi cho cả" khi sửa thao tác; công tắc Tùy chỉnh nâng cao sáng màu; hướng dẫn từng bước (coach mark) ở màn chính, kích hoạt, trang trò, Bố trí nút, Tùy chỉnh nâng cao, Bấm thử tay cầm, màn chỉnh nổi; nút ? mỗi màn; Bỏ qua / Bỏ qua tất cả; trang Hướng dẫn sử dụng viết lại + "Xem lại hướng dẫn từ đầu". Người dùng đã xác nhận Đá AI ổn (build-54). Joystick test 21/12.
 - build-54: bộ nhận diện mới – mẫu tính theo chiều cao màn (không méo trên tablet/màn khác tỉ lệ), dò thô trên ảnh thu nhỏ cả vùng rộng rồi so kỹ; Continue/Enter: bấm nút đầu tiên (từ trái) mà thẻ chưa có tích (tích ở góc trên phải, +0,192H/−0,634H); Back nhận bằng hình (dự phòng vị trí cũ); OK so phần chữ bỏ màu nền (trắng/xanh nhạt). Đã chạy thử chính code Kotlin trên 16 ảnh thật: đúng hết, 50–300ms/ảnh trên máy tính. Chưa thử tablet thật.
 - build-52: bản eFootball trong Thư mục bảo mật không bấm To Match vì nút lệch 2–3px so với mẫu (mẫu chữ lưới 36x6 rất nhạy lệch) → cho To Match/Next/Tap to Close/Replay dò lệch ±0,4% ngang, ±0,6% dọc; To Match/Next ngưỡng 8 (thử: đúng ≤3,3, nhầm ≥15).
