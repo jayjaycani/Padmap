@@ -29,7 +29,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Cần phải kéo giữ: điểm bắt đầu kéo phải là nút DASH (chỗ flick của cần phải), không phải nút Chuyền. (Chuyền trong video chỉ là ví dụ: bấm chuyền xong thì giữ và kéo chậm ở nút Dash để thả bóng / làm skill.) Đổi mặc định rDragFrom "pass" → "dash" (cả cấu hình đã lưu); chữ trong Độ nhạy chung sửa theo.
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
 - MACRO kiểu GameSir (người dùng muốn giống app GameSir): danh sách bước, mỗi bước = nút / tổ hợp bấm cùng lúc + GIỮ bao nhiêu ms + CHỜ bao nhiêu ms tới bước sau. Tạo: Bố trí nút → "+ Macro" → chọn nút kích hoạt (vd nút sau lưng / tổ hợp) → "Ghi": bấm thật trên tay cầm, PadMap ghi lúc nhấn/nhả từng nút → hiện danh sách "1. RB + A · giữ 120 ms · chờ 80 ms"; chạm bước để sửa số ms, xóa, chèn, kéo đổi thứ tự; "Phát thử". Có cả bước cần trái (hướng + giữ ms) để làm macro hành trình. Kiểu chạy: bấm 1 lần chạy 1 lượt / giữ để lặp / bấm lại để dừng. Khi chạy, mỗi nút trong macro đi qua bộ map hiện tại (đúng layout đang dùng). Tối đa ~64 bước, tối thiểu 16 ms. Nút sau lưng phải ra mã riêng (kiểm tra ở Bấm thử tay cầm; nếu không thì gán nút sau lưng thành L3/R3 hoặc nút ít dùng trong app GameSir).
@@ -37,6 +37,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-59: cần phải đẩy chậm / giữ = giữ và kéo chậm ở nút Dash (nhấc ngón Dash đang giữ nếu có), buông = nhấc. Đẩy nhanh = flick như cũ. Người dùng chưa test build-58.
 - build-58: Đá AI bấm Skip khi ăn mừng bàn thắng; tự vào game: màn tiêu đề (chạm), Login Bonus / Festive Campaign (Continue trắng), Home → Match → Events → Event - VS AI → danh sách; vuốt thẻ có tích chỉ khi đang ở danh sách (có nút Continue/Enter); Enter/Continue ngưỡng chặt hơn. Thử chính code Kotlin trên 25 ảnh: đúng hết (0,3–1 s/ảnh trên máy tính, điện thoại có thể chậm hơn). Thứ 2 & 5 có sự kiện: chờ video nút X. Cần phải: đẩy nhanh (lên mạnh < 70 ms) = flick như cũ; đẩy chậm / giữ = kéo giữ từ nút Chuyền của layout đang dùng (bán kính 15% chiều cao, buông = nhấc); chỉnh ở Độ nhạy chung.
 - build-57: cần trái bớt nhạy khi đẩy nhẹ (joyCurve 1.3, có thanh "Độ nhạy khi đẩy nhẹ" ở Độ nhạy chung + màn chỉnh nổi; 1.0 = như cũ), vùng chết 0.15 → 0.17. Dữ liệu cần trái 20/12: gần hết trôi, còn đôi khi.
 - build-56 (sửa tổng 20/12): bảng chỉnh mờ khi kéo chấm, thả tay tự sang phía không che, kéo bảng bằng tiêu đề ⠿; thanh trên rộng hết màn (Lưu luôn hiện); nút ✎ nhớ cạnh + tỉ lệ cao, lọt ngoài màn thì tự về mép; Bố trí nút có bảng D‑pad 4 hướng (+ Tạo: sao chép / mới tinh; chạm lại / giữ: đổi tên, đổi hướng (đổi chỗ), sao chép sang hướng khác, xóa) + "Áp dụng thay đổi cho cả" khi sửa thao tác; công tắc Tùy chỉnh nâng cao sáng màu; hướng dẫn từng bước (coach mark) ở màn chính, kích hoạt, trang trò, Bố trí nút, Tùy chỉnh nâng cao, Bấm thử tay cầm, màn chỉnh nổi; nút ? mỗi màn; Bỏ qua / Bỏ qua tất cả; trang Hướng dẫn sử dụng viết lại + "Xem lại hướng dẫn từ đầu". Người dùng đã xác nhận Đá AI ổn (build-54). Joystick test 21/12.
