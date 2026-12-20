@@ -341,15 +341,56 @@ class Mapper(
         inj.up(1)
     }
 
+    // Cần phải: đẩy nhanh = flick; đẩy chậm / giữ = kéo giữ từ nút rDragFrom (ngón ảo đi theo cần, buông = nhấc)
+    private var rSince = 0L      // lúc cần phải vừa rời vùng giữa
+    private var rDragging = false
+    private val rDragCheck = Runnable { updateFlick() }
+
+    private fun rAnchor(): FloatArray? = when {
+        cfg.hasPoint(cfg.rDragFrom + "@" + mode) -> cfg.point(cfg.rDragFrom + "@" + mode) // nút Chuyền của layout đang dùng
+        cfg.hasPoint(cfg.rDragFrom) -> cfg.point(cfg.rDragFrom)
+        cfg.hasPoint("dash") -> cfg.point("dash")
+        else -> null
+    }
+
     private fun updateFlick() {
         if (!cfg.hasPoint("dash")) return // trò tự tạo không có flick skill
         val x = axis["rx"] ?: 0f
         val y = axis["ry"] ?: 0f
         val mag = hypot(x, y)
-        if (mag < cfg.flickRearm) { flickArmed = true; return }
-        if (flickArmed && mag > cfg.flickThreshold) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (mag < cfg.flickRearm) {
+            flickArmed = true; rSince = 0L; h.removeCallbacks(rDragCheck)
+            if (rDragging) { rDragging = false; inj.up(2); flicking = false; if (dashHeld) cfg.point("dash").let { inj.down(1, it[0], it[1]) } }
+            return
+        }
+        if (rDragging) {
+            val a = rAnchor() ?: return
+            val m = min(mag, 1f) / mag
+            inj.move(2, a[0] + x * m * cfg.rDragRadius, a[1] + y * m * cfg.rDragRadius)
+            return
+        }
+        if (!flickArmed) return
+        if (rSince == 0L) rSince = now
+        // Lên mạnh nhanh (trong rDragDelayMs) = flick như cũ
+        if (mag > cfg.flickThreshold && (!cfg.rDrag || now - rSince < cfg.rDragDelayMs)) {
             flickArmed = false
             doFlick(x / mag, y / mag)
+            return
+        }
+        // Đẩy chậm / giữ quá rDragDelayMs mà chưa flick = kéo giữ
+        if (cfg.rDrag && !flicking) {
+            if (now - rSince >= cfg.rDragDelayMs) {
+                val a = rAnchor() ?: return
+                flickArmed = false; rDragging = true; flicking = true
+                h.removeCallbacks(rDragCheck)
+                inj.down(2, a[0], a[1])
+                val m = min(mag, 1f) / mag
+                h.postDelayed({ if (rDragging) inj.move(2, a[0] + x * m * cfg.rDragRadius, a[1] + y * m * cfg.rDragRadius) }, 16)
+            } else {
+                // cần đứng yên thì không có sự kiện mới: tự kiểm tra lại khi đủ thời gian
+                h.removeCallbacks(rDragCheck); h.postDelayed(rDragCheck, cfg.rDragDelayMs - (now - rSince) + 2)
+            }
         }
     }
 
@@ -524,6 +565,7 @@ class Mapper(
         h.removeCallbacksAndMessages(null)
         acts.clear(); busyPids.clear(); pressed.clear()
         joyState = 0; settleSince = 0; strongCount = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
+        rDragging = false; rSince = 0L; h.removeCallbacks(rDragCheck)
         if (cornerCursor) onCursor(false, cx, cy)
         cornerCursor = false; handState = 0; penState = 0
         mode = cfg.startMode

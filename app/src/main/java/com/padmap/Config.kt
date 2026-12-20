@@ -48,6 +48,11 @@ class Config(json: String) {
     val deadzone = raw.optDouble("deadzone", 0.15).toFloat()
     val flickThreshold = raw.optDouble("flickThreshold", 0.7).toFloat()
     val flickRearm = raw.optDouble("flickRearm", 0.3).toFloat()
+    /** Cần phải đẩy chậm / giữ = kéo giữ từ một nút (vd Chuyền có vạch ngắm). Đẩy nhanh vẫn là flick. */
+    val rDrag = raw.optBoolean("rDrag", true)
+    val rDragFrom = raw.optString("rDragFrom", "pass")
+    val rDragRadius = raw.optDouble("rDragRadius", 0.15).toFloat() * screenH
+    val rDragDelayMs = raw.optLong("rDragDelayMs", 70)
     val triggerThreshold = raw.optDouble("triggerThreshold", 0.3).toFloat()
     val graceMs = raw.optLong("graceMs", 40)
     val aimHold: String = raw.optString("aimHold", "lt")

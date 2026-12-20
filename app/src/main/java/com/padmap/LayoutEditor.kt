@@ -366,6 +366,8 @@ class LayoutEditor(private val ctx: Context) {
         "dash" to listOf(
             Param("flickDist", "Độ dài flick (cần phải)", 0.05, 0.40, 0.01, "%", 0.20),
             Param("flickTimeMs", "Thời gian flick", 20.0, 300.0, 10.0, "ms", 120.0),
+            Param("rDragRadius", "Cần phải giữ: độ dài kéo từ nút Chuyền", 0.05, 0.35, 0.01, "%", 0.15),
+            Param("rDragDelayMs", "Cần phải: đẩy chậm hơn mức này = kéo giữ", 30.0, 200.0, 10.0, "ms", 70.0),
         ),
         "aim" to listOf(
             Param("aimRadiusX", "Biên độ ngang", 0.05, 0.50, 0.01, "%", 0.30),

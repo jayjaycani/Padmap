@@ -140,6 +140,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val elseTap = j.optJSONArray("elseTap")
         val elseRule = j.optString("elseRule", "")
         val helper = j.optBoolean("helper", false)
+        /** Chỉ làm khi trên màn cũng thấy một trong các bước này (vd vuốt thẻ chỉ khi đang ở danh sách sự kiện). */
+        val requires: List<String>? = j.optJSONArray("requires")?.let { a -> (0 until a.length()).map { a.getString(it) } }
         val gw = j.getInt("gw"); val gh = j.getInt("gh")
         val data: IntArray = Base64.decode(j.getString("data"), Base64.DEFAULT).let { d -> IntArray(d.size) { d[it].toInt() and 255 } }
         // Mẫu mới: kích thước theo chiều cao màn (wh, hh) + vùng tìm tâm (region). Mẫu cũ: x, y, w, h theo tỉ lệ màn.
@@ -354,6 +356,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                                 ex < s.w - rad && ticks().none { abs(it.cx - ex) < rad && abs(it.cy - ey) < rad }
                             }
                         } else findAll(s, sm, r, 1).firstOrNull()
+                        if (h != null && r.requires != null && r.requires.none { id -> byId[id]?.let { findAll(s, sm, it, 1).isNotEmpty() } == true }) continue
                         if (h != null) { hit = r to h; break }
                     }
                     if (hit == null) { SystemClock.sleep(1500); continue }
