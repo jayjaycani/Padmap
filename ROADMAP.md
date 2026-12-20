@@ -29,7 +29,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- Đá AI – Skip ăn mừng (test ở bản Thư mục bảo mật, build-59): không bấm được Skip, lại bấm nhầm vào ô khác ở góc (ô chiến thuật / Strategies…, không phải chữ Skip). Ô dưới Skip thay đổi theo cầu thủ (On the Counter, Golazo…) nên không dùng được. Nguyên nhân: mẫu chỉ là chữ "Skip" nhỏ (12x5 ô), so bỏ màu nền, ngưỡng 14 → quá lỏng, khớp ô chữ xanh khác; bản Thư mục bảo mật lệch vài px nên Skip thật lại trượt. Sửa: mẫu cả nút Skip (nền trắng + chữ), so có màu, dò lệch; ngưỡng chặt; bắt buộc ngay dưới có thêm một nút trắng cùng cỡ (kiểu menu ăn mừng) mới bấm; tìm lại ảnh/video có ô chiến thuật để thử không khớp nhầm.
 
 ## Gợi ý chờ người dùng duyệt
 - MACRO kiểu GameSir (người dùng muốn giống app GameSir): danh sách bước, mỗi bước = nút / tổ hợp bấm cùng lúc + GIỮ bao nhiêu ms + CHỜ bao nhiêu ms tới bước sau. Tạo: Bố trí nút → "+ Macro" → chọn nút kích hoạt (vd nút sau lưng / tổ hợp) → "Ghi": bấm thật trên tay cầm, PadMap ghi lúc nhấn/nhả từng nút → hiện danh sách "1. RB + A · giữ 120 ms · chờ 80 ms"; chạm bước để sửa số ms, xóa, chèn, kéo đổi thứ tự; "Phát thử". Có cả bước cần trái (hướng + giữ ms) để làm macro hành trình. Kiểu chạy: bấm 1 lần chạy 1 lượt / giữ để lặp / bấm lại để dừng. Khi chạy, mỗi nút trong macro đi qua bộ map hiện tại (đúng layout đang dùng). Tối đa ~64 bước, tối thiểu 16 ms. Nút sau lưng phải ra mã riêng (kiểm tra ở Bấm thử tay cầm; nếu không thì gán nút sau lưng thành L3/R3 hoặc nút ít dùng trong app GameSir).
