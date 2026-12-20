@@ -29,7 +29,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-- Đá AI – Skip ăn mừng (test ở bản Thư mục bảo mật, build-59): không bấm được Skip, lại bấm nhầm vào ô khác ở góc (ô chiến thuật / Strategies…, không phải chữ Skip). Ô dưới Skip thay đổi theo cầu thủ (On the Counter, Golazo…) nên không dùng được. Nguyên nhân: mẫu chỉ là chữ "Skip" nhỏ (12x5 ô), so bỏ màu nền, ngưỡng 14 → quá lỏng, khớp ô chữ xanh khác; bản Thư mục bảo mật lệch vài px nên Skip thật lại trượt. Sửa: mẫu cả nút Skip (nền trắng + chữ), so có màu, dò lệch; ngưỡng chặt; bắt buộc ngay dưới có thêm một nút trắng cùng cỡ (kiểu menu ăn mừng) mới bấm; tìm lại ảnh/video có ô chiến thuật để thử không khớp nhầm.
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
 - MỤC TIÊU (20/12): máy nào (điện thoại, tablet) tải về là dùng được ngay, không phải chỉnh nhiều. Hướng đề xuất:
@@ -44,6 +44,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-61: Đá AI đọc CHỮ (ML Kit Latin, offline, trong app; phần chạy nền gửi ảnh JPEG qua lệnh "shot", app báo lại "hit <bước> x y"): Skip (chỉ chữ Skip, nửa trên bên phải; bỏ mẫu hình Skip cũ), Tap to Close, OK (nền sáng), Continue nền sáng, Event - VS AI, Events, Next / To Match (góc dưới phải). Mẫu hình vẫn chạy song song (thẻ Continue/Enter, tích, X, Match, tiêu đề, Replay). Có khóa để 2 bên không bấm chồng. Trang trò chơi gọn: Dùng nhanh (▶ Chơi ngay / Chọn game, Đặt nút lên game) + Đá AI (Bắt đầu, Bật thủ công) + nhóm Nâng cao gập: Tinh chỉnh nút, Đá AI nâng cao, Game ảnh & màn hình, Chia sẻ bộ phím. Chưa làm: Chụp bố cục tự đặt nút (chờ ảnh Button Configuration).
 - build-59: cần phải đẩy chậm / giữ = giữ và kéo chậm ở nút Dash (nhấc ngón Dash đang giữ nếu có), buông = nhấc. Đẩy nhanh = flick như cũ. Người dùng chưa test build-58.
 - build-58: Đá AI bấm Skip khi ăn mừng bàn thắng; tự vào game: màn tiêu đề (chạm), Login Bonus / Festive Campaign (Continue trắng), Home → Match → Events → Event - VS AI → danh sách; vuốt thẻ có tích chỉ khi đang ở danh sách (có nút Continue/Enter); Enter/Continue ngưỡng chặt hơn. Thử chính code Kotlin trên 25 ảnh: đúng hết (0,3–1 s/ảnh trên máy tính, điện thoại có thể chậm hơn). Thứ 2 & 5 có sự kiện: chờ video nút X. Cần phải: đẩy nhanh (lên mạnh < 70 ms) = flick như cũ; đẩy chậm / giữ = kéo giữ từ nút Chuyền của layout đang dùng (bán kính 15% chiều cao, buông = nhấc); chỉnh ở Độ nhạy chung.
 - build-57: cần trái bớt nhạy khi đẩy nhẹ (joyCurve 1.3, có thanh "Độ nhạy khi đẩy nhẹ" ở Độ nhạy chung + màn chỉnh nổi; 1.0 = như cũ), vùng chết 0.15 → 0.17. Dữ liệu cần trái 20/12: gần hết trôi, còn đôi khi.
