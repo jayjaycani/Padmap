@@ -23,6 +23,7 @@ class SensitivityActivity : Activity() {
             Item("joySmoothMs", "Độ mượt", 0.0, 200.0, 10.0, "ms", 60.0, "Cao hơn = đỡ bị hiểu nhầm là flick sau khi chuyền"),
             Item("deadzone", "Vùng chết", 0.05, 0.40, 0.01, "%", 0.15, "Tăng nếu cần bị trôi khi để yên"),
             Item("joyReleaseMag", "Dừng gọn khi buông", 0.0, 0.8, 0.05, "%", 0.5, "Buông cần là cầu thủ dừng ngay, không rê thêm. 0% = tắt (như bản cũ)"),
+            Item("joyCurve", "Độ nhạy khi đẩy nhẹ", 1.0, 2.0, 0.05, "x", 1.3, "Cao hơn = đẩy nhẹ cầu thủ đi chậm hơn, bớt giật. 1.0 = như bản cũ. Đẩy hết cỡ không đổi."),
         ),
         "Vuốt bằng nút" to listOf(
             Item("swipeDist", "Độ dài vuốt", 0.05, 0.30, 0.01, "%", 0.12, "Độ dài các cú vuốt chuyền, sút, chọc khe"),

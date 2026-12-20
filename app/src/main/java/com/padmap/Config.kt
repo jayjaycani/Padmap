@@ -80,6 +80,8 @@ class Config(json: String) {
     val joySmoothMs = raw.optLong("joySmoothMs", 60)
     /** Buông cần: cần bật về nhanh và đã xuống dưới mức này thì nhấc ngón ngay (0 = tắt). */
     val joyReleaseMag = raw.optDouble("joyReleaseMag", 0.5).toFloat()
+    /** Đường cong cần trái: >1 = đẩy nhẹ thì ngón ảo đi ít hơn (bớt nhạy), đẩy hết cỡ vẫn như cũ. */
+    val joyCurve = raw.optDouble("joyCurve", 1.3).toFloat()
     val penRadiusX = raw.optDouble("penRadiusX", 0.3).toFloat() * screenW
     val penRadiusY = raw.optDouble("penRadiusY", 0.5).toFloat() * screenH
     /** Cần tụt xuống dưới tỉ lệ này so với lúc đẩy xa nhất = buông tay. */
@@ -139,7 +141,7 @@ class Config(json: String) {
 
     companion object {
         /** Tăng số này khi đổi cấu hình mặc định để app tự cập nhật. */
-        const val VERSION = 18
+        const val VERSION = 19
 
         /** Nâng cấu hình đã lưu lên bản mới, giữ các chỉnh sửa của bạn. */
         fun upgrade(cur: String?, saved: Int): String {
@@ -219,6 +221,11 @@ class Config(json: String) {
                 if (saved < 16) toActions(j)
                 if (saved < 17) addDash(j)
                 if (saved < 18) ensureLayouts(j)
+                if (saved < 19) {
+                    // Bớt nhạy cần trái: vùng chết 0.15 → 0.17, thêm đường cong khi đẩy nhẹ
+                    if (Math.abs(j.optDouble("deadzone", 0.15) - 0.15) < 1e-6) j.put("deadzone", 0.17)
+                    if (!j.has("joyCurve")) j.put("joyCurve", 1.3)
+                }
                 j.toString(2)
             } catch (_: Exception) { DEFAULT }
         }
@@ -338,7 +345,8 @@ class Config(json: String) {
   "swipeTimeMs": 300,
   "flickDist": 0.2,
   "flickTimeMs": 120,
-  "deadzone": 0.15,
+  "deadzone": 0.17,
+  "joyCurve": 1.3,
   "flickThreshold": 0.7,
   "flickRearm": 0.3,
   "triggerThreshold": 0.3,

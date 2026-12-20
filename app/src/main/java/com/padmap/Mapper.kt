@@ -316,7 +316,9 @@ class Mapper(
             }
             1 -> {} // đang chờ, joyActivate sẽ kéo theo vị trí cần mới nhất
             else -> {
-                val s = min(mag, 1f) / mag * cfg.joystickRadius
+                // đường cong: đẩy nhẹ thì đi ít (bớt nhạy), đẩy hết cỡ = bán kính đầy đủ như cũ
+                val m = min(mag, 1f)
+                val s = Math.pow(m.toDouble(), cfg.joyCurve.toDouble()).toFloat() / mag * cfg.joystickRadius
                 tx = x * s; ty = y * s
                 if (!joyTicking) { joyTicking = true; h.post(joyTick) }
             }

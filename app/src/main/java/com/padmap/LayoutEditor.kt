@@ -361,6 +361,7 @@ class LayoutEditor(private val ctx: Context) {
             Param("joySmoothMs", "Độ mượt", 0.0, 200.0, 10.0, "ms", 60.0),
             Param("deadzone", "Vùng chết", 0.05, 0.40, 0.01, "%", 0.15),
             Param("joyReleaseMag", "Dừng gọn khi buông (0 = tắt)", 0.0, 0.8, 0.05, "%", 0.5),
+            Param("joyCurve", "Độ nhạy khi đẩy nhẹ (cao = bớt nhạy)", 1.0, 2.0, 0.05, "x", 1.3),
         ),
         "dash" to listOf(
             Param("flickDist", "Độ dài flick (cần phải)", 0.05, 0.40, 0.01, "%", 0.20),
