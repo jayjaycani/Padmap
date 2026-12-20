@@ -33,6 +33,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần phải (video 1000044704): hiện cần phải = flick (vuốt nhanh) nên không làm được kiểu kéo chậm rồi giữ như tay (2 đường chuyền cuối video: kéo từ nút Chuyền chậm, có vạch ngắm). Đề xuất: đẩy nhanh rồi buông (< ~100ms) = flick skill như cũ; đẩy chậm / giữ = "kéo giữ": ngón ảo chạm tại điểm gốc (mặc định nút Chuyền, chọn được), đi theo cần phải trong bán kính, buông cần = nhấc ngón. Chờ người dùng xác nhận điểm gốc + bảo "sửa".
 
 ## Gợi ý chờ người dùng duyệt
+- Macro (hỏi 20/12): Nova 2 Lite có 2 nút sau lưng, gán 1 nút hoặc ghi macro bằng app GameSir, lưu trong tay cầm → PadMap nhận chuỗi nút đó như bấm tay (dùng được ngay). Đề xuất macro của PadMap: thao tác mới "Chuỗi thao tác" – 1 nút / tổ hợp chạy cả chuỗi chạm, vuốt, giữ, đẩy cần trái theo hướng trong N ms, có chờ giữa các bước; có chế độ "Ghi": chơi thử bằng tay cầm, PadMap ghi lại đúng thời gian rồi phát lại. Kiểm tra: nút sau lưng có ra mã nút riêng không (Bấm thử tay cầm).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
