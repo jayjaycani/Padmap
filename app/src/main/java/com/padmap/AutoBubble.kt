@@ -125,7 +125,17 @@ class AutoBubble(private val ctx: Context) {
             }
             runCatching { ctx.registerReceiver(screenRx, IntentFilter(Intent.ACTION_SCREEN_OFF)) }
         }
-        if (!polling) { polling = true; Thread { poll() }.start() }
+        if (!polling) { polling = true; Thread { poll() }.start(); Thread { ocrLoop() }.start() }
+    }
+
+    /** Đọc chữ trên màn khi đang chạy (song song với nhận hình ở phần chạy nền). */
+    private fun ocrLoop() {
+        while (polling) {
+            if (st == "run") {
+                val id = try { OcrWatch.cycle() } catch (_: Throwable) { null }
+                Thread.sleep(if (id != null) 2600 else 1300)
+            } else Thread.sleep(800)
+        }
     }
 
     private fun poll() {

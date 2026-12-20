@@ -66,6 +66,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                 ((data[o + 2].toInt() and 255) shl 16) or ((data[o + 3].toInt() and 255) shl 24)
             val w = int(0); val h = int(4)
             val off = data.size - w * h * 4 // đầu file 12 hoặc 16 byte tùy bản Android
+            scrW = w; scrH = h
             if (w <= 0 || h <= 0 || off < 12) null else Shot(w, h, data, off)
         }
     } catch (e: Throwable) { log("Không chụp được màn hình: $e"); null }
@@ -142,8 +143,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val helper = j.optBoolean("helper", false)
         /** Chỉ làm khi trên màn cũng thấy một trong các bước này (vd vuốt thẻ chỉ khi đang ở danh sách sự kiện). */
         val requires: List<String>? = j.optJSONArray("requires")?.let { a -> (0 until a.length()).map { a.getString(it) } }
-        val gw = j.getInt("gw"); val gh = j.getInt("gh")
-        val data: IntArray = Base64.decode(j.getString("data"), Base64.DEFAULT).let { d -> IntArray(d.size) { d[it].toInt() and 255 } }
+        /** Bước chỉ nhận bằng đọc chữ (không có mẫu hình): vòng nhận hình bỏ qua. */
+        val ocrOnly = j.optBoolean("ocr", false) && !j.has("data")
+        val gw = j.optInt("gw", 1); val gh = j.optInt("gh", 1)
+        val data: IntArray = Base64.decode(j.optString("data", ""), Base64.DEFAULT).let { d -> IntArray(d.size) { d[it].toInt() and 255 } }
         // Mẫu mới: kích thước theo chiều cao màn (wh, hh) + vùng tìm tâm (region). Mẫu cũ: x, y, w, h theo tỉ lệ màn.
         val newFmt = j.has("wh")
         val wh = j.optDouble("wh", 0.0); val hh = j.optDouble("hh", 0.0)
@@ -242,7 +245,14 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         return out.take(maxN)
     }
 
-    private fun tap(x: Float, y: Float) = synchronized(inj) {
+    private var scrW = 0; private var scrH = 0
+    private fun tap(x0: Float, y0: Float) = synchronized(inj) {
+        var x = x0; var y = y0
+        if (x < 0 || y < 0) { // vị trí cố định theo tỉ lệ (tx, ty) của bước, khi lệnh đến từ bộ đọc chữ
+            val r = curById[lastId]; if (scrW == 0) capture()
+            if (r != null && !r.tx.isNaN()) x = (r.tx * scrW).toFloat()
+            if (r != null && !r.ty.isNaN()) y = (r.ty * scrH).toFloat()
+        }
         inj.down(40, x, y); SystemClock.sleep(60); inj.up(40)
     }
 
@@ -312,6 +322,77 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         return f.app != pkg
     }
 
+    private var curRules: List<Rule> = emptyList()
+    private var curById: Map<String, Rule> = emptyMap()
+    private var lastCount = 0L
+    private var gapMs = 120_000L
+    /** Không cho 2 hành động chồng nhau (vòng nhận hình + lệnh từ bộ đọc chữ). */
+    private val actLock = Any()
+    @Volatile private var busyUntil = 0L
+
+    /** Kết quả: 0 = đã làm, 1 = đã bấm Back, -1 = dừng hẳn. */
+    private fun act(r: Rule, px: Float, py: Float, s: Shot?, sm: Small?): Int = synchronized(actLock) {
+        last = r.name
+        val now = SystemClock.uptimeMillis()
+        // Vừa đá xong (không phải vừa bấm Continue/Next) → bấm Back ra danh sách để xem tích xanh
+        if (r.after != null && (r.elseTap != null || r.elseRule.isNotEmpty()) && !(lastId in r.after && now - lastT < r.afterMs)) {
+            val sh = s ?: capture()
+            val back = if (sh != null) curById[r.elseRule]?.let { findAll(sh, sm ?: Small(sh), it, 1).firstOrNull() } else null
+            if (back != null) tap(back.cx.toFloat(), back.cy.toFloat())
+            else if (r.elseTap != null && sh != null) tap((r.elseTap.getDouble(0) * sh.w).toFloat(), (r.elseTap.getDouble(1) * sh.h).toFloat())
+            log("Tự đá: thấy To Match nhưng trước đó không phải Continue/Next (${lastId.ifEmpty { "chưa có" }}) → Back ra danh sách")
+            lastId = "back"; lastT = now; last = "Back (ra danh sách)"
+            busyUntil = now + 2500
+            return 1
+        }
+        val newMatch = r.counts && now - lastCount > gapMs
+        if (newMatch && target > 0 && done >= target) { log("► Tự đá: đủ $target trận"); endMsg = "Đã đá đủ $target trận"; running = false; return -1 }
+        run = if (r.id == lastRuleId) run + 1 else 1
+        lastRuleId = r.id
+        if (r.stopAfter > 0 && run > r.stopAfter) { log("► Tự đá: hết sự kiện"); endMsg = "Đã xong hết sự kiện"; running = false; return -1 }
+        val prevId = lastId
+        lastId = r.id; lastT = now
+        when (r.act) {
+            "swipe" -> if (s != null) r.sw?.let { swipe(s, it) }
+            "repeat" -> {
+                // chạm liên tục tới khi hết (tối đa ~40 lần). Bước đọc chữ (không có mẫu hình) thì chạm 6 lần.
+                var k = 0
+                while (running && k < 40) {
+                    tap(px, py); SystemClock.sleep(450); k++
+                    if (r.ocrOnly) { if (k >= 6) break; continue }
+                    val s2 = capture() ?: break
+                    if (findAll(s2, Small(s2), r, 1).isEmpty()) break
+                }
+            }
+            else -> tap(px, py)
+        }
+        log("Tự đá: ${r.name}" + (if (r.id == "tomatch") " (trước đó: ${prevId.ifEmpty { "chưa có" }})" else "") + if (s == null) " [đọc chữ]" else "")
+        if (newMatch) { lastCount = now; done++; log("► Tự đá: vào trận $done/$target") }
+        busyUntil = SystemClock.uptimeMillis() + if (r.act == "swipe") 1500 else 2500
+        return 0
+    }
+
+    /** Bộ đọc chữ (trong app) thấy chữ của bước [id] tại (x, y) điểm ảnh → làm bước đó. */
+    private fun hitFromOcr(id: String, x: Float, y: Float): String {
+        if (!running || paused || away) return "skip"
+        if (SystemClock.uptimeMillis() < busyUntil) return "busy"
+        val r = curRules.firstOrNull { it.id == id } ?: return "off"
+        val res = act(r, if (r.tx.isNaN()) x else -1f, if (r.ty.isNaN()) y else -1f, null, null)
+        return if (res >= 0) "ok" else "stop"
+    }
+
+    /** Ảnh màn hình hiện tại (JPEG, base64) cho bộ đọc chữ trong app. */
+    private fun shotJpeg(): String {
+        val s = capture() ?: return "ERR"
+        return try {
+            val bmp = android.graphics.Bitmap.createBitmap(s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)
+            bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(s.px, s.off, s.w * s.h * 4))
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out); bmp.recycle()
+            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Throwable) { log("Tự đá: không gửi được ảnh màn: $e"); "ERR" }
+    }
+
     fun start(json: String): String {
         stop()
         val j = JSONObject(json)
@@ -320,15 +401,15 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         val byId = all.associate { it.first.id to it.first } // gồm cả bước đang tắt / bước phụ (tích, Back) để tra cứu
         val rules = all.filter { it.second }.map { it.first }
         if (rules.none { !it.helper }) return "Chưa có quy tắc nào đang bật"
+        curRules = rules; curById = byId
         target = j.optInt("matches", 0); done = 0; last = ""; running = true; paused = false; away = false
-        endMsg = ""; run = 0; lastRuleId = ""
+        endMsg = ""; run = 0; lastRuleId = ""; lastCount = 0L; busyUntil = 0L
         pkg = j.optString("pkg", ""); lastId = ""; lastT = 0L
         manual = j.optBoolean("manual", false)
         if (manual) { pkg = ""; paused = true } // thủ công: chờ người dùng vào game rồi bấm Tiếp tục
-        val gapMs = j.optLong("countGapMs", 120_000)
+        gapMs = j.optLong("countGapMs", 120_000)
         worker = thread(name = "autoplay") {
             log("► Tự đá: bắt đầu, " + (if (target > 0) "$target trận" else "không giới hạn") + ", ${rules.size} quy tắc")
-            var lastCount = 0L
             try {
                 while (running) {
                     if (pkg.isNotEmpty()) {
@@ -337,6 +418,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                         if (away != wasAway) log(if (away) "Tự đá: rời game → tạm dừng" else "Tự đá: vào lại game")
                     }
                     if (paused || away) { SystemClock.sleep(1000); continue }
+                    val wait = busyUntil - SystemClock.uptimeMillis()
+                    if (wait > 0) { SystemClock.sleep(wait); continue }
                     val s = capture()
                     if (s != null) {
                         if (isBlack(s)) { blackN++; if (blackN == 8) { warn = "Không nhìn được màn hình game (màn đen). Game có thể đang chặn chụp màn hình, vd nằm trong Thư mục bảo mật."; log("Tự đá: $warn") } }
@@ -348,7 +431,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     fun ticks(): List<Hit> = tickCache ?: (byId["tick"]?.let { findAll(s, sm, it, 10) } ?: emptyList()).also { tickCache = it }
                     var hit: Pair<Rule, Hit>? = null
                     for (r in rules) {
-                        if (r.helper) continue
+                        if (r.helper || r.ocrOnly) continue
                         val h = if (r.noTick != null) {
                             // nút trên thẻ sự kiện: chọn nút đầu tiên (từ trái) mà thẻ chưa có tích
                             findAll(s, sm, r, 6).firstOrNull { b ->
@@ -361,42 +444,10 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     }
                     if (hit == null) { SystemClock.sleep(1500); continue }
                     val (r, hp) = hit
-                    last = r.name
+                    if (SystemClock.uptimeMillis() < busyUntil) continue // bộ đọc chữ vừa làm trong lúc dò
                     val px = if (r.tx.isNaN()) hp.cx.toFloat() else (r.tx * s.w).toFloat()
                     val py = if (r.ty.isNaN()) hp.cy.toFloat() else (r.ty * s.h).toFloat()
-                    val now = SystemClock.uptimeMillis()
-                    // Vừa đá xong (không phải vừa bấm Continue/Next) → bấm Back ra danh sách để xem tích xanh
-                    if (r.after != null && (r.elseTap != null || r.elseRule.isNotEmpty()) && !(lastId in r.after && now - lastT < r.afterMs)) {
-                        val back = byId[r.elseRule]?.let { findAll(s, sm, it, 1).firstOrNull() }
-                        if (back != null) tap(back.cx.toFloat(), back.cy.toFloat())
-                        else if (r.elseTap != null) tap((r.elseTap.getDouble(0) * s.w).toFloat(), (r.elseTap.getDouble(1) * s.h).toFloat())
-                        lastId = "back"; lastT = now; last = "Back (ra danh sách)"
-                        log("Tự đá: thấy To Match nhưng trước đó không phải Continue/Next (${lastId.ifEmpty { "chưa có" }}) → Back ra danh sách")
-                        SystemClock.sleep(2500); continue
-                    }
-                    val newMatch = r.counts && now - lastCount > gapMs
-                    if (newMatch && target > 0 && done >= target) { log("► Tự đá: đủ $target trận"); endMsg = "Đã đá đủ $target trận"; running = false; break }
-                    run = if (r.id == lastRuleId) run + 1 else 1
-                    lastRuleId = r.id
-                    if (r.stopAfter > 0 && run > r.stopAfter) { log("► Tự đá: hết sự kiện"); endMsg = "Đã xong hết sự kiện"; running = false; break }
-                    val prevId = lastId
-                    lastId = r.id; lastT = now
-                    when (r.act) {
-                        "swipe" -> r.sw?.let { swipe(s, it) }
-                        "repeat" -> {
-                            // chạm liên tục tới khi mẫu biến mất (tối đa ~40 lần)
-                            var k = 0
-                            while (running && k < 40) {
-                                tap(px, py); SystemClock.sleep(450); k++
-                                val s2 = capture() ?: break
-                                if (findAll(s2, Small(s2), r, 1).isEmpty()) break
-                            }
-                        }
-                        else -> tap(px, py)
-                    }
-                    log("Tự đá: ${r.name}" + if (r.id == "tomatch") " (trước đó: ${prevId.ifEmpty { "chưa có" }})" else "")
-                    if (newMatch) { lastCount = now; done++; log("► Tự đá: vào trận $done/$target") }
-                    SystemClock.sleep(if (r.act == "swipe") 1500 else 2500)
+                    if (act(r, px, py, s, sm) < 0) break
                 }
             } catch (_: InterruptedException) {}
             log("► Tự đá: đã dừng")
@@ -440,6 +491,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             "stop" -> { stop(); "Đã dừng tự đá" }
             "status" -> status()
             "state" -> state()
+            "shot" -> shotJpeg()
+            "hit" -> arg.split(" ").let { hitFromOcr(it[0], it[1].toFloat(), it[2].toFloat()) }
             "pause" -> { paused = true; "ok" }
             "resume" -> resume()
             "grab" -> arg.split(" ").map { it.toDouble() }.let { grab(it[0], it[1], it[2], it[3]) }

@@ -42,42 +42,24 @@ class GameActivity : Activity() {
         head.addView(col)
         body.addView(head)
 
-        body.addView(Ui.header(this, "Thiết lập"))
-        val tiles = Ui.card(this).apply { tag = "c:setup" }
-        tiles.addView(MainActivity.tile(this, R.drawable.ic_pad, "Bố trí nút", "Tạo nút mới, gán tổ hợp, đổi tên", true) { openBindings() })
-        tiles.addView(MainActivity.tile(this, R.drawable.ic_move, "Chỉnh vị trí & thông số",
-            "Đặt điểm chạm và chỉnh độ nhạy ngay trên game", true) { openLayoutEditor() })
-        tiles.addView(MainActivity.tile(this, R.drawable.ic_tune, "Độ nhạy chung", "Giá trị gốc cho mọi nút chưa chỉnh riêng", false) {
-            startActivity(Intent(this, SensitivityActivity::class.java))
-        })
-        body.addView(tiles)
-
-        // Game trên máy: icon thật + mở thẳng game
-        body.addView(Ui.header(this, "Game trên máy"))
-        val app = Ui.card(this).apply { tag = "c:app" }
         val id = ConfigStore.activeId(this)
         val pkg = GameApps.pkgOf(this, id)
-        if (pkg != null && GameApps.installed(this, pkg)) app.addView(MainActivity.tile(this, R.drawable.ic_bolt, "▶ Chơi ngay",
+
+        // ===== Dùng nhanh: 3 việc chính cho người mới =====
+        body.addView(Ui.header(this, "Dùng nhanh"))
+        val quick = Ui.card(this).apply { tag = "c:quick" }
+        if (pkg != null && GameApps.installed(this, pkg)) quick.addView(MainActivity.tile(this, R.drawable.ic_bolt, "▶ Chơi ngay",
             "Bật map phím rồi mở ${GameApps.label(this, pkg)}", true) {
             ConfigStore.setActive(this, id)
             if (Bridge.svc != null) { Bridge.running = true; thread { Bridge.reload(this) }; GameApps.launch(this, pkg) }
             else Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước (hoặc bấm ▶ Chơi trên thẻ trò chơi)", Toast.LENGTH_LONG).show()
-        })
-        app.addView(MainActivity.tile(this, R.drawable.ic_pad,
-            if (pkg != null) "Game: ${GameApps.label(this, pkg)}" else "Chọn game đã cài",
-            "Lấy icon thật và cho phép mở thẳng game từ PadMap", true) {
+        }) else quick.addView(MainActivity.tile(this, R.drawable.ic_pad, "Chọn game đã cài",
+            "Để ▶ Chơi mở thẳng game và lấy icon thật", true) {
             GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
         })
-        app.addView(MainActivity.tile(this, R.drawable.ic_tune,
-            if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng" else "Chọn ảnh từ thư viện",
-            "Ảnh hiện trên thẻ trò chơi", GameApps.hasCustomIcon(this, id)) {
-            startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG)
-        })
-        if (GameApps.hasCustomIcon(this, id)) app.addView(MainActivity.tile(this, R.drawable.ic_tune, "Về ảnh mặc định",
-            if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu", false) {
-            GameApps.clearCustomIcon(this, id); recreate()
-        })
-        body.addView(app)
+        quick.addView(MainActivity.tile(this, R.drawable.ic_move, "Đặt nút lên game",
+            "Mở game, kéo các chấm tới đúng nút trên màn game", false) { openLayoutEditor() })
+        body.addView(quick)
 
         // ---- Đá AI ----
         body.addView(Ui.header(this, "Đá AI"))
@@ -85,8 +67,56 @@ class GameActivity : Activity() {
         body.addView(aiBox)
         buildAi()
 
-        body.addView(Ui.header(this, "Chia sẻ bộ phím"))
-        val share = Ui.card(this).apply { tag = "c:share" }
+        // ===== Nâng cao: bấm vào nhóm mới hiện ra =====
+        body.addView(Ui.header(this, "Nâng cao"))
+        val tiles = Ui.card(this)
+        tiles.addView(MainActivity.tile(this, R.drawable.ic_pad, "Bố trí nút", "Gán nút / tổ hợp, layout D‑pad, tạo nút mới", true) { openBindings() })
+        tiles.addView(MainActivity.tile(this, R.drawable.ic_tune, "Độ nhạy chung", "Cần trái, flick, độ dài vuốt… cho mọi nút", false) {
+            startActivity(Intent(this, SensitivityActivity::class.java))
+        })
+        group(body, "Tinh chỉnh nút", "Bố trí nút, độ nhạy", R.drawable.ic_tune, tiles, "c:setup")
+
+        val aiMore = Ui.card(this)
+        val hide = ConfigStore.load(this).optBoolean("hidePad", false)
+        aiMore.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
+            "Bật nếu vừa cầm tay cầm vừa để máy đá AI", true) {
+            val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
+            thread { Bridge.reload(this) }; recreate()
+        })
+        aiMore.addView(MainActivity.tile(this, R.drawable.ic_tool, "Các bước tự bấm", "Bật / tắt từng bước, tự thêm bước, giới hạn số trận", false) {
+            startActivity(Intent(this, AutoRulesActivity::class.java))
+        })
+        group(body, "Đá AI nâng cao", "Giấu tay cầm, các bước tự bấm", R.drawable.ic_bolt, aiMore, "c:aimore")
+
+        val app = Ui.card(this)
+        if (pkg != null) app.addView(MainActivity.tile(this, R.drawable.ic_pad, "Game: ${GameApps.label(this, pkg)}",
+            "Đổi game mà ▶ Chơi sẽ mở", true) {
+            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
+        })
+        app.addView(MainActivity.tile(this, R.drawable.ic_tune,
+            if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng" else "Chọn ảnh từ thư viện",
+            "Ảnh hiện trên thẻ trò chơi", true) {
+            startActivityForResult(android.content.Intent(android.content.Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG)
+        })
+        if (GameApps.hasCustomIcon(this, id)) app.addView(MainActivity.tile(this, R.drawable.ic_tune, "Về ảnh mặc định",
+            if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu", true) {
+            GameApps.clearCustomIcon(this, id); recreate()
+        })
+        val b = Fit.bucketName(ConfigStore.bucketNow(this))
+        val on = ConfigStore.autoFit(this)
+        app.addView(MainActivity.tile(this, R.drawable.ic_move,
+            "Tự canh theo màn hình: " + if (on) "BẬT" else "TẮT",
+            if (on) "Máy này là $b. Vị trí tự quy đổi khi đổi điện thoại ↔ tablet."
+            else "Dùng y nguyên vị trí đã lưu, không quy đổi.", ConfigStore.activeId(this) != ConfigStore.EFOOTBALL) {
+            ConfigStore.setAutoFit(this, !on); thread { Bridge.reload(this) }; recreate()
+        })
+        if (ConfigStore.activeId(this) != ConfigStore.EFOOTBALL) {
+            app.addView(MainActivity.tile(this, R.drawable.ic_tool, "Đổi tên", "Tên hiển thị của trò này", true) { rename() })
+            app.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xóa trò này", "Xóa cả bộ phím và vị trí", false) { delete() })
+        }
+        group(body, "Game, ảnh & màn hình", "Đổi game, ảnh thẻ, tự canh theo màn", R.drawable.ic_pad, app, "c:app")
+
+        val share = Ui.card(this)
         share.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xuất bộ phím", "Gửi mã cho bạn bè hoặc lưu lại để đổi máy", true) {
             val code = Share.export(this)
             startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -101,27 +131,7 @@ class GameActivity : Activity() {
                     if (err == null) { thread { Bridge.reload(this) }; recreate() }
                 }.setNegativeButton("Hủy", null).show()
         })
-        body.addView(share)
-
-        body.addView(Ui.header(this, "Màn hình"))
-        val fit = Ui.card(this).apply { tag = "c:fit" }
-        val b = Fit.bucketName(ConfigStore.bucketNow(this))
-        val on = ConfigStore.autoFit(this)
-        fit.addView(MainActivity.tile(this, R.drawable.ic_move,
-            "Tự canh theo màn hình: " + if (on) "BẬT" else "TẮT",
-            if (on) "Máy này là $b. Vị trí tự quy đổi khi đổi điện thoại ↔ tablet, chỉnh ở máy nào nhớ riêng máy đó."
-            else "Dùng y nguyên vị trí đã lưu, không quy đổi.", false) {
-            ConfigStore.setAutoFit(this, !on); thread { Bridge.reload(this) }; recreate()
-        })
-        body.addView(fit)
-
-        if (ConfigStore.activeId(this) != ConfigStore.EFOOTBALL) {
-            body.addView(Ui.header(this, "Trò chơi"))
-            val more = Ui.card(this)
-            more.addView(MainActivity.tile(this, R.drawable.ic_tool, "Đổi tên", "Tên hiển thị của trò này", true) { rename() })
-            more.addView(MainActivity.tile(this, R.drawable.ic_tool, "Xóa trò này", "Xóa cả bộ phím và vị trí", false) { delete() })
-            body.addView(more)
-        }
+        group(body, "Chia sẻ bộ phím", "Xuất / nhập mã để gửi bạn bè, đổi máy", R.drawable.ic_tool, share, "c:share")
 
         body.addView(Ui.text(this, "Khi bấm Bắt đầu ở màn chính, PadMap dùng bộ phím của trò bạn mở gần nhất.", 12f, Ui.MUTED)
             .apply { setPadding(0, Ui.dp(context, 16f), 0, 0) })
@@ -132,12 +142,13 @@ class GameActivity : Activity() {
     }
 
     private fun coachSteps() = listOf(
-        Coach.Step(null, "Trang của trò chơi", "Mọi thứ của riêng trò này nằm ở đây: nút, vị trí, độ nhạy, đá AI, chia sẻ bộ phím."),
-        Coach.Step("c:setup", "Thiết lập nút", "• Bố trí nút: danh sách thao tác, gán nút / tổ hợp (vd RB + A), tạo và quản lý layout theo D‑pad.\n• Chỉnh vị trí & thông số: mở game rồi kéo các chấm tới đúng nút trên màn game, chỉnh biên độ ngay trên game.\n• Độ nhạy chung: tốc độ vuốt, độ nhạy cần trái… cho mọi nút."),
-        Coach.Step("c:app", "Game trên máy", "• Chọn game đã cài: để ▶ Chơi mở thẳng game và lấy icon thật.\n• ▶ Chơi ngay: bật map phím rồi mở game.\n• Đổi ảnh: chọn ảnh riêng cho thẻ trò chơi."),
-        Coach.Step("c:ai", "Đá AI", "• Bắt đầu tự đá: PadMap mở game và tự bấm qua mọi màn giữa các trận (Continue, To Match, Next, nhận thưởng, bỏ qua Replay), đá tới khi xong hết sự kiện.\n• Bật thủ công: cho máy có nhiều bản eFootball — tự vào game rồi bấm Tiếp tục trên nút AI.\n• Nút AI nổi trong game: Tạm dừng / Tiếp tục / Dừng hẳn.\n• Tùy chỉnh nâng cao: bật tắt từng bước, tự thêm bước."),
-        Coach.Step("c:share", "Chia sẻ bộ phím", "Xuất ra một đoạn mã để gửi bạn bè hoặc lưu khi đổi máy. Nhập mã của người khác để dùng bộ phím của họ."),
-        Coach.Step("c:fit", "Tự canh theo màn hình", "Bật thì vị trí nút tự quy đổi khi dùng bộ phím trên máy khác cỡ (điện thoại ↔ tablet)."),
+        Coach.Step(null, "Trang của trò chơi", "Ở trên là những việc hay dùng nhất. Phần Nâng cao gập lại, bấm vào nhóm nào thì nhóm đó mở ra."),
+        Coach.Step("c:quick", "Dùng nhanh", "• ▶ Chơi ngay: bật map phím rồi mở game.\n• Đặt nút lên game: mở game, kéo các chấm cam tới đúng nút trên màn game rồi Lưu."),
+        Coach.Step("c:ai", "Đá AI", "• Bắt đầu tự đá: PadMap mở game, tự vào sự kiện VS AI và tự bấm qua mọi màn giữa các trận, đá tới khi xong hết sự kiện.\n• Bật thủ công: máy có nhiều bản eFootball — tự vào game rồi bấm Tiếp tục trên nút AI nổi."),
+        Coach.Step("c:setup", "Tinh chỉnh nút", "Bố trí nút (gán nút, tổ hợp, layout D‑pad) và Độ nhạy chung (cần trái, flick…)."),
+        Coach.Step("c:aimore", "Đá AI nâng cao", "Giấu tay cầm khỏi game, bật / tắt từng bước tự bấm, giới hạn số trận."),
+        Coach.Step("c:app", "Game, ảnh & màn hình", "Đổi game mà ▶ Chơi mở, ảnh thẻ trò chơi, tự canh vị trí khi đổi điện thoại ↔ tablet."),
+        Coach.Step("c:share", "Chia sẻ bộ phím", "Xuất mã để gửi bạn bè hoặc lưu khi đổi máy; nhập mã của người khác để dùng ngay."),
     )
 
     @Deprecated("Deprecated in Java")
@@ -157,21 +168,30 @@ class GameActivity : Activity() {
     private var autoOn = false
     private var autoStatus = ""
 
+    /** Một nhóm gập: chỉ hiện dòng tiêu đề, bấm vào mới mở nội dung bên dưới. */
+    private fun group(body: LinearLayout, title: String, sub: String, icon: Int, content: LinearLayout, tagName: String) {
+        val head = Ui.card(this).apply { tag = tagName }
+        val prefKey = "grp_$tagName"
+        val p = getSharedPreferences("padmap", MODE_PRIVATE)
+        var open = p.getBoolean(prefKey, false)
+        lateinit var row: android.view.View
+        fun mk() = MainActivity.tile(this, icon, title + if (open) "  ⌄" else "  ›", sub, false) {
+            open = !open; p.edit().putBoolean(prefKey, open).apply()
+            content.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+            val i = head.indexOfChild(row); head.removeView(row); row = mk(); head.addView(row, i)
+        }
+        row = mk(); head.addView(row)
+        body.addView(head, Ui.lp(top = Ui.dp(this, 8f)))
+        content.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
+        body.addView(content, Ui.lp(top = Ui.dp(this, 4f)))
+    }
+
     private fun buildAi() {
         aiBox.removeAllViews()
-        val hide = ConfigStore.load(this).optBoolean("hidePad", false)
         aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
             autoStatus.ifEmpty { "Đá tới khi xong hết sự kiện rồi tự dừng. Không cần tay cầm." }, true) { toggleAuto() })
-        if (!autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Bật thủ công",
-            "Cho máy có nhiều bản eFootball: tự vào game muốn đá rồi bấm Tiếp tục trên nút AI", true) { toggleAuto(manual = true) })
-        aiBox.addView(MainActivity.tile(this, R.drawable.ic_pad, "Giấu tay cầm khỏi game: " + if (hide) "BẬT" else "TẮT",
-            "Bật nếu vừa cầm tay cầm vừa để máy đá AI", true) {
-            val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
-            thread { Bridge.reload(this) }; buildAi()
-        })
-        aiBox.addView(MainActivity.tile(this, R.drawable.ic_tool, "Tùy chỉnh nâng cao ›", "Thêm hoặc tắt các bước tự bấm", false) {
-            startActivity(Intent(this, AutoRulesActivity::class.java))
-        })
+        if (!autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Bật thủ công (nhiều acc)",
+            "Tự vào bản game muốn đá, rồi bấm Tiếp tục trên nút AI", false) { toggleAuto(manual = true) })
     }
 
     private fun toggleAuto(manual: Boolean = false) {
