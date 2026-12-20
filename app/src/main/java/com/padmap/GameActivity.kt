@@ -57,7 +57,10 @@ class GameActivity : Activity() {
             "Để ▶ Chơi mở thẳng game và lấy icon thật", true) {
             GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
         })
-        quick.addView(MainActivity.tile(this, R.drawable.ic_move, "Đặt nút lên game",
+        if (ConfigStore.isEfootball(this) || ConfigStore.activeGame(this).name.startsWith("eFootball"))
+            quick.addView(MainActivity.tile(this, R.drawable.ic_move, "📷 Tự đặt nút (chụp từ game)",
+                "Vào Cài đặt nút của game, bấm 📷 là PadMap tự đặt đúng chỗ. Dễ nhất cho máy mới, tablet", true) { startCapture() }.apply { tag = "c:capture" })
+        quick.addView(MainActivity.tile(this, R.drawable.ic_move, "Đặt nút bằng tay",
             "Mở game, kéo các chấm tới đúng nút trên màn game", false) { openLayoutEditor() })
         body.addView(quick)
 
@@ -143,7 +146,7 @@ class GameActivity : Activity() {
 
     private fun coachSteps() = listOf(
         Coach.Step(null, "Trang của trò chơi", "Ở trên là những việc hay dùng nhất. Phần Nâng cao gập lại, bấm vào nhóm nào thì nhóm đó mở ra."),
-        Coach.Step("c:quick", "Dùng nhanh", "• ▶ Chơi ngay: bật map phím rồi mở game.\n• Đặt nút lên game: mở game, kéo các chấm cam tới đúng nút trên màn game rồi Lưu."),
+        Coach.Step("c:quick", "Dùng nhanh", "• ▶ Chơi ngay: bật map phím rồi mở game.\n• 📷 Tự đặt nút: vào Cài đặt nút (Button Configuration) của game, tab Attacking, bấm nút 📷 nổi → PadMap tự đặt chấm đúng chỗ, bạn xem lại rồi chọn lưu.\n• Đặt nút bằng tay: kéo từng chấm nếu muốn chỉnh kỹ."),
         Coach.Step("c:ai", "Đá AI", "• Bắt đầu tự đá: PadMap mở game, tự vào sự kiện VS AI và tự bấm qua mọi màn giữa các trận, đá tới khi xong hết sự kiện.\n• Bật thủ công: máy có nhiều bản eFootball — tự vào game rồi bấm Tiếp tục trên nút AI nổi."),
         Coach.Step("c:setup", "Tinh chỉnh nút", "Bố trí nút (gán nút, tổ hợp, layout D‑pad) và Độ nhạy chung (cần trái, flick…)."),
         Coach.Step("c:aimore", "Đá AI nâng cao", "Giấu tay cầm khỏi game, bật / tắt từng bước tự bấm, giới hạn số trận."),
@@ -167,6 +170,13 @@ class GameActivity : Activity() {
     private lateinit var aiBox: LinearLayout
     private var autoOn = false
     private var autoStatus = ""
+
+    private fun startCapture() {
+        if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
+        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
+        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_CAPTURE))
+        GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }?.let { GameApps.launch(this, it) }
+    }
 
     /** Một nhóm gập: chỉ hiện dòng tiêu đề, bấm vào mới mở nội dung bên dưới. */
     private fun group(body: LinearLayout, title: String, sub: String, icon: Int, content: LinearLayout, tagName: String) {

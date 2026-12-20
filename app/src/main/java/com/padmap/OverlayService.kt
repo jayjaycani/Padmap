@@ -60,6 +60,7 @@ class OverlayService : Service() {
             if (Settings.canDrawOverlays(this)) autoBubble.show()
             return START_STICKY
         }
+        if (intent?.action == ACTION_CAPTURE) { armCapture(); return START_STICKY }
         if (intent?.action == ACTION_PICK_POINT) {
             val act = intent.getStringExtra("act") ?: "tap"
             val name = intent.getStringExtra("name") ?: "Quy tắc"
@@ -94,6 +95,33 @@ class OverlayService : Service() {
         // Bút chỉnh nổi luôn trên game (trừ khi người dùng đã kéo vào X để ẩn); "Chỉnh vị trí" thì hiện lại
         if (Settings.canDrawOverlays(this)) layoutEditor.showFloater(force = intent?.action == ACTION_EDIT)
         return START_STICKY
+    }
+
+    /** Chụp bố cục: bấm nút nổi → chụp màn → nhận nút → xem lại → lưu. */
+    private fun armCapture() {
+        layoutEditor.armCapture {
+            Thread {
+                Thread.sleep(450) // chờ nút nổi biến mất rồi mới chụp
+                val b64 = try { Bridge.svc?.auto("shot") } catch (_: Throwable) { null }
+                val bmp = b64?.takeIf { it.length > 100 }?.let { val by = android.util.Base64.decode(it, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size) }
+                val main = android.os.Handler(mainLooper)
+                if (bmp == null) { main.post { android.widget.Toast.makeText(this, "Không chụp được màn hình. Kiểm tra PadMap đã kích hoạt chưa.", android.widget.Toast.LENGTH_LONG).show() }; return@Thread }
+                val (found, err) = LayoutCapture.analyze(bmp)
+                val w = bmp.width; val h = bmp.height; bmp.recycle()
+                main.post {
+                    layoutEditor.showCapture(w, h, found, err) { choice ->
+                        when (choice) {
+                            1, 2 -> {
+                                val msg = LayoutCapture.apply(this, found, w, h, newGame = choice == 2)
+                                Thread { Bridge.reload(this) }.start()
+                                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                            3 -> armCapture()
+                        }
+                    }
+                }
+            }.start()
+        }
     }
 
     override fun onDestroy() {
@@ -159,6 +187,7 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_CAPTURE = "com.padmap.CAPTURE"
         const val ACTION_AUTO_BUBBLE = "com.padmap.AUTO_BUBBLE"
         const val ACTION_PICK_POINT = "com.padmap.PICK_POINT"
         const val ACTION_CLOSE_EDITOR = "com.padmap.CLOSE_EDITOR"

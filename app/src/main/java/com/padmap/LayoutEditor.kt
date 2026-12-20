@@ -139,6 +139,65 @@ class LayoutEditor(private val ctx: Context) {
     // ----- Chọn một điểm trên game (cho tự đá AI) -----
     private var pickChip: View? = null
 
+    // ----- Chụp bố cục (Button Configuration) -----
+    private var capView: View? = null
+
+    /** Nút nổi "📷 Chụp bố cục": người dùng mở màn Button Configuration rồi bấm. */
+    fun armCapture(onTap: () -> Unit) {
+        pickChip?.let { runCatching { wm.removeView(it) } }
+        val chip = TextView(ctx).apply {
+            text = "📷 Chụp bố cục"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(Ui.dp(ctx, 16f), Ui.dp(ctx, 10f), Ui.dp(ctx, 16f), Ui.dp(ctx, 10f))
+            background = Ui.bg(Ui.ACCENT, 22f, null, ctx)
+        }
+        val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 70f) }
+        chip.setOnClickListener { runCatching { wm.removeView(chip) }; pickChip = null; onTap() }
+        runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip }
+        toast("Vào Cài đặt nút (Button Configuration) của game, tab Attacking, rồi bấm \"📷 Chụp bố cục\"")
+    }
+
+    /** Hiện kết quả: vẽ vòng lên đúng chỗ đã nhận, hỏi lưu vào đâu. */
+    fun showCapture(shotW: Int, shotH: Int, found: List<LayoutCapture.Found>, err: String?, onChoice: (Int) -> Unit) {
+        capView?.let { runCatching { wm.removeView(it) } }
+        val (sw, sh) = realSize()
+        val kx = sw.toFloat() / shotW; val ky = sh.toFloat() / shotH
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 3f).toFloat(); color = Ui.ACCENT }
+        val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = Ui.dp(ctx, 14f).toFloat(); textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; setShadowLayer(6f, 0f, 1f, Color.BLACK) }
+        val root = object : FrameLayout(ctx) {
+            init { setWillNotDraw(false); setBackgroundColor(Color.argb(120, 0, 0, 0)) }
+            override fun onDraw(c: Canvas) {
+                super.onDraw(c)
+                for (f in found) {
+                    val x = f.x * kx; val y = f.y * ky; val r = maxOf(f.r * ky, Ui.dp(ctx, 18f).toFloat())
+                    c.drawCircle(x, y, r, ring)
+                    c.drawText(when (f.key) { "pass" -> "Chuyền"; "through" -> "Chọc khe"; "shoot" -> "Sút"; "dash" -> "Dash"; else -> "Joystick" }, x, y - r - Ui.dp(ctx, 6f), txt)
+                }
+            }
+        }
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(ctx, 16f); setPadding(p, p, p, p)
+            background = Ui.bg(Ui.CARD, 16f, Ui.ACCENT, ctx)
+        }
+        card.addView(Ui.text(ctx, if (err == null) "Đã nhận ${found.size} nút ✓" else "Chưa nhận đủ", 17f, Ui.TEXT, true))
+        card.addView(Ui.text(ctx, err ?: "Vòng cam là chỗ PadMap sẽ chạm. Đúng rồi thì chọn nơi lưu:", 14f, Ui.TEXT)
+            .apply { setPadding(0, Ui.dp(ctx, 6f), 0, Ui.dp(ctx, 10f)) })
+        fun btn(t: String, primary: Boolean, code: Int) = card.addView(Ui.button(ctx, t, primary) {
+            runCatching { wm.removeView(root) }; capView = null; onChoice(code)
+        }, Ui.lp(top = Ui.dp(ctx, 6f)))
+        if (err == null) {
+            btn("Ghi vào bộ \"${ConfigStore.activeGame(ctx).name}\"", true, 1)
+            btn("Lưu thành trò mới", false, 2)
+        }
+        btn("Chụp lại", err != null, 3)
+        btn("Hủy", false, 0)
+        root.addView(card, FrameLayout.LayoutParams(minOf(Ui.dp(ctx, 380f), (sw * 0.9f).toInt()), WRAP_CONTENT, Gravity.CENTER))
+        runCatching { wm.addView(root, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true)) }
+            .onSuccess { capView = root }
+    }
+
     /** Hiện nút nổi "Khoanh vùng": người dùng mở tới đúng màn rồi bấm nó, sau đó kéo khung quanh thứ cần nhận ra. */
     fun armPicker(onPick: (Float, Float, Float, Float) -> Unit) {
         pickChip?.let { runCatching { wm.removeView(it) } }
