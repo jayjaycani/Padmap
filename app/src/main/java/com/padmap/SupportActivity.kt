@@ -67,7 +67,7 @@ class SupportActivity : Activity() {
                 val full = "Loại: $type\nEmail liên hệ: ${email.ifEmpty { "(không ghi)" }}\n\n$text$extra"
                 runOnUiThread { send("[PadMap] $type", full) }
             }
-        }.apply { minHeight = Ui.dp(this, 54f) }, Ui.lp(top = Ui.dp(this, 20f)))
+        }.apply { minHeight = Ui.dp(context, 54f) }, Ui.lp(top = Ui.dp(this, 20f)))
 
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
     }
