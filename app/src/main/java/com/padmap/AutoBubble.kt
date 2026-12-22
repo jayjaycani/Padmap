@@ -37,6 +37,8 @@ class AutoBubble(private val ctx: Context) {
     @Volatile private var polling = false
     private var st = "off"
     private var lastWarn = ""
+    private var lastStuck = 0
+    private var lastJ: JSONObject? = null
     private var screenRx: BroadcastReceiver? = null
 
     private fun dp(v: Float) = Ui.dp(ctx, v)
@@ -144,11 +146,16 @@ class AutoBubble(private val ctx: Context) {
             val j = try { Bridge.svc?.auto("state")?.let { JSONObject(it) } } catch (_: Throwable) { null }
             val s = j?.optString("st") ?: "off"
             if (s == "off") offCount++ else offCount = 0
+            if (j != null) lastJ = j
             main.post { update(s, j) }
             if (offCount >= 3) {
                 polling = false
                 val end = j?.optString("end").orEmpty()
-                main.post { if (end.isNotEmpty()) Toast.makeText(ctx, "PadMap: $end", Toast.LENGTH_LONG).show(); hide() }
+                val sum = summary(j ?: lastJ)
+                main.post {
+                    if (end.isNotEmpty()) { Toast.makeText(ctx, "PadMap: $end", Toast.LENGTH_LONG).show(); alert(end, sum) }
+                    hide()
+                }
                 break
             }
             Thread.sleep(700)
@@ -163,10 +170,57 @@ class AutoBubble(private val ctx: Context) {
         if (!visible) closeMenu()
         val n = j?.optInt("done") ?: 0; val t = j?.optInt("target") ?: 0
         v.paused = s == "pause"; v.count = if (t > 0) "$n/$t" else "$n"
+        // Đang tự đá: giữ màn hình luôn sáng (tắt màn là game dừng, PadMap tự tạm dừng)
+        lp?.let { p ->
+            val want = s == "run"
+            val has = p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+            if (want != has) {
+                p.flags = if (want) p.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else p.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+                runCatching { wm.updateViewLayout(v, p) }
+            }
+        }
+        val stk = j?.optInt("stuck") ?: 0
+        if (stk == 3 && lastStuck != 3) alert("Đá AI có vẻ bị kẹt", "Đứng ở một màn lạ quá lâu. Vào xem giúp, PadMap vẫn đang chờ.")
+        lastStuck = stk
         val w = j?.optString("warn").orEmpty()
         if (w.isNotEmpty() && w != lastWarn) Toast.makeText(ctx, "PadMap: $w", Toast.LENGTH_LONG).show()
         lastWarn = w
         v.invalidate()
+    }
+
+    /** "Đã đá 5 trận · 1 giờ 12 phút" — lưu lại để xem ở trang trò chơi. */
+    private fun summary(j: JSONObject?): String {
+        if (j == null) return ""
+        val n = j.optInt("done"); val secs = j.optLong("secs")
+        val t = if (secs >= 3600) "${secs / 3600} giờ ${secs % 3600 / 60} phút" else "${maxOf(1, secs / 60)} phút"
+        val end = j.optString("end").ifEmpty { "Đã dừng" }
+        val rl = j.optInt("relaunch")
+        val txt = "$end · $n trận · $t" + if (rl > 0) " · mở lại game $rl lần" else ""
+        val at = java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(java.util.Date())
+        prefs.edit().putString("aiLast", "$txt (lúc $at)").apply()
+        return txt
+    }
+
+    /** Báo rung + chuông (tắt được ở Đá AI nâng cao). */
+    private fun alert(title: String, text: String) {
+        if (!prefs.getBoolean("aiAlert", true)) return
+        try {
+            val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+            nm.createNotificationChannel(android.app.NotificationChannel("aialert", "Đá AI: xong / bị kẹt", android.app.NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true); vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 600)
+            })
+            val n = android.app.Notification.Builder(ctx, "aialert").setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(title).setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(android.app.PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE))
+                .build()
+            nm.notify(21, n)
+        } catch (_: Throwable) {}
+        try {
+            val vib = if (Build.VERSION.SDK_INT >= 31) (ctx.getSystemService(android.os.VibratorManager::class.java)).defaultVibrator
+            else @Suppress("DEPRECATION") ctx.getSystemService(android.os.Vibrator::class.java)
+            vib?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 600), -1))
+        } catch (_: Throwable) {}
     }
 
     private fun send(cmd: String) = Thread { try { Bridge.svc?.auto(cmd) } catch (_: Throwable) {} }.start()

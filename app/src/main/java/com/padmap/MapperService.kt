@@ -52,6 +52,7 @@ class MapperService() : IMapperService.Stub() {
     override fun trace(): String = StickTrace.dump()
 
     private val autoPlay by lazy { AutoPlay(injector) { log(it) } }
+    init { Thread { try { Thread.sleep(3000); autoPlay.restoreBright() } catch (_: Throwable) {} }.start() } // trả độ sáng nếu lần trước bị tắt giữa chừng
     override fun auto(cmd: String): String = try { autoPlay.handle(cmd) } catch (e: Throwable) { "Lỗi: $e" }
     private var hidPad = false
 

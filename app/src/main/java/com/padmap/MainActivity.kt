@@ -22,14 +22,16 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import rikka.shizuku.Shizuku
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private var svc: IMapperService?
         get() = Bridge.svc
-        set(v) { Bridge.svc = v }
+        set(v) { Bridge.svc = v; if (v != null) AutoMap.ensure(this) }
     private val ui = Handler(Looper.getMainLooper())
+    private var lastEnsured: IMapperService? = null
     private val prefs by lazy { getSharedPreferences("padmap", MODE_PRIVATE) }
 
     private lateinit var dot: View
@@ -137,6 +139,7 @@ class MainActivity : Activity() {
         tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
             call { it.listDevices() }
         })
+        tools.addView(tile(R.drawable.ic_tool, "Sao lưu / khôi phục", "Lưu mọi trò, bộ phím, bước tự bấm ra 1 file (đổi máy, cài lại)", true) { backupMenu() })
         tools.addView(tile(R.drawable.ic_tool, "Dùng Shizuku", "Nếu đã có Shizuku hoặc máy Android 10 trở xuống", true) { connectShizuku() })
         tools.addView(tile(R.drawable.ic_tool, "Tắt hẳn PadMap", "Dừng tiến trình nền", false) { killService() })
         body.addView(tools)
@@ -259,6 +262,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val REQ_BACKUP = 51
+        private const val REQ_RESTORE = 52
         fun tile(ctx: android.content.Context, icon: Int, title: String, sub: String, divider: Boolean, onClick: () -> Unit) =
         LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -310,6 +315,7 @@ class MainActivity : Activity() {
 
     private fun refresh(msg: String?) = ui.post {
         val s = svc
+        if (s != null && s !== lastEnsured) { lastEnsured = s; AutoMap.ensure(this) }
         val (color, title, def, btn) = when {
             busy -> Quad(Ui.ACCENT, "Đang kích hoạt…", "Chờ vài giây.", "Đang kích hoạt…")
             s == null -> Quad(Color.rgb(120, 128, 140), "Chưa kích hoạt",
@@ -377,6 +383,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (svc == null) activate(thenStart = false, silent = true)
         Bridge.resumeAfterEdit(this)
+        AutoMap.ensure(this)
         renderGames()
         if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
         Updater.check(this) { tag, url -> showUpdate(tag, url) }
@@ -417,6 +424,42 @@ class MainActivity : Activity() {
 
     private fun bindShizuku() {
         try { Shizuku.bindUserService(args, conn) } catch (e: Throwable) { refresh("Lỗi Shizuku: $e") }
+    }
+
+    private fun backupMenu() {
+        android.app.AlertDialog.Builder(this).setTitle("Sao lưu / khôi phục")
+            .setMessage("Sao lưu: lưu toàn bộ trò chơi, bộ phím, vị trí nút, các bước Đá AI / tự bấm, ảnh thẻ ra 1 file.\n\nKhôi phục: chọn file đã lưu. Mọi cài đặt hiện tại sẽ được thay bằng bản trong file.")
+            .setPositiveButton("Sao lưu") { _, _ ->
+                val name = "PadMap-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), REQ_BACKUP)
+            }
+            .setNeutralButton("Khôi phục") { _, _ ->
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
+            }
+            .setNegativeButton("Đóng", null).show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQ_BACKUP -> thread {
+                val err = Backup.write(this, uri)
+                ui.post { Toast.makeText(this, err ?: "Đã sao lưu", Toast.LENGTH_LONG).show() }
+            }
+            REQ_RESTORE -> android.app.AlertDialog.Builder(this).setTitle("Khôi phục từ file này?")
+                .setMessage("Toàn bộ trò chơi và bộ phím hiện tại sẽ bị thay.")
+                .setPositiveButton("Khôi phục") { _, _ ->
+                    thread {
+                        val err = Backup.read(this, uri)
+                        if (err == null) Bridge.reload(this)
+                        ui.post { Toast.makeText(this, err ?: "Đã khôi phục", Toast.LENGTH_LONG).show(); if (err == null) recreate() }
+                    }
+                }.setNegativeButton("Hủy", null).show()
+        }
     }
 
     private fun killService() {

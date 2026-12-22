@@ -61,6 +61,7 @@ class OverlayService : Service() {
             return START_STICKY
         }
         if (intent?.action == ACTION_CAPTURE) { armCapture(); return START_STICKY }
+        if (intent?.action == ACTION_AUTO_MAP) { startMapWatch(); return START_STICKY }
         if (intent?.action == ACTION_PICK_POINT) {
             val act = intent.getStringExtra("act") ?: "tap"
             val name = intent.getStringExtra("name") ?: "Quy tắc"
@@ -97,6 +98,49 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
+    @Volatile private var mapWatch = false
+
+    /** Tự bật map khi mở game đã bật tùy chọn, thoát game thì tự tắt. */
+    private fun startMapWatch() {
+        if (mapWatch) return
+        mapWatch = true
+        Thread {
+            val ui = android.os.Handler(mainLooper)
+            while (mapWatch) {
+                try {
+                    val t = AutoMap.targets(this)
+                    val s = Bridge.svc
+                    if (t.isEmpty()) {
+                        if (AutoMap.activeId != null && s != null) { AutoMap.activeId = null; Bridge.running = false; s.stop() }
+                        mapWatch = false; break
+                    }
+                    val fg = try { s?.auto("fg") } catch (_: Throwable) { null }.orEmpty()
+                    val ignore = fg.isEmpty() || fg == "off" || fg == "shade" || fg.startsWith("Lỗi") || fg.startsWith("com.padmap") ||
+                        fg == "com.android.systemui" || fg.contains(' ')
+                    if (s != null && !ignore) {
+                        val id = t[fg]
+                        if (id != null && AutoMap.activeId != id) {
+                            ConfigStore.setActive(this, id)
+                            Bridge.running = true
+                            try { s.setCallback(callback) } catch (_: Throwable) {}
+                            s.start(ConfigStore.prepared(this))
+                            AutoMap.activeId = id
+                            val name = ConfigStore.games(this).firstOrNull { it.id == id }?.name ?: ""
+                            ui.post {
+                                if (Settings.canDrawOverlays(this)) { if (cursorView == null) addCursorView(); layoutEditor.showFloater(false) }
+                                android.widget.Toast.makeText(this, "PadMap: đã bật map phím cho $name", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        } else if (id == null && AutoMap.activeId != null) {
+                            AutoMap.activeId = null; Bridge.running = false
+                            try { s.stop() } catch (_: Throwable) {}
+                        }
+                    }
+                } catch (_: Throwable) {}
+                Thread.sleep(1500)
+            }
+        }.start()
+    }
+
     /** Chụp bố cục: bấm nút nổi → chụp màn → nhận nút → xem lại → lưu. */
     private fun armCapture() {
         layoutEditor.armCapture {
@@ -125,6 +169,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        mapWatch = false
         autoBubble.hide()
         runCatching { unregisterReceiver(screenOff) }
         layoutEditor.hideAll()
@@ -188,6 +233,7 @@ class OverlayService : Service() {
 
     companion object {
         const val ACTION_CAPTURE = "com.padmap.CAPTURE"
+        const val ACTION_AUTO_MAP = "com.padmap.AUTO_MAP"
         const val ACTION_AUTO_BUBBLE = "com.padmap.AUTO_BUBBLE"
         const val ACTION_PICK_POINT = "com.padmap.PICK_POINT"
         const val ACTION_CLOSE_EDITOR = "com.padmap.CLOSE_EDITOR"

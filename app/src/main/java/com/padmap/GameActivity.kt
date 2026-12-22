@@ -45,6 +45,7 @@ class GameActivity : Activity() {
         val id = ConfigStore.activeId(this)
         val pkg = GameApps.pkgOf(this, id)
 
+        val efb = ConfigStore.isEfootball(this) || ConfigStore.activeGame(this).name.startsWith("eFootball")
         // ===== Dùng nhanh: 3 việc chính cho người mới =====
         body.addView(Ui.header(this, "Dùng nhanh"))
         val quick = Ui.card(this).apply { tag = "c:quick" }
@@ -61,11 +62,19 @@ class GameActivity : Activity() {
             quick.addView(MainActivity.tile(this, R.drawable.ic_move, "📷 Tự đặt nút (chụp từ game)",
                 "Vào Cài đặt nút của game, bấm 📷 là PadMap tự đặt đúng chỗ. Dễ nhất cho máy mới, tablet", true) { startCapture() }.apply { tag = "c:capture" })
         quick.addView(MainActivity.tile(this, R.drawable.ic_move, "Đặt nút bằng tay",
-            "Mở game, kéo các chấm tới đúng nút trên màn game", false) { openLayoutEditor() })
+            "Mở game, kéo các chấm tới đúng nút trên màn game", true) { openLayoutEditor() })
+        val am = AutoMap.isOn(this, id)
+        quick.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Tự bật map khi mở game: " + if (am) "BẬT" else "TẮT",
+            if (pkg == null) "Chọn game đã cài trước để dùng" else "Mở ${GameApps.label(this, pkg)} là tự bật bộ phím này, thoát game thì tự tắt", false) {
+            if (pkg == null) { Toast.makeText(this, "Chọn game đã cài trước (Game, ảnh & màn hình)", Toast.LENGTH_LONG).show(); return@tile }
+            AutoMap.set(this, id, !am)
+            Toast.makeText(this, if (!am) "Đã bật: mở game là tự chạy map phím" else "Đã tắt tự bật map", Toast.LENGTH_SHORT).show()
+            recreate()
+        }.apply { tag = "c:automap" })
         body.addView(quick)
 
         // ---- Đá AI ----
-        body.addView(Ui.header(this, "Đá AI"))
+        body.addView(Ui.header(this, if (efb) "Đá AI" else "Tự bấm theo hình (auto click)"))
         aiBox = Ui.card(this).apply { tag = "c:ai" }
         body.addView(aiBox)
         buildAi()
@@ -86,10 +95,21 @@ class GameActivity : Activity() {
             val c = ConfigStore.load(this); c.put("hidePad", !hide); ConfigStore.save(this, c)
             thread { Bridge.reload(this) }; recreate()
         })
-        aiMore.addView(MainActivity.tile(this, R.drawable.ic_tool, "Các bước tự bấm", "Bật / tắt từng bước, tự thêm bước, giới hạn số trận", false) {
+        aiMore.addView(MainActivity.tile(this, R.drawable.ic_tool, "Các bước tự bấm", "Bật / tắt từng bước, tự thêm bước, giới hạn số trận", true) {
             startActivity(Intent(this, AutoRulesActivity::class.java))
         })
-        group(body, "Đá AI nâng cao", "Giấu tay cầm, các bước tự bấm", R.drawable.ic_bolt, aiMore, "c:aimore")
+        val prefs = getSharedPreferences("padmap", MODE_PRIVATE)
+        val dim = prefs.getBoolean("aiDim", false)
+        aiMore.addView(MainActivity.tile(this, R.drawable.ic_tune, "Giảm độ sáng khi tự đá: " + if (dim) "BẬT" else "TẮT",
+            "Màn tối hẳn cho đỡ nóng máy, đỡ tốn pin. Tạm dừng / rời game / dừng là sáng lại", true) {
+            prefs.edit().putBoolean("aiDim", !dim).apply(); recreate()
+        })
+        val al = prefs.getBoolean("aiAlert", true)
+        aiMore.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Báo rung + chuông: " + if (al) "BẬT" else "TẮT",
+            "Báo khi đá xong hết hoặc khi bị kẹt ở màn lạ", false) {
+            prefs.edit().putBoolean("aiAlert", !al).apply(); recreate()
+        })
+        group(body, if (efb) "Đá AI nâng cao" else "Tự bấm nâng cao", "Giấu tay cầm, các bước tự bấm, giảm sáng, báo", R.drawable.ic_bolt, aiMore, "c:aimore")
 
         val app = Ui.card(this)
         if (pkg != null) app.addView(MainActivity.tile(this, R.drawable.ic_pad, "Game: ${GameApps.label(this, pkg)}",
@@ -198,10 +218,17 @@ class GameActivity : Activity() {
 
     private fun buildAi() {
         aiBox.removeAllViews()
-        aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng tự đá" else "▶ Bắt đầu tự đá",
-            autoStatus.ifEmpty { "Đá tới khi xong hết sự kiện rồi tự dừng. Không cần tay cầm." }, true) { toggleAuto() })
-        if (!autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Bật thủ công (nhiều acc)",
-            "Tự vào bản game muốn đá, rồi bấm Tiếp tục trên nút AI", false) { toggleAuto(manual = true) })
+        val efb = ConfigStore.isEfootball(this) || ConfigStore.activeGame(this).name.startsWith("eFootball")
+        val last = getSharedPreferences("padmap", MODE_PRIVATE).getString("aiLast", null)
+        val idle = if (efb) "Đá tới khi xong hết sự kiện rồi tự dừng. Không cần tay cầm." else "Tự chạm / vuốt khi thấy đúng hình đã khoanh."
+        aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, if (autoOn) "■ Dừng" + (if (efb) " tự đá" else " tự bấm") else "▶ Bắt đầu" + if (efb) " tự đá" else " tự bấm",
+            autoStatus.ifEmpty { if (last != null) "Lần trước: $last" else idle }, true) { toggleAuto() })
+        if (!autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_bolt, "Bật thủ công" + if (efb) " (nhiều acc)" else "",
+            "Tự vào bản game muốn chạy, rồi bấm Tiếp tục trên nút AI", !efb) { toggleAuto(manual = true) })
+        if (!efb && !autoOn) aiBox.addView(MainActivity.tile(this, R.drawable.ic_tool, "Thêm / sửa các bước tự bấm",
+            "Khoanh 1 hình trên màn game → chọn chạm, chạm liên tục hoặc vuốt", false) {
+            startActivity(Intent(this, AutoRulesActivity::class.java))
+        })
     }
 
     private fun toggleAuto(manual: Boolean = false) {
@@ -214,7 +241,8 @@ class GameActivity : Activity() {
         if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
         val pkg = if (manual) null else GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
         val limit = ConfigStore.load(this).optInt("autoLimit", 0)
-        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual).toString()
+        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual)
+            .put("dim", getSharedPreferences("padmap", MODE_PRIVATE).getBoolean("aiDim", false)).toString()
         if (manual) Toast.makeText(this, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()
         else if (pkg == null) Toast.makeText(this, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
         thread {
@@ -232,6 +260,7 @@ class GameActivity : Activity() {
     override fun onResume() {
         super.onResume()
         Bridge.resumeAfterEdit(this)
+        AutoMap.ensure(this)
         if (::aiBox.isInitialized) buildAi()
         Bridge.svc?.let { sv -> thread {
             val st = try { sv.auto("status") } catch (_: Throwable) { "" }

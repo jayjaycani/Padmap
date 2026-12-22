@@ -37,6 +37,8 @@ object OcrWatch {
 
     // Thứ tự ưu tiên: thấy cái nào trước làm cái đó
     private val targets = listOf(
+        // Bảng lỗi mạng ("Do you want to try to re-establish connection now?" Cancel / Retry)
+        Target("retry") { t, r, _, _, b -> norm(t).let { it == "retry" || it == "reconnect" || it == "try again" } && bgLum(b, r) > 150 },
         Target("skip") { t, r, w, h, _ -> norm(t) == "skip" && r.centerX() > w * 0.55 && r.centerY() < h * 0.5 },
         Target("tapclose") { t, _, _, _, _ -> norm(t).contains("tap to close") },
         Target("ok") { t, r, _, _, b -> norm(t) == "ok" && bgLum(b, r) > 170 },
@@ -45,6 +47,12 @@ object OcrWatch {
         Target("events") { t, _, _, _, _ -> norm(t) == "events" },
         Target("next") { t, r, w, h, _ -> norm(t) == "next" && r.centerX() > w * 0.55 && r.centerY() > h * 0.75 },
         Target("tomatch") { t, r, w, h, _ -> norm(t) == "to match" && r.centerX() > w * 0.55 && r.centerY() > h * 0.75 },
+        // Màn tiêu đề (mọi mùa): dòng "User ID:" / "Konami Digital Entertainment" ở góc dưới phải → chạm giữa màn
+        Target("title") { t, r, w, h, _ -> norm(t).let { it.startsWith("user id") || it.contains("konami digital") } && r.centerY() > h * 0.75 },
+        // Gỡ kẹt: chỉ được bấm khi phần chạy nền báo đã đứng yên quá lâu
+        Target("rescue_close") { t, r, _, _, b -> norm(t).let { it == "close" || it == "tap to continue" || it == "tap to proceed" } && bgLum(b, r) > 120 },
+        Target("rescue_ok") { t, r, _, _, b -> norm(t).let { it == "ok" || it == "yes" || it == "confirm" || it == "continue" } && bgLum(b, r) > 120 },
+        Target("rescue_back") { t, r, w, h, _ -> norm(t) == "back" && r.centerX() < w * 0.45 && r.centerY() > h * 0.75 },
     )
 
     /** Một lượt: lấy ảnh màn, đọc chữ, thấy bước nào thì báo bấm. Trả về id bước đã báo (hoặc null). */

@@ -52,6 +52,7 @@ class BootService : Service() {
                 .setAutoCancel(true)
                 .setContentIntent(android.app.PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
                     android.app.PendingIntent.FLAG_IMMUTABLE)).build()
+            if (r == null) AutoMap.ensure(this)
             @Suppress("DEPRECATION") stopForeground(true)
             nm.notify(10, done)
             stopSelf()

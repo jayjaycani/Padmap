@@ -282,6 +282,82 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     @Volatile private var warn = ""
     private var blackN = 0
 
+    // ---- Chống kẹt / văng game / giảm sáng ----
+    /** Lần cuối có hành động (hoặc vừa bắt đầu / vào lại game). */
+    @Volatile private var lastActT = 0L
+    /** 0 = bình thường, 1 = thử bấm chữ thoát (Close, OK…), 2 = đã bấm phím Back, 3 = báo kẹt. */
+    @Volatile private var stuck = 0
+    private var stuckAt = 0L
+    private var rescueN = 0
+    private var startWall = 0L
+    @Volatile private var endWall = 0L
+    private var relaunchN = 0
+    private var gameUser = 0
+    private var awayAt = 0L
+    private var crashCheck = false
+    private var dim = false
+    private var dimmed = false
+    private val brightFile = java.io.File("/data/local/tmp/padmap_bright")
+
+    private fun setDim(on: Boolean) {
+        if (on == dimmed) return
+        try {
+            if (on) {
+                val b = sh("settings get system screen_brightness").trim(); val m = sh("settings get system screen_brightness_mode").trim()
+                if (!brightFile.exists()) brightFile.writeText("$b $m")
+                sh("settings put system screen_brightness_mode 0; settings put system screen_brightness 4")
+            } else restoreBright()
+            dimmed = on
+        } catch (_: Throwable) {}
+    }
+
+    /** Trả độ sáng cũ (cả khi lần trước phần chạy nền bị tắt giữa chừng). */
+    fun restoreBright() {
+        try {
+            if (!brightFile.exists()) return
+            val p = brightFile.readText().trim().split(" ")
+            if (p.getOrNull(0)?.toIntOrNull() != null) sh("settings put system screen_brightness ${p[0]}")
+            if (p.getOrNull(1)?.toIntOrNull() != null) sh("settings put system screen_brightness_mode ${p[1]}")
+            brightFile.delete()
+        } catch (_: Throwable) {}
+        dimmed = false
+    }
+
+    private fun gameAlive(): Boolean = pkg.isEmpty() || sh("pidof $pkg").isNotBlank()
+
+    /** Mở lại game (đúng người dùng: máy chính / Thư mục bảo mật / bản nhân bản). */
+    private fun relaunch() {
+        val comp = sh("cmd package resolve-activity --brief --user $gameUser -c android.intent.category.LAUNCHER $pkg").trim().lines().lastOrNull()?.trim().orEmpty()
+        if (comp.contains("/")) sh("am start --user $gameUser -n $comp")
+        else sh("monkey -p $pkg -c android.intent.category.LAUNCHER 1")
+    }
+
+    /** Thời gian tối đa đứng yên trước khi coi là kẹt: trong trận lâu hơn nhiều. */
+    private fun stuckLimit(): Long = if (lastId == "tomatch" || lastId == "skip" || lastId == "replay") 20 * 60_000L else 3 * 60_000L
+
+    private fun checkStuck() {
+        val now = SystemClock.uptimeMillis()
+        if (lastActT == 0L) lastActT = now
+        val idle = now - lastActT
+        when {
+            stuck == 0 && idle > stuckLimit() -> { stuck = 1; stuckAt = now; rescueN = 0; log("Tự đá: đứng yên ${idle / 1000}s → thử bấm chữ thoát (Close / OK / Retry…)") }
+            stuck == 1 && (now - stuckAt > 45_000 || rescueN >= 3) -> {
+                stuck = 2; stuckAt = now; sh("input keyevent 4"); log("Tự đá: vẫn kẹt → bấm phím Back")
+            }
+            stuck == 2 && now - stuckAt > 60_000 -> {
+                stuck = 3; stuckAt = now
+                warn = "Có vẻ bị kẹt ở một màn lạ. Vào xem giúp, PadMap vẫn đang chờ."; log("Tự đá: $warn")
+            }
+            stuck == 3 && now - stuckAt > 5 * 60_000 -> { stuck = 1; stuckAt = now; rescueN = 0 } // thử lại vòng gỡ kẹt
+        }
+    }
+
+    private fun acted() {
+        lastActT = SystemClock.uptimeMillis()
+        if (stuck != 0) { if (stuck == 3) warn = ""; log("Tự đá: hết kẹt") }
+        stuck = 0; rescueN = 0
+    }
+
     private fun isBlack(s: Shot): Boolean {
         var sum = 0L; var n = 0
         for (j in 1..9) for (i in 1..16) { val x = s.w * i / 17; val y = s.h * j / 10; sum += s.at(x, y, 0) + s.at(x, y, 1) + s.at(x, y, 2); n++ }
@@ -299,18 +375,20 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     } catch (_: Throwable) { "" }
 
     /** app = app đang được focus (bỏ qua cửa sổ nổi như thanh quay màn, bàn phím); cur = cửa sổ đang focus. */
-    private class Focus(val app: String?, val cur: String?, val screenOff: Boolean)
+    private class Focus(val app: String?, val cur: String?, val screenOff: Boolean, val user: Int = 0)
 
     private fun focus(): Focus {
         val power = sh("dumpsys power | grep -m1 'mWakefulness='")
         if (power.contains("mWakefulness=") && !power.contains("mWakefulness=Awake")) return Focus(null, null, true)
         var out = sh("dumpsys window displays | grep -E 'mCurrentFocus=|mFocusedApp='")
         if (!out.contains("mFocusedApp=") && !out.contains("mCurrentFocus=")) out = sh("dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp='")
-        var app = Regex("""mFocusedApp=.*?ActivityRecord\{\S+ u\d+ ([\w.]+)/""").find(out)?.groupValues?.get(1)
+        val m = Regex("""mFocusedApp=.*?ActivityRecord\{\S+ u(\d+) ([\w.]+)/""").find(out)
+        var app = m?.groupValues?.get(2)
+        val user = m?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val cur = Regex("""mCurrentFocus=Window\{\S+ u\d+ ([^}\s]+)""").find(out)?.groupValues?.get(1)
         if (app == null && cur != null && cur.contains("/")) app = cur.substringBefore("/")
         if (app == null) app = Regex(""" u\d+ ([\w.]+)/""").find(sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"))?.groupValues?.get(1)
-        return Focus(app, cur, false)
+        return Focus(app, cur, false, user)
     }
 
     private fun isAway(): Boolean {
@@ -319,7 +397,17 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         if (f.screenOff) return true
         val c = f.cur.orEmpty()
         if (c.contains("NotificationShade") || c.contains("Keyguard") || c.contains("StatusBar") || c.contains("ShadeWindow")) return true
+        if (f.app == pkg) gameUser = f.user
         return f.app != pkg
+    }
+
+    /** App đang mở (cho tự bật map khi mở game). "off" = màn tắt, "shade" = đang kéo thông báo / khóa màn. */
+    fun foreground(): String {
+        val f = focus()
+        if (f.screenOff) return "off"
+        val c = f.cur.orEmpty()
+        if (c.contains("NotificationShade") || c.contains("Keyguard") || c.contains("StatusBar") || c.contains("ShadeWindow")) return "shade"
+        return f.app ?: ""
     }
 
     private var curRules: List<Rule> = emptyList()
@@ -333,6 +421,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     /** Kết quả: 0 = đã làm, 1 = đã bấm Back, -1 = dừng hẳn. */
     private fun act(r: Rule, px: Float, py: Float, s: Shot?, sm: Small?): Int = synchronized(actLock) {
         last = r.name
+        acted()
         val now = SystemClock.uptimeMillis()
         // Vừa đá xong (không phải vừa bấm Continue/Next) → bấm Back ra danh sách để xem tích xanh
         if (r.after != null && (r.elseTap != null || r.elseRule.isNotEmpty()) && !(lastId in r.after && now - lastT < r.afterMs)) {
@@ -376,6 +465,12 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     private fun hitFromOcr(id: String, x: Float, y: Float): String {
         if (!running || paused || away) return "skip"
         if (SystemClock.uptimeMillis() < busyUntil) return "busy"
+        if (id.startsWith("rescue")) {
+            // Chữ thoát (Close, OK…) chỉ bấm khi đã đứng yên quá lâu, tránh bấm nhầm lúc bình thường
+            if (stuck != 1) return "off"
+            synchronized(actLock) { tap(x, y); rescueN++; last = "Gỡ kẹt: bấm \"${id.removePrefix("rescue_")}\""; log("Tự đá: $last"); busyUntil = SystemClock.uptimeMillis() + 3000 }
+            return "ok"
+        }
         val r = curRules.firstOrNull { it.id == id } ?: return "off"
         val res = act(r, if (r.tx.isNaN()) x else -1f, if (r.ty.isNaN()) y else -1f, null, null)
         return if (res >= 0) "ok" else "stop"
@@ -408,6 +503,9 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         manual = j.optBoolean("manual", false)
         if (manual) { pkg = ""; paused = true } // thủ công: chờ người dùng vào game rồi bấm Tiếp tục
         gapMs = j.optLong("countGapMs", 120_000)
+        dim = j.optBoolean("dim", false); restoreBright()
+        lastActT = 0L; stuck = 0; rescueN = 0; relaunchN = 0; crashCheck = false
+        startWall = System.currentTimeMillis(); endWall = 0L
         worker = thread(name = "autoplay") {
             log("► Tự đá: bắt đầu, " + (if (target > 0) "$target trận" else "không giới hạn") + ", ${rules.size} quy tắc")
             try {
@@ -415,9 +513,25 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     if (pkg.isNotEmpty()) {
                         val wasAway = away
                         away = isAway()
-                        if (away != wasAway) log(if (away) "Tự đá: rời game → tạm dừng" else "Tự đá: vào lại game")
+                        if (away != wasAway) {
+                            log(if (away) "Tự đá: rời game → tạm dừng" else "Tự đá: vào lại game")
+                            if (away && !paused) { awayAt = SystemClock.uptimeMillis(); crashCheck = true }
+                            if (!away) lastActT = SystemClock.uptimeMillis()
+                        }
+                        // Game văng / tự tắt (tiến trình mất ngay khi rời game) → tự mở lại, tối đa 5 lần
+                        if (away && crashCheck) {
+                            val since = SystemClock.uptimeMillis() - awayAt
+                            if (since > 15_000) crashCheck = false
+                            else if (since > 2500 && !focus().screenOff && !gameAlive()) {
+                                crashCheck = false
+                                if (relaunchN < 5) { relaunchN++; log("Tự đá: game bị văng → mở lại (lần $relaunchN)"); relaunch(); lastActT = SystemClock.uptimeMillis() }
+                                else { warn = "Game văng nhiều lần, PadMap không mở lại nữa."; log("Tự đá: $warn") }
+                            }
+                        }
                     }
+                    setDim(dim && !paused && !away)
                     if (paused || away) { SystemClock.sleep(1000); continue }
+                    checkStuck()
                     val wait = busyUntil - SystemClock.uptimeMillis()
                     if (wait > 0) { SystemClock.sleep(wait); continue }
                     val s = capture()
@@ -450,19 +564,27 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     if (act(r, px, py, s, sm) < 0) break
                 }
             } catch (_: InterruptedException) {}
+            setDim(false)
+            endWall = System.currentTimeMillis()
             log("► Tự đá: đã dừng")
         }
         return "Đang tự đá"
     }
 
-    fun stop() { running = false; paused = false; worker?.interrupt(); worker = null }
+    fun stop() {
+        running = false; paused = false; worker?.interrupt(); worker = null
+        if (dimmed) setDim(false)
+        if (endWall == 0L && startWall != 0L) endWall = System.currentTimeMillis()
+    }
 
     /** Cho nút nổi: {"st":"run|pause|away|off","done":n,"target":n,"last":"..."} */
     fun state(): String {
         if (running && pkg.isNotEmpty()) away = isAway() // đọc tươi, không dùng kết quả cũ của vòng chạy
         return JSONObject().put("st", when {
         !running -> "off"; away -> "away"; paused -> "pause"; else -> "run"
-    }).put("done", done).put("target", target).put("last", last).put("end", endMsg).put("warn", warn).toString()
+    }).put("done", done).put("target", target).put("last", last).put("end", endMsg).put("warn", warn)
+        .put("stuck", stuck).put("secs", if (startWall == 0L) 0 else ((if (endWall != 0L) endWall else System.currentTimeMillis()) - startWall) / 1000)
+        .put("relaunch", relaunchN).toString()
     }
 
     private fun resume(): String {
@@ -473,6 +595,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             lastId = ""; lastT = 0L
         }
         paused = false
+        lastActT = SystemClock.uptimeMillis(); stuck = 0
         return "ok"
     }
 
@@ -491,6 +614,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             "stop" -> { stop(); "Đã dừng tự đá" }
             "status" -> status()
             "state" -> state()
+            "fg" -> foreground()
             "shot" -> shotJpeg()
             "hit" -> arg.split(" ").let { hitFromOcr(it[0], it[1].toFloat(), it[2].toFloat()) }
             "pause" -> { paused = true; "ok" }
