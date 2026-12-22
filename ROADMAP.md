@@ -31,7 +31,6 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
-- (Đề xuất 23/12, chờ duyệt) Mẫu sẵn cho game nổi tiếng (PUBG, Liên Quân, Free Fire, CODM, MLBB, FC Mobile…): không làm toạ độ cố định cho từng game, mà làm "khung mẫu" gồm các layout theo giai đoạn (đi bộ / lái xe / nhảy dù / sảnh, hoặc combat / shop) với tên nút + gán phím sẵn, vị trí gần đúng; người dùng mở game, kéo nút cho khớp HUD của mình (hoặc chụp bố cục để tự dò). Kèm chia sẻ bộ phím bằng file / mã. Lý do: Mantis để người chơi tự gắn (có "Phases"), Octopus có preset 30+ game nhưng HUD mỗi người mỗi khác, máy khác tỉ lệ nên lệch.
 - (Người dùng báo 23/12, ảnh build-70) Giữ thẻ trò chơi để kéo: thẻ nhấc lên có mảng xám loang dở (hiệu ứng chạm bị chụp giữa chừng, không phủ hết thẻ). Người dùng muốn: giữ thì CẢ thẻ phủ màu xám (giống lúc ấn), không loang dở. Cách sửa: khi giữ đủ lâu thì cho hiệu ứng chạm chạy hết (jumpDrawablesToCurrentState) rồi mới chụp bóng, hoặc vẽ bóng thẻ kèm lớp xám mờ phủ đều cả thẻ (bo góc).
 
 ## Gợi ý chờ người dùng duyệt
@@ -51,6 +50,14 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-71 (23/12): bù chỗ thua Mantis cho trò tự tạo (eFootball không đổi):
+  · Xoay camera bằng cần phải (vùng xoay, gạt nhẹ chậm / mạnh nhanh, hết tầm tự đặt lại tay; chỉnh tốc độ + tầm trong màn đặt nút).
+  · Ngắm chiêu (smart cast): giữ nút + gạt cần phải, nhả là tung; không gạt = bấm thường.
+  · Chuột ảo chung: Select bật/tắt (đổi được Start/L3/R3/tắt), cần phải di, A/RT bấm (giữ để kéo), B tắt; đổi layout tự tắt.
+  · D-pad thay cần trái (tuỳ chọn).
+  · Nút "bấm xong chuyển layout" (vd Lên xe → Lái xe, Xuống xe → Đi bộ).
+  · Tạo trò: chọn game trên máy → chọn bố cục mẫu (tự đề xuất theo game): Bắn súng (2 layout Đi bộ/Lái xe), MOBA, Bóng đá, Nhập vai. "Mặc định" trong màn đặt nút = về bố cục mẫu. Trang trò chơi có mục "Tay cầm & bố cục".
+  · "+ Nút" trong màn đặt nút hỏi: Nút bấm / Nút chiêu / Vùng xoay camera.
 - build-70 (23/12): thẻ trò chơi ở màn chính: giữ ~0,2 giây rồi kéo luôn → thẻ nhấc lên theo ngón tay, các thẻ khác dạt ra, thả là xong (lưu thứ tự). Giữ yên rồi thả → menu Đổi tên / Xóa (hỏi lại trước khi xóa); eFootball gốc: Ẩn. Bỏ kiểu "lên 1 ô / xuống 1 ô".
 - build-69 (23/12): nút "Chụp bố cục" / "Khoanh vùng" có ✕, kéo đi được, kéo vào vòng ✕ để tắt, tự tắt khi rời game (về PadMap, màn chính, app khác) hoặc sau 10 phút; màn xem lại kết quả chụp, khung khoanh vùng, menu nút nổi cũng tự đóng khi rời game; nút nổi linh vật chỉ hiện khi đang ở đúng game của bộ phím (ẩn ở màn chính, trong PadMap, app khác). Giữ lâu thẻ trò chơi: Đưa lên đầu / Lên trước / Xuống sau / Đổi tên / Xóa; eFootball gốc thì "Ẩn" (Cài đặt › Hiện lại eFootball gốc). Sao lưu giữ cả thứ tự, giao diện.
 - build-67 (23/12): chạm vào dòng không còn hiện ô vuông vàng (hiệu ứng mờ bo góc); thẻ bo góc không lòi góc vuông; mỗi mục một icon riêng (nét mảnh, cùng màu); màn chính chỉ còn "Cài đặt" (Kích hoạt, Bấm thử tay cầm + danh sách thiết bị, Shizuku, Giao diện, Sao lưu, Tắt hẳn) và "Trợ giúp" (Hướng dẫn sử dụng, Hướng dẫn nhanh, Hỗ trợ & góp ý, Điều khoản); nút mặt trăng / mặt trời góc trên phải cạnh "?" để đổi tối / sáng (giữ lâu = theo máy); nhóm gập ở trang trò chơi xoay mũi tên thay vì thêm chữ ⌄.
