@@ -31,6 +31,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
+- (Đề xuất 23/12, chờ duyệt) Mẫu sẵn cho game nổi tiếng (PUBG, Liên Quân, Free Fire, CODM, MLBB, FC Mobile…): không làm toạ độ cố định cho từng game, mà làm "khung mẫu" gồm các layout theo giai đoạn (đi bộ / lái xe / nhảy dù / sảnh, hoặc combat / shop) với tên nút + gán phím sẵn, vị trí gần đúng; người dùng mở game, kéo nút cho khớp HUD của mình (hoặc chụp bố cục để tự dò). Kèm chia sẻ bộ phím bằng file / mã. Lý do: Mantis để người chơi tự gắn (có "Phases"), Octopus có preset 30+ game nhưng HUD mỗi người mỗi khác, máy khác tỉ lệ nên lệch.
 - (Người dùng báo 23/12, ảnh build-70) Giữ thẻ trò chơi để kéo: thẻ nhấc lên có mảng xám loang dở (hiệu ứng chạm bị chụp giữa chừng, không phủ hết thẻ). Người dùng muốn: giữ thì CẢ thẻ phủ màu xám (giống lúc ấn), không loang dở. Cách sửa: khi giữ đủ lâu thì cho hiệu ứng chạm chạy hết (jumpDrawablesToCurrentState) rồi mới chụp bóng, hoặc vẽ bóng thẻ kèm lớp xám mờ phủ đều cả thẻ (bo góc).
 
 ## Gợi ý chờ người dùng duyệt
