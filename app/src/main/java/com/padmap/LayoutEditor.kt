@@ -577,7 +577,8 @@ class LayoutEditor(private val ctx: Context) {
     private val fixedKeys = setOf("joystick", "dash", "aim", "pen")
 
     private val dirs = listOf("tap" to "Chạm / giữ", "up" to "Vuốt lên ↑", "down" to "Vuốt xuống ↓",
-        "left" to "Vuốt trái ←", "right" to "Vuốt phải →", "to" to "Vuốt A → B")
+        "left" to "Vuốt trái ←", "right" to "Vuốt phải →", "to" to "Vuốt A → B",
+        "aim" to "Giữ + gạt cần phải để ngắm", "look" to "Xoay camera bằng cần phải")
     private fun dirName(d: String) = dirs.firstOrNull { it.first == d }?.second ?: d
 
     private lateinit var cfg: JSONObject
@@ -665,8 +666,8 @@ class LayoutEditor(private val ctx: Context) {
                 val g = cfg.optDouble("swipeDist", 0.12)
                 // Cả cụm hướng vuốt của điểm này cùng co giãn
                 val swipes = (pts.firstOrNull { it.key == k }?.acts ?: emptyList<JSONObject>())
-                    .filter { it.optString("dir", "tap") in setOf("up", "down", "left", "right") }
-                    .map { Triple(it, "dist", it.optDouble("dist", g)) }
+                    .filter { it.optString("dir", "tap") in setOf("up", "down", "left", "right", "aim", "look") }
+                    .map { Triple(it, "dist", it.optDouble("dist", when (it.optString("dir")) { "look" -> 0.22; "aim" -> 0.14; else -> g })) }
                 // Nút chỉ chạm (không có mũi tên): 2 ngón co giãn vòng tròn
                 if (swipes.isEmpty()) listOf(Triple(sizes(), k, sizeOf(k).toDouble())) to (0.5 to 3.0)
                 else swipes to (0.03 to 0.40)
@@ -754,7 +755,8 @@ class LayoutEditor(private val ctx: Context) {
                         "aim" -> cfg.optDouble("aimRadiusX", 0.3) * sw to cfg.optDouble("aimRadiusY", 0.45) * sh
                         "pen" -> cfg.optDouble("penRadiusX", 0.3) * sw to cfg.optDouble("penRadiusY", 0.5) * sh
                         "dash" -> if (ConfigStore.isEfootball(ctx)) cfg.optDouble("flickDist", 0.2) * sh to cfg.optDouble("flickDist", 0.2) * sh else 0.0 to 0.0
-                        else -> 0.0 to 0.0
+                        else -> pts.firstOrNull { it.key == k }?.acts?.firstOrNull { it.optString("dir") in setOf("aim", "look") }?.let {
+                            val r = it.optDouble("dist", if (it.optString("dir") == "look") 0.22 else 0.14) * sh; r to r } ?: (0.0 to 0.0)
                     }
                     if (rx > 0) c.drawOval(sx(k) - rx.toFloat(), sy(k) - ry.toFloat(), sx(k) + rx.toFloat(), sy(k) + ry.toFloat(), range)
                 }
@@ -911,7 +913,7 @@ class LayoutEditor(private val ctx: Context) {
                 Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
         if (!portrait) {
             barBtn("?") { Coach.show(root, "editor", editorCoach(sw, sh, dot)) }
-            barBtn("+ Nút", tagName = "c:addpt") { addPoint() }
+            barBtn("+ Nút", tagName = "c:addpt") { addChooser() }
             barBtn("Mặc định", tagName = "c:ereset") { askResetAll() }
         }
         barBtn("Hủy") { draft = null; close(false) }
@@ -1394,19 +1396,45 @@ class LayoutEditor(private val ctx: Context) {
             card.addView(Ui.text(ctx, if (isDash) "Giữ nút = giữ tay ở nút chạy" else dirName(dir), 14f, Ui.TEXT, true))
             val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val combos = ConfigStore.combos(a)
-            if (combos.isEmpty()) chips.addView(Ui.chip(ctx, "Chưa gán", dashed = true))
+            val isLook = dir == "look"
+            if (isLook) chips.addView(Ui.chip(ctx, "Cần phải"))
+            else if (combos.isEmpty()) chips.addView(Ui.chip(ctx, "Chưa gán", dashed = true))
             combos.forEach { c -> chips.addView(Ui.chip(ctx, ConfigStore.pretty(c)), Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) }) }
             card.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips) },
                 Ui.lp(top = Ui.dp(ctx, 6f)))
             val btns = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            btns.addView(smallBtn("+ Gán nút") { capture(a) })
-            if (combos.isNotEmpty()) btns.addView(smallBtn("Bỏ tổ hợp", Ui.MUTED) { ConfigStore.setCombos(a, emptyList()); propagate(a) { x -> ConfigStore.setCombos(x, emptyList()) }; showPanel(p) })
+            if (!isLook) btns.addView(smallBtn("+ Gán nút") { capture(a) })
+            if (combos.isNotEmpty() && !isLook) btns.addView(smallBtn("Bỏ tổ hợp", Ui.MUTED) { ConfigStore.setCombos(a, emptyList()); propagate(a) { x -> ConfigStore.setCombos(x, emptyList()) }; showPanel(p) })
             if (!isDash && p.key !in fixedKeys && (p.acts.size > 1 || a.optBoolean("custom", false)))
                 btns.addView(smallBtn("Xóa hướng", Color.rgb(255, 110, 110)) {
                     removeAction(a); refresh()
                 })
             card.addView(btns)
-            if (dir != "tap" && !isDash) {
+            val lays = ConfigStore.layoutList(cfg)
+            if (!isLook && !isDash && lays.size >= 2) {
+                val cur = a.optString("switch", "")
+                val sw = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                sw.addView(Ui.text(ctx, "Bấm xong chuyển sang:", 12f, Ui.MUTED), Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
+                for ((id, nm) in listOf("" to "Không") + lays.map { it.getString("id") to it.optString("name", it.getString("id")) }) {
+                    if (id == a.optString("mode")) continue
+                    sw.addView(Ui.chip(ctx, if (id == cur) "✓ $nm" else nm, dashed = id != cur).apply {
+                        setOnClickListener { if (id.isEmpty()) a.remove("switch") else a.put("switch", id); showPanel(p) }
+                    }, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
+                }
+                card.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(sw) }, Ui.lp(top = Ui.dp(ctx, 6f)))
+            }
+            if (isLook) {
+                card.addView(Ui.text(ctx, "Gạt cần phải là ngón ảo kéo từ đây để xoay góc nhìn / ngắm. Đặt ở chỗ trống bên phải màn game (không đè lên nút nào).", 12f, Ui.MUTED)
+                    .apply { setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
+                card.addView(slider("Tốc độ xoay", a.optDouble("speed", 1.0), true, 0.2, 4.0, 0.1, "x") { x -> a.put("speed", x); propagate(a) { o -> o.put("speed", x) } })
+                card.addView(slider("Tầm kéo (hết thì đặt lại tay)", a.optDouble("dist", 0.22), true, 0.08, 0.45, 0.01, "%") { x ->
+                    a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
+            } else if (dir == "aim") {
+                card.addView(Ui.text(ctx, "Giữ nút: ngón ảo đặt lên chiêu, gạt cần phải để ngắm hướng, nhả nút là tung chiêu. Không gạt = bấm thường.", 12f, Ui.MUTED)
+                    .apply { setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
+                card.addView(slider("Bán kính ngắm", a.optDouble("dist", 0.14), true, 0.04, 0.35, 0.01, "%") { x ->
+                    a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
+            } else if (dir != "tap" && !isDash) {
                 if (dir != "to") card.addView(slider("Độ dài vuốt", a.optDouble("dist", gDist), a.has("dist"),
                     0.03, 0.40, 0.01, "%") { x -> a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
                 card.addView(slider("Thời gian vuốt hết", a.optDouble("timeMs", gTime), a.has("timeMs"),
@@ -1421,7 +1449,7 @@ class LayoutEditor(private val ctx: Context) {
         // Thêm hướng cho nút (một nút kéo được nhiều hướng)
         if (p.key !in fixedKeys && p.acts.isNotEmpty()) {
             val have = p.acts.map { it.optString("dir", "tap") }.toSet()
-            val free = dirs.filter { it.first !in have || it.first == "to" }
+            val free = dirs.filter { (it.first !in have || it.first == "to") && it.first != "look" && "look" !in have }
             if (free.isNotEmpty()) {
                 bx.addView(Ui.text(ctx, "+ Thêm hướng cho nút này", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 14f), 0, Ui.dp(ctx, 4f)) })
                 val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1513,18 +1541,47 @@ class LayoutEditor(private val ctx: Context) {
         return a
     }
 
-    private fun addPoint() {
+    /** Chọn loại nút mới: nút thường, nút chiêu (ngắm bằng cần phải), vùng xoay camera. */
+    private fun addChooser() {
+        val b = box()
+        b.addView(Ui.text(ctx, "Thêm gì?", 17f, Ui.TEXT, true))
+        fun opt(t: String, s: String, f: () -> Unit) = b.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(ctx, 12f), Ui.dp(ctx, 10f), Ui.dp(ctx, 12f), Ui.dp(ctx, 10f))
+            background = Ui.bg(Color.argb(255, 30, 36, 45), 10f, Ui.LINE, ctx)
+            addView(Ui.text(ctx, t, 15f, Ui.TEXT, true)); addView(Ui.text(ctx, s, 12f, Ui.MUTED))
+            setOnClickListener { hideModal(); f() }
+        }, Ui.lp(top = Ui.dp(ctx, 8f)))
+        opt("Nút bấm", "Chạm, giữ, vuốt. Dùng cho hầu hết nút trong game") { addPoint() }
+        opt("Nút chiêu (ngắm)", "Giữ nút + gạt cần phải để chọn hướng, nhả là tung. Cho game MOBA, ném lựu đạn") { addPoint("aim") }
+        val haveLook = allActs().any { visible(it) && it.optString("dir") == "look" }
+        opt(if (haveLook) "Vùng xoay camera (đã có)" else "Vùng xoay camera", "Cần phải xoay góc nhìn / ngắm. Cho game bắn súng, nhập vai") {
+            if (haveLook) { selected = allActs().first { visible(it) && it.optString("dir") == "look" }.optString("at"); refresh() }
+            else addPoint("look")
+        }
+        b.addView(Ui.button(ctx, "Hủy") { hideModal() }, Ui.lp(top = Ui.dp(ctx, 10f)))
+        showModal(b)
+    }
+
+    private fun addPoint(kind: String = "tap") {
         val custom = allActs().map { it.optString("at") }.filter { it.startsWith("c") }.toSet().size
         val key = newId()
-        val name = "Nút ${custom + 1}"
+        val name = when (kind) { "look" -> "Xoay camera"; "aim" -> "Chiêu ${custom + 1}"; else -> "Nút ${custom + 1}" }
         // Đặt giữa màn hình, lệch dần để nút mới không đè lên nút mới tạo trước đó
         val off = (custom % 5) * 0.04f
-        setPos(key, 0.45f + off, 0.40f + off)
+        if (kind == "look") setPos(key, 0.66f, 0.38f) else setPos(key, 0.45f + off, 0.40f + off)
         ConfigStore.setPointName(cfg, key, name)
-        ConfigStore.actions(cfg).put(newAction(key, "tap", tab ?: "all"))
+        val na = newAction(key, kind, tab ?: "all")
+        if (kind == "look") na.put("name", "Xoay camera")
+        ConfigStore.actions(cfg).put(na)
         selected = key
         refresh()
-        toast("Đã thêm \"$name\". Kéo tới đúng chỗ, rồi gán nút và thêm hướng vuốt ở bảng bên cạnh.")
+        toast(when (kind) {
+            "look" -> "Đã thêm vùng xoay camera. Kéo tới chỗ trống bên phải màn game. Gạt cần phải để xoay."
+            "aim" -> "Đã thêm \"$name\". Kéo lên đúng nút chiêu trong game, rồi gán nút ở bảng bên cạnh."
+            else -> "Đã thêm \"$name\". Kéo tới đúng chỗ, rồi gán nút và thêm hướng vuốt ở bảng bên cạnh."
+        })
+        if (kind == "aim") capture(na)
     }
 
     private fun removeAction(a: JSONObject) {

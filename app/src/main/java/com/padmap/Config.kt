@@ -3,7 +3,14 @@ package com.padmap
 import org.json.JSONObject
 
 /** Một thao tác đã quy ra pixel: chạm/vuốt từ [at] theo vector [vec] (0 = chạm). */
-class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mode: String, val timeMs: Long)
+class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mode: String, val timeMs: Long,
+                /** "" = chạm/vuốt; "aim" = giữ nút rồi gạt cần phải để ngắm (smart cast). */
+                val kind: String = "", val radius: Float = 0f,
+                /** Bấm xong thì chuyển sang layout này (vd Lên xe -> Lái xe). */
+                val switchTo: String = "")
+
+/** Vùng xoay camera bằng cần phải: ngón ảo kéo liên tục từ [at], ra quá [range] thì đặt lại tay. */
+class LookDef(val at: FloatArray, val mode: String, val range: Float, val speed: Float)
 
 /** Một tổ hợp nút -> thao tác. mod = nút giữ kèm (RB, LB, LT…), null nếu bấm riêng. */
 data class Binding(val button: String, val mod: String?, val action: ActionDef)
@@ -107,14 +114,18 @@ class Config(json: String) {
             val at = try { point(a.getString("at")) } catch (_: Exception) { continue }
             if (a.optString("id") == "dash") continue // Dash xử lý riêng (giữ nút = giữ tay)
             val dir = a.optString("dir", "tap")
+            if (dir == "look") continue // xoay camera chạy theo cần phải, không gán nút
             // Độ nhạy riêng của từng thao tác; không đặt thì theo độ nhạy chung
             val dist = if (a.has("dist")) a.getDouble("dist").toFloat() * screenH else swipeDist
             val vec = if (dir == "to") {
                 val t = try { point(a.getString("to")) } catch (_: Exception) { at }
                 floatArrayOf(t[0] - at[0], t[1] - at[1])
             } else dirOf(dir).let { floatArrayOf(it[0] * dist, it[1] * dist) }
-            val def = ActionDef(a.optString("id", "a$i"), at, vec, a.optString("mode", "all"),
-                a.optLong("timeMs", swipeTimeMs))
+            val aim = dir == "aim"
+            val def = ActionDef(a.optString("id", "a$i"), at, if (aim || dir == "look") floatArrayOf(0f, 0f) else vec,
+                a.optString("mode", "all"), a.optLong("timeMs", swipeTimeMs),
+                if (aim) "aim" else "", if (aim) a.optDouble("dist", 0.14).toFloat() * screenH else 0f,
+                a.optString("switch", ""))
             val combos = a.optJSONArray("combos") ?: continue
             for (c in 0 until combos.length()) {
                 val parts = combos.getString(c).split("+").map { it.trim() }.filter { it.isNotEmpty() }
@@ -139,6 +150,21 @@ class Config(json: String) {
         // Có danh sách thao tác mà không có Dash (trò tự tạo) thì không có nút Dash
         if (arr != null) "" else raw.optString("dashButton", "rt")
     }
+    /** Các vùng xoay camera (thao tác "look"), theo layout. */
+    val looks: List<LookDef> = run {
+        val arr = raw.optJSONArray("actions") ?: return@run emptyList()
+        (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("dir") == "look" }.mapNotNull { a ->
+            val at = try { point(a.getString("at")) } catch (_: Exception) { return@mapNotNull null }
+            LookDef(at, a.optString("mode", "all"), a.optDouble("dist", 0.22).toFloat() * screenH,
+                a.optDouble("speed", 1.0).toFloat())
+        }
+    }
+    /** D-pad thay cần trái (khi D-pad không dùng để chuyển layout). */
+    val dpadJoy = raw.optBoolean("dpadJoy", false)
+    /** Chuột ảo cho trò tự tạo: nút bật/tắt ("" = không có). eFootball dùng con trỏ phạt góc riêng. */
+    val mouseToggle: String = if (raw.has("mouseToggle")) raw.optString("mouseToggle", "")
+        else if (pos.has("dash") || bindings.any { it.button == "select" || it.mod == "select" }) "" else "select"
+
     val modifiers: Set<String> = bindings.mapNotNull { it.mod }.toSet()
     /** Nút bấm riêng mà cũng là nút giữ kèm: chỉ chạy lúc nhả nếu không dùng cho tổ hợp. */
     val soloOnRelease: Set<String> = bindings.filter { it.mod == null && it.button in modifiers }.map { it.button }.toSet()
@@ -296,6 +322,7 @@ class Config(json: String) {
             j.put("layouts", org.json.JSONArray())
             val pos = JSONObject().put("joystick", j.getJSONObject("pos").getJSONArray("joystick"))
             j.put("pos", pos)
+            j.put("mouseToggle", "select")
             return j.toString(2)
         }
 

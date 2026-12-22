@@ -9,10 +9,12 @@ import kotlin.math.min
  * Logic map phím. Mọi hàm chạy trên cùng một HandlerThread nên không cần khóa.
  *
  * Pointer id: 0 = joystick, 1 = giữ Dash, 2 = flick skill, 3..9 = nút hành động,
- * 11 = ngón kéo của con trỏ (chế độ phạt góc).
+ * 11 = ngón kéo của con trỏ (phạt góc / chuột ảo), 12 = tay ảo, 13 = pen, 14 = xoay camera.
  *
  * Chế độ (chọn bằng D-pad): normal = đá bình thường, corner = phạt góc, penalty = đá pen (chưa làm).
  */
+private val DPAD = setOf("dup", "ddown", "dleft", "dright")
+
 class Mapper(
     private val cfg: Config,
     private val inj: TouchInjector,
@@ -64,6 +66,9 @@ class Mapper(
                 sticksDirty = false
                 updateJoystick()
                 when {
+                    mouseOn -> scheduleCursorTick()
+                    aimAct != null -> updateAim()
+                    curLook() != null -> scheduleLook()
                     mode == "penalty" -> updatePen()
                     mode != "corner" -> updateFlick()
                     cornerCursor -> scheduleCursorTick()
@@ -79,6 +84,23 @@ class Mapper(
 
         // ----- D-pad chọn chế độ -----
         cfg.modes[name]?.let { if (down) setMode(it); return }
+
+        // ----- D-pad thay cần trái -----
+        if (cfg.dpadJoy && name in DPAD) { updateJoystick(); return }
+
+        // ----- Chuột ảo: nút bật/tắt, cần phải di chuột, A / RT bấm, B tắt -----
+        if (cfg.mouseToggle.isNotEmpty()) {
+            if (name == cfg.mouseToggle) { if (down) setMouse(!mouseOn); return }
+            if (mouseOn) {
+                if (name == "a" || name == "rt") {
+                    if (down) {
+                        if (!cursorTouch) { inj.down(11, cx, cy); cursorTouch = true; log("► CHUỘT bấm (${cx.toInt()}, ${cy.toInt()})") }
+                    } else if (cursorTouch && "a" !in pressed && "rt" !in pressed) { inj.up(11); cursorTouch = false }
+                    return
+                }
+                if (name == "b") { if (down) setMouse(false); return }
+            }
+        }
 
         // ----- Phạt góc: LT bật/tắt con trỏ, RT chạm tại con trỏ -----
         if (mode == "corner") {
@@ -157,6 +179,7 @@ class Mapper(
             h.postDelayed({ inj.move(pid, a.at[0] + a.vec[0] * i / 4, a.at[1] + a.vec[1] * i / 4) }, 10L * i)
         }
         h.postDelayed({ inj.up(pid); busyPids.remove(pid) }, if (moving) 48 else 60)
+        a.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 80) }
     }
 
     private fun allocPid(): Int? = (3..9).firstOrNull { it !in busyPids }?.also { busyPids.add(it) }
@@ -165,8 +188,100 @@ class Mapper(
         val pid = allocPid() ?: return
         val a = Act(button, b, pid)
         acts[button] = a
+        if (b.action.kind == "aim") {
+            // Ngắm chiêu: nhấc ngón xoay camera (nếu có), cần phải điều khiển ngón này tới khi nhả nút
+            aimAct?.let { finishAct(it) }
+            lookUp()
+            aimAct = a
+        }
         inj.down(pid, a.c[0], a.c[1])
+        if (b.action.kind == "aim") h.postDelayed({ if (aimAct === a) updateAim() }, 16)
         scheduleTick()
+    }
+
+    // ---------- Ngắm chiêu (smart cast): giữ nút + gạt cần phải, nhả nút = tung chiêu ----------
+
+    private var aimAct: Act? = null
+
+    private fun updateAim() {
+        val a = aimAct ?: return
+        val x = axis["rx"] ?: 0f
+        val y = axis["ry"] ?: 0f
+        val mag = hypot(x, y)
+        if (mag < cfg.deadzone) { inj.move(a.pid, a.c[0], a.c[1]); return }
+        val k = min(mag, 1f) / mag * a.binding.action.radius
+        inj.move(a.pid, (a.c[0] + x * k).coerceIn(1f, cfg.screenW - 2), (a.c[1] + y * k).coerceIn(1f, cfg.screenH - 2))
+    }
+
+    // ---------- Xoay camera bằng cần phải (game bắn súng, nhập vai) ----------
+
+    private var lookState = 0 // 0 = nhấc, 1 = đang kéo, 2 = vừa nhấc để đặt lại tay
+    private var lookX = 0f
+    private var lookY = 0f
+    private var lookTicking = false
+    private var lookLast = 0L
+    private var lookIdle = 0L
+
+    private fun curLook(): LookDef? = cfg.looks.firstOrNull { it.mode == mode } ?: cfg.looks.firstOrNull { it.mode == "all" }
+
+    private fun scheduleLook() {
+        if (!lookTicking) { lookTicking = true; lookLast = SystemClock.uptimeMillis(); h.post(lookTick) }
+    }
+
+    private val lookTick = object : Runnable {
+        override fun run() {
+            val l = curLook()
+            if (l == null || mouseOn || aimAct != null) { lookUp(); lookTicking = false; return }
+            val now = SystemClock.uptimeMillis()
+            val dt = (now - lookLast).coerceIn(1, 40) / 1000f
+            lookLast = now
+            val x = axis["rx"] ?: 0f
+            val y = axis["ry"] ?: 0f
+            val mag = hypot(x, y)
+            if (mag < cfg.deadzone) {
+                // Cần về giữa: giữ tay thêm chút (gạt tiếp thì không phải chạm lại), lâu thì nhấc
+                if (lookIdle == 0L) lookIdle = now
+                if (lookState == 0 || now - lookIdle > 150) { lookUp(); lookTicking = false; return }
+                h.postDelayed(this, 16); return
+            }
+            lookIdle = 0L
+            when (lookState) {
+                0, 2 -> { inj.down(14, l.at[0], l.at[1]); lookX = l.at[0]; lookY = l.at[1]; lookState = 1 }
+                else -> {
+                    // Gạt nhẹ đi chậm cho ngắm chuẩn, gạt mạnh quay nhanh
+                    val m = min(mag, 1f)
+                    val v = Math.pow(m.toDouble(), 1.6).toFloat() * l.speed * cfg.screenH * 1.4f * dt
+                    val nx = lookX + x / mag * v; val ny = lookY + y / mag * v
+                    if (Math.abs(nx - l.at[0]) > l.range || Math.abs(ny - l.at[1]) > l.range ||
+                        nx < 2f || ny < 2f || nx > cfg.screenW - 3 || ny > cfg.screenH - 3) {
+                        // Hết chỗ kéo: nhấc tay, lần sau chạm lại ở giữa vùng xoay
+                        inj.up(14); lookState = 2
+                    } else { lookX = nx; lookY = ny; inj.move(14, nx, ny) }
+                }
+            }
+            h.postDelayed(this, 8)
+        }
+    }
+
+    private fun lookUp() {
+        if (lookState == 1) inj.up(14)
+        lookState = 0; lookIdle = 0L
+    }
+
+    // ---------- Chuột ảo ----------
+
+    private var mouseOn = false
+
+    private fun setMouse(on: Boolean) {
+        if (on == mouseOn) return
+        if (cursorTouch) { inj.up(11); cursorTouch = false }
+        if (on) {
+            lookUp(); aimAct?.let { finishAct(it) }
+            if (cx < 1f || cy < 1f) { cx = cfg.screenW / 2; cy = cfg.screenH / 2 }
+        }
+        mouseOn = on
+        onCursor(on, cx, cy)
+        log(if (on) "► BẬT chuột ảo" else "► TẮT chuột ảo")
     }
 
     private fun onFacePressed(button: String) {
@@ -182,6 +297,8 @@ class Mapper(
     /** Nhả nút: vuốt nốt quãng còn lại rồi nhấc tay. Bấm nhanh = vuốt nhanh. */
     private fun finishAct(a: Act) {
         acts.remove(a.button)
+        if (aimAct === a) aimAct = null
+        a.binding.action.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 30) }
         val v = a.v
         if (v[0] == 0f && v[1] == 0f) {
             inj.up(a.pid); busyPids.remove(a.pid); return
@@ -201,6 +318,7 @@ class Mapper(
                 a.binding = nb
             } else {
                 acts.remove(a.button)
+                if (aimAct === a) aimAct = null
                 inj.up(a.pid); busyPids.remove(a.pid)
                 startAct(a.button, nb)
             }
@@ -266,8 +384,14 @@ class Mapper(
     }
 
     private fun updateJoystick() {
-        val x = axis["lx"] ?: 0f
-        val y = axis["ly"] ?: 0f
+        var x = axis["lx"] ?: 0f
+        var y = axis["ly"] ?: 0f
+        if (cfg.dpadJoy && hypot(x, y) < cfg.deadzone) {
+            val dx = (if ("dright" in pressed) 1f else 0f) - (if ("dleft" in pressed) 1f else 0f)
+            val dy = (if ("ddown" in pressed) 1f else 0f) - (if ("dup" in pressed) 1f else 0f)
+            val d = hypot(dx, dy)
+            if (d > 0f) { x = dx / d; y = dy / d }
+        }
         val mag = hypot(x, y)
         val c = cfg.point("joystick")
         val now = android.os.SystemClock.uptimeMillis()
@@ -428,6 +552,9 @@ class Mapper(
     private fun setMode(m: String) {
         if (m == mode) return
         setCornerCursor(false)
+        setMouse(false)
+        lookUp()
+        aimAct?.let { finishAct(it) }
         handUp()
         penUp()
         mode = m
@@ -545,7 +672,7 @@ class Mapper(
     /** Cần phải di chuyển con trỏ: gạt nhẹ đi chậm để chọn chính xác, gạt mạnh đi nhanh. */
     private val cursorTick = object : Runnable {
         override fun run() {
-            if (mode != "corner" || !cornerCursor) { cursorTicking = false; return }
+            if (!mouseOn && (mode != "corner" || !cornerCursor)) { cursorTicking = false; return }
             val now = SystemClock.uptimeMillis()
             val dt = (now - lastTick).coerceIn(1, 50) / 1000f
             lastTick = now
@@ -567,8 +694,9 @@ class Mapper(
         acts.clear(); busyPids.clear(); pressed.clear()
         joyState = 0; settleSince = 0; strongCount = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         rDragging = false; rSince = 0L; h.removeCallbacks(rDragCheck)
-        if (cornerCursor) onCursor(false, cx, cy)
+        if (cornerCursor || mouseOn) onCursor(false, cx, cy)
         cornerCursor = false; handState = 0; penState = 0
+        mouseOn = false; aimAct = null; lookState = 0; lookIdle = 0L; lookTicking = false
         mode = cfg.startMode
         inj.upAll()
     }

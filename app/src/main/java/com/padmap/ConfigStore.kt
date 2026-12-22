@@ -66,10 +66,10 @@ object ConfigStore {
 
     fun setActive(c: Context, id: String) { prefs(c).edit().putString("activeGame", id).apply() }
 
-    fun addGame(c: Context, name: String): Game {
+    fun addGame(c: Context, name: String, text: String = Config.blank()): Game {
         val g = Game("g" + System.currentTimeMillis().toString(36), name.trim().ifEmpty { "Trò mới" })
         saveGames(c, games(c) + g)
-        prefs(c).edit().putString(key(g.id), Config.blank()).putInt(verKey(g.id), Config.VERSION).apply()
+        prefs(c).edit().putString(key(g.id), text).putInt(verKey(g.id), Config.VERSION).apply()
         return g
     }
 
@@ -88,7 +88,20 @@ object ConfigStore {
     fun isEfootball(c: Context) = activeId(c) == EFOOTBALL
 
     /** Bộ mặc định của trò đang chọn: eFootball có bộ phím sẵn, trò tự tạo thì trống. */
-    fun defaultText(c: Context): String = if (isEfootball(c)) Config.DEFAULT else Config.blank()
+    fun defaultText(c: Context): String {
+        if (isEfootball(c)) return Config.DEFAULT
+        // Trò tạo từ bố cục mẫu: "mặc định" là bố cục mẫu đó
+        val t = try { JSONObject(prefs(c).getString(key(activeId(c)), null) ?: "").optString("template") } catch (_: Exception) { "" }
+        return Templates.build(t) ?: Config.blank()
+    }
+
+    /** Thay toàn bộ nút của trò đang chọn bằng bố cục mẫu [id] (giữ nhận dạng tay cầm). */
+    fun applyTemplate(c: Context, id: String) {
+        val t = JSONObject(Templates.build(id) ?: return)
+        val cur = try { load(c) } catch (_: Exception) { null }
+        if (cur != null) for (k in listOf("deviceName", "axes", "buttons", "hidePad")) cur.opt(k)?.let { t.put(k, it) }
+        saveText(c, t.toString(2))
+    }
 
     // eFootball giữ khóa cũ "config" để không mất cấu hình đã chỉnh
     private fun key(id: String) = if (id == EFOOTBALL) "config" else "config_$id"
@@ -267,9 +280,24 @@ object ConfigStore {
     }
 
     /** Nút dùng để chuyển layout -> lý do không gán được. */
-    fun reservedKeys(j: JSONObject): Map<String, String> = layoutList(j)
-        .filter { it.optString("key").isNotEmpty() }
-        .associate { it.getString("key") to "${prettyKey(it.getString("key"))} dùng để chuyển sang layout \"${it.optString("name")}\"" }
+    fun reservedKeys(j: JSONObject): Map<String, String> {
+        val m = LinkedHashMap<String, String>()
+        layoutList(j).filter { it.optString("key").isNotEmpty() }
+            .forEach { m[it.getString("key")] = "${prettyKey(it.getString("key"))} dùng để chuyển sang layout \"${it.optString("name")}\"" }
+        mouseKey(j).takeIf { it.isNotEmpty() }?.let { m[it] = "${prettyKey(it)} dùng để bật / tắt chuột ảo (đổi trong trang trò chơi)" }
+        if (j.optBoolean("dpadJoy", false)) for (d in listOf("dup", "ddown", "dleft", "dright"))
+            if (d !in m) m[d] = "D-pad đang dùng thay cần trái (tắt trong trang trò chơi)"
+        return m
+    }
+
+    /** Nút bật chuột ảo của trò này ("" = không có), cùng quy tắc với Config.mouseToggle. */
+    fun mouseKey(j: JSONObject): String {
+        if (j.has("mouseToggle")) return j.optString("mouseToggle", "")
+        if (j.optJSONObject("pos")?.has("dash") == true) return ""
+        val acts = actions(j)
+        for (i in 0 until acts.length()) if (combos(acts.getJSONObject(i)).any { c -> c.split("+").any { it.trim() == "select" } }) return ""
+        return "select"
+    }
 
     fun layoutName(j: JSONObject, id: String): String =
         layoutList(j).firstOrNull { it.getString("id") == id }?.optString("name") ?: "Mọi layout"

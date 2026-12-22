@@ -14,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.concurrent.thread
+import org.json.JSONObject
 
 /** Cài đặt của một trò chơi: bố trí nút, chỉnh vị trí, độ nhạy, đổi tên, xóa. */
 class GameActivity : Activity() {
@@ -73,6 +74,47 @@ class GameActivity : Activity() {
             recreate()
         }.apply { tag = "c:automap" })
         body.addView(quick)
+
+        // ---- Tay cầm cho trò tự tạo: chuột ảo, D-pad, bố cục mẫu ----
+        if (!efb) {
+            body.addView(Ui.header(this, "Tay cầm & bố cục"))
+            val pad = Ui.card(this).apply { tag = "c:pad" }
+            val cfgNow = ConfigStore.load(this)
+            val mk = ConfigStore.mouseKey(cfgNow)
+            pad.addView(MainActivity.tile(this, R.drawable.ic_touch, "Chuột ảo: " + if (mk.isEmpty()) "TẮT" else "nút ${ConfigStore.prettyKey(mk)}",
+                if (mk.isEmpty()) "Bật để bấm menu, cửa hàng bằng con trỏ"
+                else "Bấm ${ConfigStore.prettyKey(mk)} hiện con trỏ · cần phải di · A / RT bấm (giữ để kéo) · B hoặc ${ConfigStore.prettyKey(mk)} để tắt", true) { pickMouseKey() })
+            val dj = cfgNow.optBoolean("dpadJoy", false)
+            pad.addView(MainActivity.tile(this, R.drawable.ic_move, "D-pad thay cần trái: " + if (dj) "BẬT" else "TẮT",
+                "Cho tay cầm cần trái lỏng / hỏng, hoặc thích đi bằng phím. Hướng D-pad đã dùng để đổi layout thì vẫn để đổi layout", true) {
+                val c = ConfigStore.load(this)
+                val turnOn = !dj
+                val used = ConfigStore.actions(c).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                    .filter { x -> ConfigStore.combos(x).any { it.split("+").any { k -> k.trim() in setOf("dup", "ddown", "dleft", "dright") } } }
+                val apply = {
+                    if (turnOn) for (x in used) ConfigStore.setCombos(x, ConfigStore.combos(x).filter { cb -> cb.split("+").none { k -> k.trim() in setOf("dup", "ddown", "dleft", "dright") } })
+                    c.put("dpadJoy", turnOn); ConfigStore.save(this, c); thread { Bridge.reload(this) }; recreate()
+                }
+                if (turnOn && used.isNotEmpty()) AlertDialog.Builder(this).setTitle("D-pad đang được gán")
+                    .setMessage("D-pad đang dùng cho: " + used.joinToString(", ") { it.optString("name") } + ". Bật thì các nút này bỏ gán D-pad.")
+                    .setPositiveButton("Bật") { _, _ -> apply() }.setNegativeButton("Hủy", null).show()
+                else apply()
+            })
+            val tpl = Templates.byId(cfgNow.optString("template"))
+            pad.addView(MainActivity.tile(this, R.drawable.ic_list, "Bố cục mẫu" + (tpl?.let { ": ${it.name}" } ?: ""),
+                "Thay toàn bộ nút bằng bố cục có sẵn cho bắn súng, MOBA, bóng đá, nhập vai", false) {
+                Templates.choose(this, tpl?.id ?: Templates.guess(pkg, ConfigStore.activeGame(this).name), "Đổi bố cục mẫu") { t ->
+                    AlertDialog.Builder(this).setTitle("Thay toàn bộ nút?")
+                        .setMessage("Các nút và vị trí đang có của trò này sẽ bị thay bằng " + (Templates.byId(t)?.let { "bố cục ${it.name}" } ?: "bố cục trống") + ".")
+                        .setPositiveButton("Thay") { _, _ ->
+                            if (t != null) ConfigStore.applyTemplate(this, t)
+                            else { val c = JSONObject(Config.blank()); ConfigStore.load(this).let { o -> for (k in listOf("deviceName", "axes", "buttons")) o.opt(k)?.let { c.put(k, it) } }; ConfigStore.save(this, c) }
+                            thread { Bridge.reload(this) }; recreate()
+                        }.setNegativeButton("Hủy", null).show()
+                }
+            })
+            body.addView(pad)
+        }
 
         // ---- Đá AI ----
         body.addView(Ui.header(this, if (efb) "Đá AI" else "Tự bấm theo hình (auto click)"))
@@ -279,6 +321,28 @@ class GameActivity : Activity() {
         }
         startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
         Toast.makeText(this, "Mở game, rồi bấm nút ✎ màu cam nổi trên màn hình", Toast.LENGTH_LONG).show()
+    }
+
+    /** Chọn nút bật chuột ảo; nút đang gán cho thao tác khác thì hỏi bỏ gán. */
+    private fun pickMouseKey() {
+        val keys = listOf("select", "start", "l3", "r3", "")
+        val labels = keys.map { if (it.isEmpty()) "Tắt chuột ảo" else ConfigStore.prettyKey(it) }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Nút bật / tắt chuột ảo").setItems(labels) { _, w ->
+            val k = keys[w]
+            val c = ConfigStore.load(this)
+            val used = ConfigStore.actions(c).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                .filter { x -> k.isNotEmpty() && ConfigStore.combos(x).any { cb -> cb.split("+").any { it.trim() == k } } }
+            val layoutKey = ConfigStore.layoutList(c).firstOrNull { it.optString("key") == k }
+            if (layoutKey != null) { Toast.makeText(this, "${ConfigStore.prettyKey(k)} đang dùng để đổi layout", Toast.LENGTH_LONG).show(); return@setItems }
+            val apply = {
+                for (x in used) ConfigStore.setCombos(x, ConfigStore.combos(x).filter { cb -> cb.split("+").none { it.trim() == k } })
+                c.put("mouseToggle", k); ConfigStore.save(this, c); thread { Bridge.reload(this) }; recreate()
+            }
+            if (used.isNotEmpty()) AlertDialog.Builder(this).setTitle("${ConfigStore.prettyKey(k)} đang được gán")
+                .setMessage("Đang dùng cho: " + used.joinToString(", ") { it.optString("name") } + ". Dùng làm nút chuột ảo thì bỏ gán ở đó.")
+                .setPositiveButton("Đồng ý") { _, _ -> apply() }.setNegativeButton("Hủy", null).show()
+            else apply()
+        }.show()
     }
 
     private fun rename() {

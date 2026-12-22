@@ -219,7 +219,8 @@ class BindingsActivity : Activity() {
         val custom = a.optBoolean("custom", false)
         val kind = when (a.optString("dir", "tap")) {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
-            "to" -> "Vuốt từ A tới B"; else -> "Chạm (giữ nút = giữ tay)"
+            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ + gạt cần phải để ngắm"; "look" -> "Xoay camera bằng cần phải"
+            else -> "Chạm (giữ nút = giữ tay)"
         }
         val lay = a.optString("mode", "all").let { if (it == "all") "" else " · " + ConfigStore.layoutName(cfg, it) }
         if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy$lay"
@@ -345,7 +346,7 @@ class BindingsActivity : Activity() {
         box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 12f, Ui.MUTED)
             .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
 
-        if (a.optString("id") != "dash" && (custom || a.optString("dir", "tap") != "tap")) {
+        if (a.optString("id") != "dash" && a.optString("dir") !in setOf("aim", "look") && (custom || a.optString("dir", "tap") != "tap")) {
             box.addView(Ui.text(this, "Độ nhạy riêng", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) })
             val sens = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             box.addView(sens)

@@ -311,9 +311,11 @@ class MainActivity : Activity() {
             .setItems(arrayOf("Chọn game đã cài trên máy", "Tự đặt tên")) { _, w ->
                 if (w == 0) GameApps.pick(this, "Chọn game") { app ->
                     Risky.confirm(this, app.pkg, app.label) {
-                        val g = ConfigStore.addGame(this, app.label)
-                        GameApps.setPkg(this, g.id, app.pkg)
-                        startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+                        Templates.choose(this, Templates.guess(app.pkg, app.label), "Bố cục cho ${app.label}") { t ->
+                            val g = ConfigStore.addGame(this, app.label, Templates.build(t) ?: Config.blank())
+                            GameApps.setPkg(this, g.id, app.pkg)
+                            openNewGame(g.id, t != null)
+                        }
                     }
                 } else createGameByName()
             }.show()
@@ -322,11 +324,20 @@ class MainActivity : Activity() {
     private fun createGameByName() {
         val f = android.widget.EditText(this).apply { hint = "Tên trò chơi (vd: FC Mobile, PUBG…)" }
         android.app.AlertDialog.Builder(this).setTitle("Tạo trò mới").setView(f)
-            .setMessage("Trò mới bắt đầu trống. Bạn tự thêm nút chạm / vuốt / giữ và đặt vị trí cho nó.")
-            .setPositiveButton("Tạo") { _, _ ->
-                val g = ConfigStore.addGame(this, f.text.toString())
-                startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+            .setMessage("Bước sau chọn bố cục mẫu (bắn súng, MOBA, bóng đá…) hoặc để trống.")
+            .setPositiveButton("Tiếp") { _, _ ->
+                val name = f.text.toString()
+                Templates.choose(this, Templates.guess(name), "Bố cục cho ${name.trim().ifEmpty { "trò mới" }}") { t ->
+                    val g = ConfigStore.addGame(this, name, Templates.build(t) ?: Config.blank())
+                    openNewGame(g.id, t != null)
+                }
             }.setNegativeButton("Hủy", null).show()
+    }
+
+    private fun openNewGame(id: String, templated: Boolean) {
+        startActivity(Intent(this, GameActivity::class.java).putExtra("id", id))
+        android.widget.Toast.makeText(this, if (templated) "Đã tạo. Bấm \"Đặt nút bằng tay\", vào game kéo các chấm khớp với nút của bạn."
+            else "Đã tạo trò trống. Bấm \"Đặt nút bằng tay\" để thêm nút.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     companion object {
