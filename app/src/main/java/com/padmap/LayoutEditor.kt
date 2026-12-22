@@ -151,7 +151,8 @@ class LayoutEditor(private val ctx: Context) {
         }
     }
 
-    private fun closeMenu() { menu?.let { runCatching { wm.removeView(it) } }; menu = null }
+    private var menuWatch: (() -> Unit)? = null
+    private fun closeMenu() { menuWatch?.invoke(); menuWatch = null; menu?.let { runCatching { wm.removeView(it) } }; menu = null }
 
     private fun buildMenu(flp: WindowManager.LayoutParams, size: Int, aiOn: Boolean) {
         val (sw, _) = realSize()
@@ -199,7 +200,7 @@ class LayoutEditor(private val ctx: Context) {
         val x = if (right) flp.x - cardW - Ui.dp(ctx, 8f) else flp.x + size + Ui.dp(ctx, 8f)
         root.addView(card, FrameLayout.LayoutParams(cardW, WRAP_CONTENT).apply { leftMargin = x.coerceAtLeast(0); topMargin = flp.y.coerceAtLeast(0) })
         val lp = overlayParams(MATCH_PARENT, MATCH_PARENT, true)
-        runCatching { wm.addView(root, lp) }.onSuccess { menu = root }
+        runCatching { wm.addView(root, lp) }.onSuccess { menu = root; menuWatch = watchLeave { closeMenu() } }
     }
 
     // ----- Chọn một điểm trên game (cho tự đá AI) -----
@@ -207,20 +208,93 @@ class LayoutEditor(private val ctx: Context) {
 
     // ----- Chụp bố cục (Button Configuration) -----
     private var capView: View? = null
+    private var capWatch: (() -> Unit)? = null
 
-    /** Nút nổi "📷 Chụp bố cục": người dùng mở màn Button Configuration rồi bấm. */
+    /** Nút nổi "Chụp bố cục": người dùng mở màn Button Configuration rồi bấm. */
     fun armCapture(onTap: () -> Unit) {
-        pickChip?.let { runCatching { wm.removeView(it) } }
-        val chip = TextView(ctx).apply {
-            text = "📷 Chụp bố cục"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(Ui.dp(ctx, 16f), Ui.dp(ctx, 10f), Ui.dp(ctx, 16f), Ui.dp(ctx, 10f))
-            background = Ui.bg(Ui.ACCENT, 22f, null, ctx)
+        armChip("◎  Chụp bố cục", "Chụp bố cục") { onTap() }
+        toast("Vào Cài đặt nút (Button Configuration) của game, tab Attacking, rồi bấm \"Chụp bố cục\". Không dùng nữa: bấm ✕ hoặc kéo nút xuống vòng ✕.")
+    }
+
+    private var chipWatch: (() -> Unit)? = null
+
+    private fun dismissChip(msg: String? = null) {
+        chipWatch?.invoke(); chipWatch = null
+        pickChip?.let { runCatching { wm.removeView(it) } }; pickChip = null
+        hideTrash()
+        msg?.let { toast(it) }
+    }
+
+    /**
+     * Nút nổi tạm (Chụp bố cục, Khoanh vùng): chạm để dùng, ✕ để tắt, kéo được, kéo xuống vòng ✕ để tắt.
+     * Tự tắt khi rời game (về PadMap, màn chính, app khác) hoặc sau 10 phút.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun armChip(label: String, name: String, onTap: () -> Unit) {
+        dismissChip()
+        val chip = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = Ui.bg(Ui.ACCENT, 24f, null, ctx); elevation = Ui.dp(ctx, 6f).toFloat()
         }
-        val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 70f) }
-        chip.setOnClickListener { runCatching { wm.removeView(chip) }; pickChip = null; onTap() }
-        runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip }
-        toast("Vào Cài đặt nút (Button Configuration) của game, tab Attacking, rồi bấm \"📷 Chụp bố cục\"")
+        val main = TextView(ctx).apply {
+            text = label; textSize = 15f; setTextColor(Ui.ON_ACCENT); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(Ui.dp(ctx, 18f), Ui.dp(ctx, 12f), Ui.dp(ctx, 10f), Ui.dp(ctx, 12f))
+        }
+        val close = TextView(ctx).apply {
+            text = "✕"; textSize = 15f; setTextColor(Ui.ON_ACCENT); gravity = Gravity.CENTER
+            background = Ui.bg(Color.argb(40, 0, 0, 0), 16f, null, ctx)
+            contentDescription = "Tắt nút $name"
+            setOnClickListener { dismissChip("Đã tắt nút $name") }
+        }
+        chip.addView(main)
+        chip.addView(close, LinearLayout.LayoutParams(Ui.dp(ctx, 32f), Ui.dp(ctx, 32f)).apply { marginEnd = Ui.dp(ctx, 8f) })
+        val (sw, _) = realSize()
+        val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { x = sw / 2 - Ui.dp(ctx, 100f); y = Ui.dp(ctx, 64f) }
+        val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+        var dx = 0f; var dy = 0f; var sx = 0; var sy = 0; var drag = false; var magnet = false
+        main.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; drag = false; magnet = false }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!drag && hypot(e.rawX - dx, e.rawY - dy) > slop) { drag = true; showTrash() }
+                    if (drag) {
+                        lp.x = sx + (e.rawX - dx).toInt(); lp.y = sy + (e.rawY - dy).toInt()
+                        val t = trashCenter()
+                        val near = t != null && hypot(lp.x + chip.width / 2f - t.first, lp.y + chip.height / 2f - t.second) < Ui.dp(ctx, 100f)
+                        if (near != magnet) { magnet = near; if (near) chip.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+                        trashHot(magnet); runCatching { wm.updateViewLayout(chip, lp) }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (drag) { if (magnet) dismissChip("Đã tắt nút $name") else hideTrash() }
+                    else if (e.actionMasked == MotionEvent.ACTION_UP) { dismissChip(); onTap() }
+                }
+            }
+            true
+        }
+        runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip; chipWatch = watchLeave { dismissChip("Đã tắt nút $name vì bạn đã rời game") } }
+    }
+
+    /**
+     * Theo dõi app đang mở: app game đầu tiên thấy được coi là "game"; khi người dùng rời sang PadMap,
+     * màn hình chính hay app khác thì gọi onLeave (1 lần). Cũng gọi sau 10 phút. Trả về hàm hủy theo dõi.
+     */
+    fun watchLeave(onLeave: () -> Unit): () -> Unit {
+        var alive = true
+        val start = System.currentTimeMillis()
+        thread {
+            var game: String? = null
+            while (alive) {
+                Thread.sleep(1500)
+                if (!alive) break
+                val fg = try { Bridge.svc?.auto("fg") } catch (_: Throwable) { null } ?: continue
+                if (fg.isEmpty() || fg == "off" || fg == "shade" || fg == "com.android.systemui" || fg.contains(' ')) continue
+                val left = if (fg.startsWith(ctx.packageName)) game != null || System.currentTimeMillis() - start > 8000
+                    else if (game == null) { game = fg; false } else fg != game
+                if (left || System.currentTimeMillis() - start > 10 * 60_000) { alive = false; ui.post { onLeave() } }
+            }
+        }
+        return { alive = false }
     }
 
     /** Hiện kết quả: vẽ vòng lên đúng chỗ đã nhận, hỏi lưu vào đâu. */
@@ -251,6 +325,7 @@ class LayoutEditor(private val ctx: Context) {
         card.addView(Ui.text(ctx, err ?: "Vòng cam là chỗ PadMap sẽ chạm. Đúng rồi thì chọn nơi lưu:", 14f, Ui.TEXT)
             .apply { setPadding(0, Ui.dp(ctx, 6f), 0, Ui.dp(ctx, 10f)) })
         fun btn(t: String, primary: Boolean, code: Int) = card.addView(Ui.button(ctx, t, primary) {
+            capWatch?.invoke(); capWatch = null
             runCatching { wm.removeView(root) }; capView = null; onChoice(code)
         }, Ui.lp(top = Ui.dp(ctx, 6f)))
         if (err == null) {
@@ -261,21 +336,12 @@ class LayoutEditor(private val ctx: Context) {
         btn("Hủy", false, 0)
         root.addView(card, FrameLayout.LayoutParams(minOf(Ui.dp(ctx, 380f), (sw * 0.9f).toInt()), WRAP_CONTENT, Gravity.CENTER))
         runCatching { wm.addView(root, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true)) }
-            .onSuccess { capView = root }
+            .onSuccess { capView = root; capWatch = watchLeave { capView?.let { runCatching { wm.removeView(it) } }; capView = null } }
     }
 
     /** Hiện nút nổi "Khoanh vùng": người dùng mở tới đúng màn rồi bấm nó, sau đó kéo khung quanh thứ cần nhận ra. */
     fun armPicker(onPick: (Float, Float, Float, Float) -> Unit) {
-        pickChip?.let { runCatching { wm.removeView(it) } }
-        val chip = TextView(ctx).apply {
-            text = "📍 Khoanh vùng"; textSize = 15f; setTextColor(Ui.ON_ACCENT)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setPadding(Ui.dp(ctx, 16f), Ui.dp(ctx, 10f), Ui.dp(ctx, 16f), Ui.dp(ctx, 10f))
-            background = Ui.bg(Ui.ACCENT, 22f, null, ctx)
-        }
-        val lp = overlayParams(WRAP_CONTENT, WRAP_CONTENT, true).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 40f) }
-        chip.setOnClickListener {
-            runCatching { wm.removeView(chip) }; pickChip = null
+        armChip("⌖  Khoanh vùng", "Khoanh vùng") {
             val rect = android.graphics.RectF()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 2f).toFloat(); color = Color.YELLOW }
             var sx = 0f; var sy = 0f
@@ -287,6 +353,7 @@ class LayoutEditor(private val ctx: Context) {
             catcher.addView(Ui.text(ctx, "Kéo một khung ôm sát thứ cần nhận ra (nút, dấu tích, chữ…)", 16f, Color.WHITE, true).apply {
                 setShadowLayer(6f, 0f, 1f, Color.BLACK)
             }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 40f) })
+            var stopCatch: (() -> Unit)? = null
             catcher.setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { sx = e.x; sy = e.y; rect.setEmpty() }
@@ -299,16 +366,16 @@ class LayoutEditor(private val ctx: Context) {
                         val min = Ui.dp(ctx, 24f)
                         if (r - l < min) { val c = (l + r) / 2; l = c - min; r = c + min } // chỉ chạm: lấy ô nhỏ quanh chỗ chạm
                         if (b - t < min) { val c = (t + b) / 2; t = c - min; b = c + min }
-                        runCatching { wm.removeView(catcher) }
+                        stopCatch?.invoke(); runCatching { wm.removeView(catcher) }
                         onPick(l / sw, t / sh, (r - l) / sw, (b - t) / sh)
                     }
                 }
                 true
             }
             runCatching { wm.addView(catcher, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, true)) }
+                .onSuccess { stopCatch = watchLeave { runCatching { wm.removeView(catcher) } } }
         }
-        runCatching { wm.addView(chip, lp) }.onSuccess { pickChip = chip }
-        toast("Mở game tới màn cần nhận ra, rồi bấm \"📍 Khoanh vùng\"")
+        toast("Mở game tới màn cần nhận ra, rồi bấm \"Khoanh vùng\". Không dùng nữa: bấm ✕.")
     }
 
     /** Chấm trạng thái trên nút ✎: xanh = đang map, vàng = mất tay cầm (đang chờ), xám = đang tắt. */
@@ -322,7 +389,12 @@ class LayoutEditor(private val ctx: Context) {
                 val s = Bridge.svc
                 thread {
                     val st = if (s == null || !Bridge.running) "stopped" else try { s.status() } catch (_: Throwable) { "stopped" }
+                    // Chỉ hiện nút nổi trong game của bộ phím đang dùng (ẩn ở màn chính, trong PadMap, app khác)
+                    val gamePkg = GameApps.pkgOf(ctx, ConfigStore.activeId(ctx))
+                    val fg = if (s == null || gamePkg == null) null else try { s.auto("fg") } catch (_: Throwable) { null }
+                    val away = fg != null && fg.isNotEmpty() && fg != "shade" && fg != "com.android.systemui" && !fg.contains(' ') && (fg == "off" || fg != gamePkg)
                     ui.post {
+                        if (menu == null) v.visibility = if (away) View.GONE else View.VISIBLE
                         val mood = when (st) { "running" -> Mascot.Mood.HAPPY; "waiting" -> Mascot.Mood.SAD; else -> Mascot.Mood.SLEEP }
                         val cur = v.background as? Mascot
                         if (cur == null || cur.mood != mood) v.background = Mascot(mood)
@@ -335,7 +407,7 @@ class LayoutEditor(private val ctx: Context) {
     }
 
     fun hideAll() {
-        closeMenu()
+        closeMenu(); dismissChip()
         floater?.let { runCatching { wm.removeView(it) } }; floater = null
         hideTrash()
         editor?.let { runCatching { wm.removeView(it) } }; editor = null
