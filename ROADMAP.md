@@ -32,6 +32,10 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 (trống)
 
 ## Gợi ý chờ người dùng duyệt
+- Rà chức năng 22/12 (chờ người dùng chọn):
+  Đá AI: (1) giữ màn hình luôn sáng khi đang tự đá (không thì màn tự tắt → PadMap tự dừng); (2) tự gỡ kẹt: đứng 1 màn quá ~3 phút ngoài trận → thử đọc chữ Retry / Close / OK / X, rồi phím Back, vẫn kẹt thì báo; (3) game bị văng / tắt → tự mở lại game và đi tiếp; (4) bảng lỗi mạng (Retry / Reconnect) → bấm; (5) thông báo khi xong hết / bị kẹt (rung + chuông); (6) tóm tắt sau phiên: số trận, thời gian chạy; (7) tùy chọn giảm độ sáng khi tự đá cho đỡ nóng, tốn pin.
+  Map phím: (8) tự bật map + chọn đúng bộ phím khi mở game, tự tắt khi thoát game (tay cầm dùng bình thường ở app khác); (9) thử với tay cầm hãng khác (Xbox, PS, 8BitDo) – màn Dò nút đã có, cần người test.
+  Bán hàng / hỗ trợ: (10) một nút "Gửi báo lỗi" gom nhật ký + bộ phím + thông tin máy để khách gửi qua Zalo; (11) sao lưu / khôi phục toàn bộ (mọi trò + bước Đá AI) ra một file; (12) mã kích hoạt bản quyền theo máy; (13) repo Private + khóa ký mới + chỗ tải / báo bản mới riêng.
 - MỤC TIÊU (20/12): máy nào (điện thoại, tablet) tải về là dùng được ngay, không phải chỉnh nhiều. Hướng đề xuất:
   (A) Đá AI nhận theo CHỮ (OCR, ML Kit Text Recognition chạy offline trong máy): tìm đúng chữ "Skip", "Next", "To Match", "Continue", "Enter", "OK", "Tap to Close", "Event - VS AI"… ở bất kỳ đâu → bấm vào chữ đó. Không phụ thuộc độ phân giải, tỉ lệ màn, theme sự kiện. Mẫu hình chỉ giữ cho thứ không có chữ (dấu tích, nút X, icon Match) và cho dò nhiều cỡ (0,7–1,4×). Giải luôn lỗi Skip bấm nhầm.
   (B) Tự đặt nút: nút "Tự nhận vị trí nút" – mở game ở màn Button Configuration (Cài đặt nút trong game) hoặc đang trong trận; PadMap chụp màn, đọc chữ trên các nút (Pass, Through Pass, Shoot, Dash, Match-up, Tackle, Switch…) + tìm vòng joystick → đặt chấm đúng chỗ, cỡ vòng theo cỡ nút thật, độ dài vuốt theo cỡ nút → người dùng xem lại rồi Lưu. Lần đầu mở PadMap: hướng dẫn làm bước này thay cho kéo tay từng chấm.
