@@ -88,6 +88,16 @@ class PadTestActivity : Activity() {
         tech.addView(logView)
         body.addView(tech)
 
+        body.addView(Ui.text(this, "Danh sách thiết bị nhập ›", 14f, Ui.ACCENT_TEXT, true).apply {
+            setPadding(0, Ui.dp(context, 18f), 0, Ui.dp(context, 8f))
+            setOnClickListener {
+                val sv = Bridge.svc ?: run { android.widget.Toast.makeText(this@PadTestActivity, "Kích hoạt PadMap trước", android.widget.Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                kotlin.concurrent.thread {
+                    val r = try { sv.listDevices() } catch (e: Throwable) { "Lỗi: $e" }
+                    runOnUiThread { android.app.AlertDialog.Builder(this@PadTestActivity).setTitle("Thiết bị").setMessage(r).setPositiveButton("Đóng", null).show() }
+                }
+            }
+        })
         setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
         val steps = listOf(
             Coach.Step("c:keys", "Bấm thử từng nút", "Bấm nút nào trên tay cầm thì ô đó sáng cam. Không sáng hoặc sáng sai nút: chuyển tay cầm sang chế độ Android / X‑input."),

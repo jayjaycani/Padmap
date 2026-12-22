@@ -89,7 +89,14 @@ object Ui {
     fun card(c: Context) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
         background = bg(CARD, 16f, LINE, c)
+        clipToOutline = true // dòng bên trong không lòi góc vuông ra ngoài thẻ bo góc
     }
+
+    /** Hiệu ứng chạm mềm, bo góc (thay cho ô vuông vàng mặc định). */
+    fun ripple(c: Context, radius: Float = 0f): android.graphics.drawable.RippleDrawable =
+        android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(if (light) Color.argb(26, 0, 0, 0) else Color.argb(36, 255, 255, 255)),
+            null, if (radius > 0f) bg(Color.WHITE, radius, null, c) else android.graphics.drawable.ColorDrawable(Color.WHITE))
 
     fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT, weight: Float = 0f, top: Int = 0) =
         LinearLayout.LayoutParams(w, h, weight).apply { topMargin = top }

@@ -119,39 +119,15 @@ class MainActivity : Activity() {
         gamesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "c:games" }
         body.addView(gamesBox)
 
-        // ---- Công cụ ----
-        body.addView(Ui.header(this, "Công cụ"))
+        // ---- Cài đặt & trợ giúp (gọn: 2 dòng, mục con nằm trong) ----
+        body.addView(Ui.header(this, "Khác"))
         val tools = Ui.card(this).apply { tag = "c:tools" }
-        tools.addView(tile(R.drawable.ic_bolt, "Hướng dẫn kích hoạt", "Gỡ lỗi không dây · ghép nối lần đầu", true) {
-            startActivity(Intent(this, SetupActivity::class.java))
+        tools.addView(tile(R.drawable.ic_gear, "Cài đặt", "Kích hoạt, bấm thử tay cầm, sao lưu, tắt PadMap", true) {
+            startActivity(Intent(this, SettingsActivity::class.java))
         })
-        tools.addView(tile(R.drawable.ic_pad, "Bấm thử tay cầm", "Kiểm tra từng nút, cần và chế độ tay cầm", true) {
-            startActivity(Intent(this, PadTestActivity::class.java))
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn nhanh", "Cách dùng PadMap trong 1 phút", true) {
-            startActivity(Intent(this, IntroActivity::class.java))
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Hướng dẫn sử dụng", "Đầy đủ từng tính năng, xem lại hướng dẫn từng bước", true) {
-            startActivity(Intent(this, GuideActivity::class.java))
+        tools.addView(tile(R.drawable.ic_help, "Trợ giúp", "Hướng dẫn, hỗ trợ & góp ý, điều khoản", false) {
+            startActivity(Intent(this, HelpActivity::class.java))
         }.apply { tag = "c:guide" })
-        tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
-            call { it.listDevices() }
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Giao diện: " + arrayOf("Tối", "Sáng", "Theo máy")[Ui.themeMode(this).coerceIn(0, 2)], "Đổi nền tối / sáng", true) {
-            android.app.AlertDialog.Builder(this).setTitle("Giao diện")
-                .setSingleChoiceItems(arrayOf("Tối", "Sáng", "Theo máy"), Ui.themeMode(this)) { d, w ->
-                    getSharedPreferences("padmap", MODE_PRIVATE).edit().putInt("theme", w).apply(); d.dismiss(); recreate()
-                }.show()
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Hỗ trợ & góp ý", "Báo lỗi, góp ý, yêu cầu hoàn tiền", true) {
-            startActivity(Intent(this, SupportActivity::class.java))
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Điều khoản sử dụng", "Những điều cần biết trước khi dùng / mua", true) {
-            Terms.show(this, needAgree = false)
-        })
-        tools.addView(tile(R.drawable.ic_tool, "Sao lưu / khôi phục", "Lưu mọi trò, bộ phím, bước tự bấm ra 1 file (đổi máy, cài lại)", true) { backupMenu() })
-        tools.addView(tile(R.drawable.ic_tool, "Dùng Shizuku", "Nếu đã có Shizuku hoặc máy Android 10 trở xuống", true) { connectShizuku() })
-        tools.addView(tile(R.drawable.ic_tool, "Tắt hẳn PadMap", "Dừng tiến trình nền", false) { killService() })
         body.addView(tools)
 
         logView = TextView(this).apply {
@@ -164,6 +140,38 @@ class MainActivity : Activity() {
         refresh(null)
         Coach.auto(this, "main", coachSteps())
         Coach.helpButton(this, "main") { coachSteps() }
+        themeButton()
+    }
+
+    /** Nút đổi nền tối / sáng ở góc trên phải (giữ lâu: Theo máy). */
+    private fun themeButton() {
+        val root = window.decorView as android.view.ViewGroup
+        val b = ImageView(this).apply {
+            setImageResource(if (Ui.light) R.drawable.ic_moon else R.drawable.ic_sun)
+            imageTintList = android.content.res.ColorStateList.valueOf(Ui.TEXT)
+            val p = Ui.dp(context, 8f); setPadding(p, p, p, p)
+            background = Ui.bg(Ui.CARD, 18f, Ui.LINE, context); elevation = Ui.dp(context, 4f).toFloat()
+            contentDescription = if (Ui.light) "Chuyển nền tối" else "Chuyển nền sáng"
+            val prefs = getSharedPreferences("padmap", MODE_PRIVATE)
+            setOnClickListener { prefs.edit().putInt("theme", if (Ui.light) 0 else 1).apply(); recreate() }
+            setOnLongClickListener {
+                prefs.edit().putInt("theme", 2).apply()
+                Toast.makeText(this@MainActivity, "Giao diện: theo máy", Toast.LENGTH_SHORT).show(); recreate(); true
+            }
+        }
+        val s = Ui.dp(this, 36f)
+        root.addView(b, android.widget.FrameLayout.LayoutParams(s, s, Gravity.TOP or Gravity.END).apply {
+            topMargin = Ui.dp(this@MainActivity, 44f); rightMargin = Ui.dp(this@MainActivity, 60f)
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        when (intent.getStringExtra("act")) {
+            "shizuku" -> connectShizuku()
+            "kill" -> killService()
+            "devices" -> call { it.listDevices() }
+        }
     }
 
     private fun coachSteps() = listOf(
@@ -171,8 +179,8 @@ class MainActivity : Activity() {
         Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Tay cầm cười: đang chạy.\n• Buồn: chưa thấy tay cầm.\n• Ngủ: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
         Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (PadMap dẫn bạn bật Gỡ lỗi qua Wi‑Fi và ghép nối, làm 1 lần).\nTừ lần sau: bấm để bật / tắt map phím."),
         Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
-        Coach.Step("c:tools", "Công cụ", "• Hướng dẫn kích hoạt: làm lại các bước kích hoạt.\n• Bấm thử tay cầm: xem từng nút có nhận không.\n• Hướng dẫn sử dụng: đọc chi tiết mọi tính năng."),
-        Coach.Step("c:guide", "Quên cách dùng?", "Vào Hướng dẫn sử dụng để đọc lại, hoặc bấm \"Xem lại hướng dẫn từ đầu\" để mọi màn hiện lại hướng dẫn như mới cài.\nMỗi màn cũng có nút ? ở góc trên phải."),
+        Coach.Step("c:tools", "Cài đặt", "Kích hoạt lại, bấm thử tay cầm, sao lưu / khôi phục, tắt hẳn PadMap.\nNút mặt trăng / mặt trời ở góc trên: đổi nền tối / sáng."),
+        Coach.Step("c:guide", "Quên cách dùng?", "Vào Trợ giúp › Hướng dẫn sử dụng để đọc lại, hoặc bấm \"Xem lại hướng dẫn từ đầu\" để mọi màn hiện lại hướng dẫn như mới cài.\nMỗi màn cũng có nút ? ở góc trên phải."),
     )
 
     private fun tile(icon: Int, title: String, sub: String, divider: Boolean, onClick: () -> Unit) =
@@ -223,7 +231,7 @@ class MainActivity : Activity() {
         addView(nm, Ui.lp())
         addView(Ui.text(context, sub, 12f, if (active) Ui.ACCENT_TEXT else Ui.MUTED))
         isClickable = true
-        foreground = context.getDrawable(android.R.drawable.list_selector_background)
+        foreground = Ui.ripple(context, 16f)
         setOnClickListener { onClick() }
     }
 
@@ -291,7 +299,7 @@ class MainActivity : Activity() {
                 android.graphics.drawable.ColorDrawable(Ui.LINE),
                 android.graphics.drawable.ColorDrawable(Ui.CARD))).apply { setLayerInset(1, 0, 0, 0, 1) }
             val ic = ImageView(ctx).apply {
-                setImageResource(icon)
+                setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT_TEXT)
                 val ip = Ui.dp(ctx, 9f); setPadding(ip, ip, ip, ip)
                 background = Ui.bg(Ui.ACCENT_SOFT, 12f, null, ctx)
             }
@@ -300,10 +308,10 @@ class MainActivity : Activity() {
             col.addView(Ui.text(ctx, title, 16f, Ui.TEXT, true))
             col.addView(Ui.text(ctx, sub, 13f, Ui.MUTED))
             addView(col, Ui.lp(w = 0, weight = 1f))
-            addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_chev) },
+            addView(ImageView(ctx).apply { setImageResource(R.drawable.ic_chev); imageTintList = android.content.res.ColorStateList.valueOf(Ui.MUTED) },
                 LinearLayout.LayoutParams(Ui.dp(ctx, 22f), Ui.dp(ctx, 22f)))
             isClickable = true
-            foreground = ctx.getDrawable(android.R.drawable.list_selector_background)
+            foreground = Ui.ripple(ctx)
             setOnClickListener { onClick() }
         }
 
@@ -449,42 +457,6 @@ class MainActivity : Activity() {
 
     private fun bindShizuku() {
         try { Shizuku.bindUserService(args, conn) } catch (e: Throwable) { refresh("Lỗi Shizuku: $e") }
-    }
-
-    private fun backupMenu() {
-        android.app.AlertDialog.Builder(this).setTitle("Sao lưu / khôi phục")
-            .setMessage("Sao lưu: lưu toàn bộ trò chơi, bộ phím, vị trí nút, các bước Đá AI / tự bấm, ảnh thẻ ra 1 file.\n\nKhôi phục: chọn file đã lưu. Mọi cài đặt hiện tại sẽ được thay bằng bản trong file.")
-            .setPositiveButton("Sao lưu") { _, _ ->
-                val name = "PadMap-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
-                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), REQ_BACKUP)
-            }
-            .setNeutralButton("Khôi phục") { _, _ ->
-                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
-            }
-            .setNegativeButton("Đóng", null).show()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data ?: return
-        if (resultCode != RESULT_OK) return
-        when (requestCode) {
-            REQ_BACKUP -> thread {
-                val err = Backup.write(this, uri)
-                ui.post { Toast.makeText(this, err ?: "Đã sao lưu", Toast.LENGTH_LONG).show() }
-            }
-            REQ_RESTORE -> android.app.AlertDialog.Builder(this).setTitle("Khôi phục từ file này?")
-                .setMessage("Toàn bộ trò chơi và bộ phím hiện tại sẽ bị thay.")
-                .setPositiveButton("Khôi phục") { _, _ ->
-                    thread {
-                        val err = Backup.read(this, uri)
-                        if (err == null) Bridge.reload(this)
-                        ui.post { Toast.makeText(this, err ?: "Đã khôi phục", Toast.LENGTH_LONG).show(); if (err == null) recreate() }
-                    }
-                }.setNegativeButton("Hủy", null).show()
-        }
     }
 
     private fun killService() {

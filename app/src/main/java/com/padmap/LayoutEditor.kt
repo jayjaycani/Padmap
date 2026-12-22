@@ -167,7 +167,7 @@ class LayoutEditor(private val ctx: Context) {
             setTextColor(if (danger) Color.rgb(255, 140, 140) else Color.rgb(242, 243, 245))
             gravity = Gravity.CENTER_VERTICAL; minHeight = Ui.dp(ctx, 48f)
             setPadding(Ui.dp(ctx, 14f), 0, Ui.dp(ctx, 14f), 0)
-            foreground = ctx.getDrawable(android.R.drawable.list_selector_background)
+            foreground = Ui.ripple(ctx)
             setOnClickListener { closeMenu(); act() }
         }
         card.addView(item("✥  Sửa vị trí nút") { openEditor() })
