@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         Coach.Step(null, "Chào mừng đến PadMap 👋", "PadMap biến tay cầm thành thao tác chạm trên màn hình, để chơi game cảm ứng (vd eFootball) bằng tay cầm.\n\nMình sẽ chỉ nhanh từng phần. Bấm Tiếp để xem, hoặc Bỏ qua."),
         Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Tay cầm cười: đang chạy.\n• Buồn: chưa thấy tay cầm.\n• Ngủ: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
         Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (PadMap dẫn bạn bật Gỡ lỗi qua Wi‑Fi và ghép nối, làm 1 lần).\nTừ lần sau: bấm để bật / tắt map phím."),
-        Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
+        Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• Giữ lâu một ô: sắp thứ tự, đổi tên, xóa.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
         Coach.Step("c:tools", "Cài đặt", "Kích hoạt lại, bấm thử tay cầm, sao lưu / khôi phục, tắt hẳn PadMap.\nNút mặt trăng / mặt trời ở góc trên: đổi nền tối / sáng."),
         Coach.Step("c:guide", "Quên cách dùng?", "Vào Trợ giúp › Hướng dẫn sử dụng để đọc lại, hoặc bấm \"Xem lại hướng dẫn từ đầu\" để mọi màn hiện lại hướng dẫn như mới cài.\nMỗi màn cũng có nút ? ở góc trên phải."),
     )
@@ -233,6 +233,36 @@ class MainActivity : Activity() {
         isClickable = true
         foreground = Ui.ripple(context, 16f)
         setOnClickListener { onClick() }
+        setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); gameMenu(id, name); true }
+    }
+
+    /** Giữ lâu thẻ trò chơi: sắp thứ tự, đổi tên, xóa (eFootball gốc thì ẩn). */
+    private fun gameMenu(id: String, name: String) {
+        val ids = ConfigStore.games(this).map { it.id }
+        val i = ids.indexOf(id)
+        val acts = ArrayList<Pair<String, () -> Unit>>()
+        if (i > 0) { acts += "Đưa lên đầu" to { ConfigStore.moveGame(this, id, Int.MIN_VALUE) }; acts += "Lên trước 1 ô" to { ConfigStore.moveGame(this, id, -1) } }
+        if (i < ids.size - 1) acts += "Xuống sau 1 ô" to { ConfigStore.moveGame(this, id, 1) }
+        if (id != ConfigStore.EFOOTBALL) {
+            acts += "Đổi tên" to {
+                val f = android.widget.EditText(this).apply { setText(name); setSelectAllOnFocus(true) }
+                android.app.AlertDialog.Builder(this).setTitle("Đổi tên").setView(f)
+                    .setPositiveButton("Lưu") { _, _ -> ConfigStore.renameGame(this, id, f.text.toString()); renderGames() }.setNegativeButton("Hủy", null).show()
+            }
+            acts += "Xóa" to {
+                android.app.AlertDialog.Builder(this).setTitle("Xóa \"$name\"?").setMessage("Bộ phím và vị trí của trò này sẽ mất hẳn.")
+                    .setPositiveButton("Xóa") { _, _ -> ConfigStore.deleteGame(this, id); thread { Bridge.reload(this) }; renderGames(); refresh(null) }
+                    .setNegativeButton("Thôi", null).show()
+            }
+        } else if (ids.size > 1) acts += "Ẩn eFootball gốc" to {
+            android.app.AlertDialog.Builder(this).setTitle("Ẩn eFootball gốc?")
+                .setMessage("Bộ phím gốc vẫn được giữ. Hiện lại: Cài đặt › Hiện lại eFootball gốc.")
+                .setPositiveButton("Ẩn") { _, _ -> ConfigStore.setEfbHidden(this, true); thread { Bridge.reload(this) }; renderGames(); refresh(null) }
+                .setNegativeButton("Thôi", null).show()
+        }
+        android.app.AlertDialog.Builder(this).setTitle(name).setItems(acts.map { it.first }.toTypedArray()) { _, w ->
+            acts[w].second(); renderGames()
+        }.show()
     }
 
     private fun newCell() = LinearLayout(this).apply {

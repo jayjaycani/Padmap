@@ -27,8 +27,26 @@ object ConfigStore {
             val g = arr.getJSONObject(i)
             if (g.optString("id") != EFOOTBALL) out.add(Game(g.getString("id"), g.optString("name", "Trò mới")))
         }
-        return out
+        // Thứ tự người dùng tự sắp (giữ lâu thẻ trò chơi ở màn chính)
+        val order = try { JSONArray(prefs(c).getString("gameOrder", null) ?: "[]") } catch (_: Exception) { JSONArray() }
+        val pos = (0 until order.length()).associate { order.optString(it) to it }
+        val sorted = out.withIndex().sortedWith(compareBy({ pos[it.value.id] ?: (1000 + it.index) })).map { it.value }
+        // eFootball gốc có thể ẩn (khi đã có trò khác)
+        return if (prefs(c).getBoolean("hideEfb", false) && sorted.size > 1) sorted.filter { it.id != EFOOTBALL } else sorted
     }
+
+    /** Đổi chỗ trò chơi trong danh sách: delta = -1 lên trước, +1 xuống sau, Int.MIN_VALUE = lên đầu. */
+    fun moveGame(c: Context, id: String, delta: Int) {
+        val ids = games(c).map { it.id }.toMutableList()
+        val i = ids.indexOf(id); if (i < 0) return
+        ids.removeAt(i)
+        val j = if (delta == Int.MIN_VALUE) 0 else (i + delta).coerceIn(0, ids.size)
+        ids.add(j, id)
+        prefs(c).edit().putString("gameOrder", JSONArray(ids).toString()).apply()
+    }
+
+    fun setEfbHidden(c: Context, hide: Boolean) { prefs(c).edit().putBoolean("hideEfb", hide).apply() }
+    fun efbHidden(c: Context) = prefs(c).getBoolean("hideEfb", false)
 
     private fun saveGames(c: Context, list: List<Game>) {
         val arr = JSONArray()
@@ -38,7 +56,8 @@ object ConfigStore {
 
     fun activeId(c: Context): String {
         val id = prefs(c).getString("activeGame", EFOOTBALL) ?: EFOOTBALL
-        return if (games(c).any { it.id == id }) id else EFOOTBALL
+        val list = games(c)
+        return if (list.any { it.id == id }) id else list.first().id
     }
 
     fun activeGame(c: Context): Game = games(c).first { it.id == activeId(c) }

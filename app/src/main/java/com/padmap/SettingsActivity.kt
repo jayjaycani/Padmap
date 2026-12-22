@@ -41,6 +41,9 @@ class SettingsActivity : Activity() {
                     getSharedPreferences("padmap", MODE_PRIVATE).edit().putInt("theme", w).apply(); d.dismiss(); recreate()
                 }.show()
         })
+        if (ConfigStore.efbHidden(this)) b.addView(MainActivity.tile(this, R.drawable.ic_pad, "Hiện lại eFootball gốc", "Trò eFootball có bộ phím sẵn của PadMap", true) {
+            ConfigStore.setEfbHidden(this, false); Toast.makeText(this, "Đã hiện lại eFootball", Toast.LENGTH_SHORT).show(); recreate()
+        })
         b.addView(MainActivity.tile(this, R.drawable.ic_backup, "Sao lưu / khôi phục", "Lưu mọi trò, bộ phím, bước tự bấm ra 1 file", true) { backupMenu() })
         b.addView(MainActivity.tile(this, R.drawable.ic_power, "Tắt hẳn PadMap", "Dừng tiến trình nền", false) { main("kill"); finish() })
         body.addView(b)
