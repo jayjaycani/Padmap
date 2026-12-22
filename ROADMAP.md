@@ -31,7 +31,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
-- (Người dùng báo 23/12, ảnh build-70) Giữ thẻ trò chơi để kéo: thẻ nhấc lên có mảng xám loang dở (hiệu ứng chạm bị chụp giữa chừng, không phủ hết thẻ). Cách sửa: trước khi chụp bóng thẻ thì bỏ trạng thái đang nhấn (isPressed = false, jumpDrawablesToCurrentState) hoặc vẽ thẻ không kèm lớp hiệu ứng chạm; thẻ nhấc lên nên sáng / viền cam đều cả thẻ.
+- (Người dùng báo 23/12, ảnh build-70) Giữ thẻ trò chơi để kéo: thẻ nhấc lên có mảng xám loang dở (hiệu ứng chạm bị chụp giữa chừng, không phủ hết thẻ). Người dùng muốn: giữ thì CẢ thẻ phủ màu xám (giống lúc ấn), không loang dở. Cách sửa: khi giữ đủ lâu thì cho hiệu ứng chạm chạy hết (jumpDrawablesToCurrentState) rồi mới chụp bóng, hoặc vẽ bóng thẻ kèm lớp xám mờ phủ đều cả thẻ (bo góc).
 
 ## Gợi ý chờ người dùng duyệt
 - (22/12) Giao diện mới + giá + lộ trình: tài liệu https://claude.ai/artifact/VL2LL9FHeB4rTvUzCfN7Ku ; bản vẽ https://claude.ai/artifact/4tBC8g1p3Y4CsY2yudeguQ (nền tối, 1 màu nhấn cam, font Be Vietnam Pro, 3 tab Trang chủ / Bộ phím / Cài đặt, 1 nút nổi có menu + vùng kéo để ẩn, trang Pro: tuần 15.000đ, trọn đời 99.000đ / 49.000đ cho 100 người đầu). Chờ người dùng duyệt rồi mới làm lại giao diện.
