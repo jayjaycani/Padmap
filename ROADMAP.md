@@ -30,7 +30,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
 
 ## Chờ sửa
-(trống)
+- (Người dùng báo 23/12, ảnh) **Mục Công cụ ở màn chính quá nhiều và rối** (11 dòng, icon cờ lê giống hệt nhau). Đề xuất: gộp Thiết bị vào Bấm thử tay cầm; gộp Hướng dẫn nhanh + Hướng dẫn sử dụng; đưa Dùng Shizuku vào trong Hướng dẫn kích hoạt. Màn chính chỉ còn 2 dòng: "Cài đặt ›" (Kích hoạt, Bấm thử tay cầm, Giao diện, Sao lưu / khôi phục, Tắt hẳn PadMap) và "Trợ giúp ›" (Hướng dẫn, Hỗ trợ & góp ý, Điều khoản). Mỗi mục một icon riêng.
 
 ## Gợi ý chờ người dùng duyệt
 - (22/12) Giao diện mới + giá + lộ trình: tài liệu https://claude.ai/artifact/VL2LL9FHeB4rTvUzCfN7Ku ; bản vẽ https://claude.ai/artifact/4tBC8g1p3Y4CsY2yudeguQ (nền tối, 1 màu nhấn cam, font Be Vietnam Pro, 3 tab Trang chủ / Bộ phím / Cài đặt, 1 nút nổi có menu + vùng kéo để ẩn, trang Pro: tuần 15.000đ, trọn đời 99.000đ / 49.000đ cho 100 người đầu). Chờ người dùng duyệt rồi mới làm lại giao diện.
