@@ -45,6 +45,8 @@ object ConfigStore {
         prefs(c).edit().putString("gameOrder", JSONArray(ids).toString()).apply()
     }
 
+    fun setOrder(c: Context, ids: List<String>) { prefs(c).edit().putString("gameOrder", JSONArray(ids).toString()).apply() }
+
     fun setEfbHidden(c: Context, hide: Boolean) { prefs(c).edit().putBoolean("hideEfb", hide).apply() }
     fun efbHidden(c: Context) = prefs(c).getBoolean("hideEfb", false)
 

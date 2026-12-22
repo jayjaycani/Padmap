@@ -42,7 +42,8 @@ class MainActivity : Activity() {
     private var lastResult: String? = null
     private lateinit var mainBtn: Button
     private lateinit var logView: TextView
-    private lateinit var gamesBox: LinearLayout
+    private lateinit var gamesBox: GameGrid
+    private var dragOrder: MutableList<String>? = null
     private lateinit var updateBox: LinearLayout
     private var busy = false
     private var polling = false
@@ -116,7 +117,17 @@ class MainActivity : Activity() {
 
         // ---- Trò chơi ----
         body.addView(Ui.header(this, "Trò chơi"))
-        gamesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "c:games" }
+        gamesBox = GameGrid(this).apply {
+            tag = "c:games"
+            onDragOver = { id, to ->
+                val o = dragOrder ?: ConfigStore.games(this@MainActivity).map { it.id }.toMutableList()
+                o.remove(id); o.add(to.coerceIn(0, o.size), id); dragOrder = o
+                renderGames(id)
+            }
+            onDrop = { _ -> dragOrder?.let { ConfigStore.setOrder(this@MainActivity, it) }; dragOrder = null; renderGames() }
+            onDragEnd = { dragOrder = null; renderGames() }
+            onHold = { id -> ConfigStore.games(this@MainActivity).firstOrNull { it.id == id }?.let { gameMenu(it.id, it.name) } }
+        }
         body.addView(gamesBox)
 
         // ---- Cài đặt & trợ giúp (gọn: 2 dòng, mục con nằm trong) ----
@@ -178,7 +189,7 @@ class MainActivity : Activity() {
         Coach.Step(null, "Chào mừng đến PadMap 👋", "PadMap biến tay cầm thành thao tác chạm trên màn hình, để chơi game cảm ứng (vd eFootball) bằng tay cầm.\n\nMình sẽ chỉ nhanh từng phần. Bấm Tiếp để xem, hoặc Bỏ qua."),
         Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Tay cầm cười: đang chạy.\n• Buồn: chưa thấy tay cầm.\n• Ngủ: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
         Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (PadMap dẫn bạn bật Gỡ lỗi qua Wi‑Fi và ghép nối, làm 1 lần).\nTừ lần sau: bấm để bật / tắt map phím."),
-        Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• Giữ lâu một ô: sắp thứ tự, đổi tên, xóa.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
+        Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• Giữ rồi kéo một ô: đổi chỗ. Giữ yên rồi thả: đổi tên, xóa.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
         Coach.Step("c:tools", "Cài đặt", "Kích hoạt lại, bấm thử tay cầm, sao lưu / khôi phục, tắt hẳn PadMap.\nNút mặt trăng / mặt trời ở góc trên: đổi nền tối / sáng."),
         Coach.Step("c:guide", "Quên cách dùng?", "Vào Trợ giúp › Hướng dẫn sử dụng để đọc lại, hoặc bấm \"Xem lại hướng dẫn từ đầu\" để mọi màn hiện lại hướng dẫn như mới cài.\nMỗi màn cũng có nút ? ở góc trên phải."),
     )
@@ -187,11 +198,14 @@ class MainActivity : Activity() {
         tile(this, icon, title, sub, divider, onClick)
 
     /** Danh sách trò chơi dạng lưới 2 cột + ô "Tạo trò mới". */
-    private fun renderGames() {
+    private fun renderGames(lifted: String? = null) {
         gamesBox.removeAllViews()
         val active = ConfigStore.activeId(this)
-        val cells = ConfigStore.games(this).map { g -> gameCell(g.id, g.name, if (g.id == active) "Đang dùng" else "Bấm để thiết lập",
-            g.id == active) { startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id)) } } +
+        var list = ConfigStore.games(this)
+        dragOrder?.let { o -> list = list.sortedBy { o.indexOf(it.id).let { i -> if (i < 0) 999 else i } } }
+        val cells = list.map { g -> gameCell(g.id, g.name, if (g.id == active) "Đang dùng" else "Bấm để thiết lập",
+            g.id == active) { startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id)) }
+            .apply { tag = "game:${g.id}"; if (g.id == lifted) alpha = 0.25f } } +
             listOf(newCell())
         var row: LinearLayout? = null
         cells.forEachIndexed { i, v ->
@@ -233,16 +247,12 @@ class MainActivity : Activity() {
         isClickable = true
         foreground = Ui.ripple(context, 16f)
         setOnClickListener { onClick() }
-        setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); gameMenu(id, name); true }
     }
 
-    /** Giữ lâu thẻ trò chơi: sắp thứ tự, đổi tên, xóa (eFootball gốc thì ẩn). */
+    /** Giữ yên thẻ trò chơi rồi thả: đổi tên, xóa (eFootball gốc thì ẩn). Kéo thẻ để đổi chỗ. */
     private fun gameMenu(id: String, name: String) {
         val ids = ConfigStore.games(this).map { it.id }
-        val i = ids.indexOf(id)
         val acts = ArrayList<Pair<String, () -> Unit>>()
-        if (i > 0) { acts += "Đưa lên đầu" to { ConfigStore.moveGame(this, id, Int.MIN_VALUE) }; acts += "Lên trước 1 ô" to { ConfigStore.moveGame(this, id, -1) } }
-        if (i < ids.size - 1) acts += "Xuống sau 1 ô" to { ConfigStore.moveGame(this, id, 1) }
         if (id != ConfigStore.EFOOTBALL) {
             acts += "Đổi tên" to {
                 val f = android.widget.EditText(this).apply { setText(name); setSelectAllOnFocus(true) }
@@ -260,6 +270,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Ẩn") { _, _ -> ConfigStore.setEfbHidden(this, true); thread { Bridge.reload(this) }; renderGames(); refresh(null) }
                 .setNegativeButton("Thôi", null).show()
         }
+        if (acts.isEmpty()) { Toast.makeText(this, "Kéo thẻ để đổi chỗ", Toast.LENGTH_SHORT).show(); return }
         android.app.AlertDialog.Builder(this).setTitle(name).setItems(acts.map { it.first }.toTypedArray()) { _, w ->
             acts[w].second(); renderGames()
         }.show()
