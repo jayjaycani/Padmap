@@ -209,7 +209,7 @@ class GameActivity : Activity() {
         fun mk(): android.view.View = MainActivity.tile(this, icon, title, sub, false) {
             open = !open; p.edit().putBoolean(prefKey, open).apply()
             content.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
-            ((row as LinearLayout).getChildAt(row.childCount - 1)).animate().rotation(if (open) 90f else 0f).setDuration(150).start()
+            (row as LinearLayout).let { r -> r.getChildAt(r.childCount - 1) }.animate().rotation(if (open) 90f else 0f).setDuration(150).start()
         }.also { (it as LinearLayout).getChildAt(it.childCount - 1).rotation = if (open) 90f else 0f }
         row = mk(); head.addView(row)
         body.addView(head, Ui.lp(top = Ui.dp(this, 8f)))
