@@ -34,7 +34,7 @@ class MainActivity : Activity() {
     private var lastEnsured: IMapperService? = null
     private val prefs by lazy { getSharedPreferences("padmap", MODE_PRIVATE) }
 
-    private lateinit var dot: View
+    private lateinit var face: ImageView
     private lateinit var stateTitle: TextView
     private lateinit var stateText: TextView
     private lateinit var diagBtn: TextView
@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         Shizuku.addRequestPermissionResultListener(permListener)
 
@@ -74,8 +75,8 @@ class MainActivity : Activity() {
         // ---- Đầu trang: logo + tên ----
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher)
-        }, LinearLayout.LayoutParams(Ui.dp(this, 52f), Ui.dp(this, 52f)))
+            setImageDrawable(Mascot(Mascot.Mood.HAPPY))
+        }, LinearLayout.LayoutParams(Ui.dp(this, 48f), Ui.dp(this, 48f)))
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(context, 12f), 0, 0, 0) }
         names.addView(Ui.text(this, "PadMap", 24f, Ui.TEXT, true))
         names.addView(Ui.text(this, "Tay cầm thành cảm ứng · bản ${BuildConfig.VERSION_NAME}", 13f, Ui.MUTED))
@@ -85,25 +86,22 @@ class MainActivity : Activity() {
         // ---- Thẻ trạng thái + nút chính ----
         val card = Ui.card(this).apply {
             val p = Ui.dp(context, 18f); setPadding(p, p, p, p)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(34, 28, 22), Ui.CARD)).apply {
-                cornerRadius = Ui.dp(context, 18f).toFloat(); setStroke(Ui.dp(context, 1f), Color.rgb(70, 52, 34))
-            }
+            background = Ui.bg(Ui.CARD, 18f, Ui.LINE, context)
         }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        dot = View(this)
-        row.addView(dot, LinearLayout.LayoutParams(Ui.dp(this, 12f), Ui.dp(this, 12f)))
-        stateTitle = Ui.text(this, "", 18f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 10f), 0, 0, 0) }
-        row.addView(stateTitle)
+        face = ImageView(this).apply { setImageDrawable(Mascot(Mascot.Mood.SLEEP)) }
+        row.addView(face, LinearLayout.LayoutParams(Ui.dp(this, 52f), Ui.dp(this, 52f)))
+        stateTitle = Ui.text(this, "", 18f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 14f), 0, 0, 0) }
+        row.addView(stateTitle, Ui.lp(w = 0, weight = 1f))
         card.addView(row)
         stateText = Ui.text(this, "", 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 14f)) }
         card.addView(stateText)
-        diagBtn = Ui.text(this, "Chi tiết lỗi ›", 13f, Ui.ACCENT, true).apply {
+        diagBtn = Ui.text(this, "Chi tiết lỗi ›", 13f, Ui.ACCENT_TEXT, true).apply {
             setPadding(0, 0, 0, Ui.dp(context, 12f)); visibility = View.GONE
             setOnClickListener { SetupActivity.showDiag(this@MainActivity) }
         }
         card.addView(diagBtn)
-        wifiBtn = Ui.text(this, "Mở Gỡ lỗi qua Wi‑Fi ›", 14f, Ui.ACCENT, true).apply {
+        wifiBtn = Ui.text(this, "Mở Gỡ lỗi qua Wi‑Fi ›", 14f, Ui.ACCENT_TEXT, true).apply {
             setPadding(0, 0, 0, Ui.dp(context, 12f)); visibility = View.GONE
             setOnClickListener { SetupActivity.openWireless(this@MainActivity) }
         }
@@ -139,6 +137,18 @@ class MainActivity : Activity() {
         tools.addView(tile(R.drawable.ic_tool, "Thiết bị", "Danh sách tay cầm / thiết bị nhập", true) {
             call { it.listDevices() }
         })
+        tools.addView(tile(R.drawable.ic_tool, "Giao diện: " + arrayOf("Tối", "Sáng", "Theo máy")[Ui.themeMode(this).coerceIn(0, 2)], "Đổi nền tối / sáng", true) {
+            android.app.AlertDialog.Builder(this).setTitle("Giao diện")
+                .setSingleChoiceItems(arrayOf("Tối", "Sáng", "Theo máy"), Ui.themeMode(this)) { d, w ->
+                    getSharedPreferences("padmap", MODE_PRIVATE).edit().putInt("theme", w).apply(); d.dismiss(); recreate()
+                }.show()
+        })
+        tools.addView(tile(R.drawable.ic_tool, "Hỗ trợ & góp ý", "Báo lỗi, góp ý, yêu cầu hoàn tiền", true) {
+            startActivity(Intent(this, SupportActivity::class.java))
+        })
+        tools.addView(tile(R.drawable.ic_tool, "Điều khoản sử dụng", "Những điều cần biết trước khi dùng / mua", true) {
+            Terms.show(this, needAgree = false)
+        })
         tools.addView(tile(R.drawable.ic_tool, "Sao lưu / khôi phục", "Lưu mọi trò, bộ phím, bước tự bấm ra 1 file (đổi máy, cài lại)", true) { backupMenu() })
         tools.addView(tile(R.drawable.ic_tool, "Dùng Shizuku", "Nếu đã có Shizuku hoặc máy Android 10 trở xuống", true) { connectShizuku() })
         tools.addView(tile(R.drawable.ic_tool, "Tắt hẳn PadMap", "Dừng tiến trình nền", false) { killService() })
@@ -158,7 +168,7 @@ class MainActivity : Activity() {
 
     private fun coachSteps() = listOf(
         Coach.Step(null, "Chào mừng đến PadMap 👋", "PadMap biến tay cầm thành thao tác chạm trên màn hình, để chơi game cảm ứng (vd eFootball) bằng tay cầm.\n\nMình sẽ chỉ nhanh từng phần. Bấm Tiếp để xem, hoặc Bỏ qua."),
-        Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Chấm xanh: đang chạy.\n• Vàng: chờ tay cầm.\n• Xám: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
+        Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa.\n• Tay cầm cười: đang chạy.\n• Buồn: chưa thấy tay cầm.\n• Ngủ: đang tắt.\nGặp lỗi thì bấm \"Chi tiết lỗi\" ngay trong thẻ."),
         Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (PadMap dẫn bạn bật Gỡ lỗi qua Wi‑Fi và ghép nối, làm 1 lần).\nTừ lần sau: bấm để bật / tắt map phím."),
         Coach.Step("c:games", "Trò chơi", "Mỗi ô là một game, có bộ phím riêng.\n• Chạm vào ô: đặt nút, độ nhạy, đá AI…\n• ▶ Chơi: bật map phím và mở game luôn.\n• + Tạo trò mới: thêm game khác (chọn từ app đã cài)."),
         Coach.Step("c:tools", "Công cụ", "• Hướng dẫn kích hoạt: làm lại các bước kích hoạt.\n• Bấm thử tay cầm: xem từng nút có nhận không.\n• Hướng dẫn sử dụng: đọc chi tiết mọi tính năng."),
@@ -203,8 +213,15 @@ class MainActivity : Activity() {
         })
         addView(top, Ui.lp())
         addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-        addView(Ui.text(context, name, 16f, Ui.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-        addView(Ui.text(context, sub, 12f, if (active) Ui.ACCENT else Ui.MUTED))
+        val nm = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        nm.addView(Ui.text(context, name, 16f, Ui.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, Ui.lp(w = 0, weight = 1f))
+        if (Risky.isRisky(pkg, name)) nm.addView(Ui.text(context, "!", 13f, Ui.ON_ACCENT, true).apply {
+            gravity = Gravity.CENTER; background = Ui.bg(android.graphics.Color.rgb(245, 184, 61), 10f, null, context)
+            contentDescription = "Game dễ bị khóa nick"
+            setOnClickListener { Risky.info(this@MainActivity, name) }
+        }, LinearLayout.LayoutParams(Ui.dp(context, 20f), Ui.dp(context, 20f)))
+        addView(nm, Ui.lp())
+        addView(Ui.text(context, sub, 12f, if (active) Ui.ACCENT_TEXT else Ui.MUTED))
         isClickable = true
         foreground = context.getDrawable(android.R.drawable.list_selector_background)
         setOnClickListener { onClick() }
@@ -216,7 +233,7 @@ class MainActivity : Activity() {
             cornerRadius = Ui.dp(context, 16f).toFloat(); setColor(Color.TRANSPARENT)
             setStroke(Ui.dp(context, 2f), Ui.LINE, Ui.dp(context, 8f).toFloat(), Ui.dp(context, 6f).toFloat())
         }
-        addView(Ui.text(context, "+", 34f, Ui.ACCENT, true).apply { gravity = Gravity.CENTER })
+        addView(Ui.text(context, "+", 34f, Ui.ACCENT_TEXT, true).apply { gravity = Gravity.CENTER })
         addView(Ui.text(context, "Tạo trò mới", 14f, Ui.TEXT, true).apply { gravity = Gravity.CENTER })
         isClickable = true
         setOnClickListener { createGame() }
@@ -244,9 +261,11 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle("Tạo trò mới")
             .setItems(arrayOf("Chọn game đã cài trên máy", "Tự đặt tên")) { _, w ->
                 if (w == 0) GameApps.pick(this, "Chọn game") { app ->
-                    val g = ConfigStore.addGame(this, app.label)
-                    GameApps.setPkg(this, g.id, app.pkg)
-                    startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+                    Risky.confirm(this, app.pkg, app.label) {
+                        val g = ConfigStore.addGame(this, app.label)
+                        GameApps.setPkg(this, g.id, app.pkg)
+                        startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+                    }
                 } else createGameByName()
             }.show()
     }
@@ -325,7 +344,13 @@ class MainActivity : Activity() {
             else -> Quad(Color.rgb(255, 196, 70), "Đã kích hoạt · chưa bật map phím",
                 "Bộ phím: ${ConfigStore.activeGame(this).name}. " + padLine() + " Bấm Bắt đầu hoặc ▶ Chơi.", "▶  Bắt đầu")
         }
-        dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        val hasPad = android.view.InputDevice.getDeviceIds().any { id -> android.view.InputDevice.getDevice(id)?.let { it.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD } == true }
+        face.setImageDrawable(Mascot(when {
+            s == null || busy -> Mascot.Mood.SLEEP
+            !hasPad -> Mascot.Mood.SAD
+            Bridge.running -> Mascot.Mood.HAPPY
+            else -> Mascot.Mood.SLEEP
+        }))
         stateTitle.text = title
         stateText.text = friendly(msg) ?: def
         diagBtn.visibility = if (s == null && Starter.lastDiag != null) View.VISIBLE else View.GONE

@@ -23,6 +23,7 @@ class IntroActivity : Activity() {
     private lateinit var next: android.widget.Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         Ui.fitInsets(body, Ui.dp(this, 28f))
@@ -32,7 +33,7 @@ class IntroActivity : Activity() {
         text = Ui.text(this, "", 16f, Ui.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f) }
         body.addView(icon); body.addView(title); body.addView(text)
         body.addView(android.view.View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        dots = Ui.text(this, "", 16f, Ui.ACCENT).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, Ui.dp(context, 12f)) }
+        dots = Ui.text(this, "", 16f, Ui.ACCENT_TEXT).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, Ui.dp(context, 12f)) }
         body.addView(dots)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(Ui.button(this, "Bỏ qua") { done() }, Ui.lp(w = 0, weight = 1f).apply { marginEnd = Ui.dp(this@IntroActivity, 8f) })

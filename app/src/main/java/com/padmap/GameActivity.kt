@@ -21,6 +21,7 @@ class GameActivity : Activity() {
     private lateinit var sub: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         intent.getStringExtra("id")?.let { ConfigStore.setActive(this, it) }
         // Đổi trò khi đang chạy: nạp luôn bộ phím của trò này
@@ -56,7 +57,7 @@ class GameActivity : Activity() {
             else Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước (hoặc bấm ▶ Chơi trên thẻ trò chơi)", Toast.LENGTH_LONG).show()
         }) else quick.addView(MainActivity.tile(this, R.drawable.ic_pad, "Chọn game đã cài",
             "Để ▶ Chơi mở thẳng game và lấy icon thật", true) {
-            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
+            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> Risky.confirm(this, a.pkg, a.label) { GameApps.setPkg(this, id, a.pkg); recreate() } }
         })
         if (ConfigStore.isEfootball(this) || ConfigStore.activeGame(this).name.startsWith("eFootball"))
             quick.addView(MainActivity.tile(this, R.drawable.ic_move, "📷 Tự đặt nút (chụp từ game)",
@@ -114,7 +115,7 @@ class GameActivity : Activity() {
         val app = Ui.card(this)
         if (pkg != null) app.addView(MainActivity.tile(this, R.drawable.ic_pad, "Game: ${GameApps.label(this, pkg)}",
             "Đổi game mà ▶ Chơi sẽ mở", true) {
-            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> GameApps.setPkg(this, id, a.pkg); recreate() }
+            GameApps.pick(this, "Chọn game cho \"${ConfigStore.activeGame(this).name}\"") { a -> Risky.confirm(this, a.pkg, a.label) { GameApps.setPkg(this, id, a.pkg); recreate() } }
         })
         app.addView(MainActivity.tile(this, R.drawable.ic_tune,
             if (GameApps.hasCustomIcon(this, id)) "Đổi ảnh riêng" else "Chọn ảnh từ thư viện",
@@ -234,27 +235,14 @@ class GameActivity : Activity() {
     private fun toggleAuto(manual: Boolean = false) {
         val s = Bridge.svc ?: run { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
         if (autoOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; runOnUiThread { autoOn = false; autoStatus = r; buildAi() } }; return }
-        val arr = AutoRules.load(this)
-        if ((0 until arr.length()).none { arr.getJSONObject(it).optBoolean("on", true) }) {
-            Toast.makeText(this, "Chưa có bước tự bấm nào đang bật (xem Tùy chỉnh nâng cao)", Toast.LENGTH_LONG).show(); return
-        }
-        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        val pkg = if (manual) null else GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }
-        val limit = ConfigStore.load(this).optInt("autoLimit", 0)
-        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual)
-            .put("dim", getSharedPreferences("padmap", MODE_PRIVATE).getBoolean("aiDim", false)).toString()
-        if (manual) Toast.makeText(this, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()
-        else if (pkg == null) Toast.makeText(this, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
-        thread {
-            val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
-            runOnUiThread {
-                autoOn = r.startsWith("Đang"); autoStatus = r; buildAi()
-                if (autoOn) {
-                    startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE))
-                    pkg?.let { GameApps.launch(this, it) }
-                } else Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+        val efb = ConfigStore.isEfootball(this) || ConfigStore.activeGame(this).name.startsWith("eFootball")
+        val go = {
+            AutoStart.start(this, manual, launch = true) { ok, r ->
+                autoOn = ok; autoStatus = r; buildAi()
+                if (!ok) Toast.makeText(this, r, Toast.LENGTH_LONG).show()
             }
         }
+        if (efb) Risky.confirmAutoplay(this) { go() } else go()
     }
 
     override fun onResume() {

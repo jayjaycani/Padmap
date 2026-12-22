@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="PadMap" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#FF0E1116</item>
-        <item name="android:statusBarColor">#FF0E1116</item>
-        <item name="android:navigationBarColor">#FF0E1116</item>
-        <item name="android:colorAccent">#FFFF9A3C</item>
+        <item name="android:windowBackground">#FF101317</item>
+        <item name="android:statusBarColor">#FF101317</item>
+        <item name="android:navigationBarColor">#FF101317</item>
+        <item name="android:colorAccent">#FFFF7A1A</item>
+    </style>
+    <style name="PadMapLight" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF4F5F7</item>
+        <item name="android:statusBarColor">#FFF4F5F7</item>
+        <item name="android:navigationBarColor">#FFF4F5F7</item>
+        <item name="android:colorAccent">#FFE0620F</item>
     </style>
 </resources>

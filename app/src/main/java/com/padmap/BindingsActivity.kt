@@ -30,6 +30,7 @@ class BindingsActivity : Activity() {
     private val pad = PadCapture()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         cfg = ConfigStore.load(this)
 
@@ -256,7 +257,7 @@ class BindingsActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         val p = Ui.dp(context, 14f)
         setPadding(p, Ui.dp(context, 10f), p, Ui.dp(context, 10f))
-        addView(Ui.text(context, k, 14f, Ui.ACCENT, true), Ui.lp(w = Ui.dp(context, 110f)))
+        addView(Ui.text(context, k, 14f, Ui.ACCENT_TEXT, true), Ui.lp(w = Ui.dp(context, 110f)))
         addView(Ui.text(context, v, 14f, Ui.MUTED), Ui.lp(w = 0, weight = 1f))
     }
 
@@ -330,7 +331,7 @@ class BindingsActivity : Activity() {
                     addView(Ui.chip(context, ConfigStore.pretty(c)), Ui.lp(w = WRAP_CONTENT))
                     addView(LinearLayout(context), Ui.lp(w = 0, weight = 1f))
                     addView(TextView(context).apply {
-                        text = "Bỏ"; setTextColor(Ui.ACCENT); textSize = 14f
+                        text = "Bỏ"; setTextColor(Ui.ACCENT_TEXT); textSize = 14f
                         setPadding(Ui.dp(context, 16f), Ui.dp(context, 12f), 0, Ui.dp(context, 12f))
                         setOnClickListener { ConfigStore.setCombos(a, ConfigStore.combos(a) - c); save(); refreshCombos() }
                     })

@@ -15,16 +15,37 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Màu và vài hàm dựng giao diện dùng chung (tông tối, nhấn cam). */
+/** Màu và vài hàm dựng giao diện dùng chung. Nền tối hoặc sáng (Cài đặt › Giao diện), nhấn cam. */
 object Ui {
-    val BG = Color.rgb(14, 17, 22)
-    val CARD = Color.rgb(22, 27, 34)
-    val LINE = Color.rgb(42, 49, 60)
-    val TEXT = Color.rgb(232, 236, 242)
-    val MUTED = Color.rgb(154, 164, 178)
-    val ACCENT = Color.rgb(255, 154, 60)
-    val ACCENT_SOFT = Color.rgb(42, 30, 16)
-    val ON_ACCENT = Color.rgb(26, 18, 6)
+    /** true = nền sáng. Đặt bởi applyTheme() ở đầu mỗi màn. */
+    @Volatile var light = false
+    val BG get() = if (light) Color.rgb(244, 245, 247) else Color.rgb(16, 19, 23)
+    val CARD get() = if (light) Color.WHITE else Color.rgb(23, 27, 33)
+    val LINE get() = if (light) Color.rgb(226, 229, 234) else Color.rgb(37, 42, 50)
+    val TEXT get() = if (light) Color.rgb(21, 24, 29) else Color.rgb(242, 243, 245)
+    val MUTED get() = if (light) Color.rgb(95, 103, 115) else Color.rgb(154, 161, 172)
+    /** Cam nhấn: nền nút. Chữ cam trên nền sáng dùng ACCENT_TEXT cho dễ đọc. */
+    val ACCENT get() = Color.rgb(255, 122, 26)
+    val ACCENT_TEXT get() = if (light) Color.rgb(201, 82, 8) else Color.rgb(255, 138, 61)
+    val ACCENT_SOFT get() = if (light) Color.rgb(255, 235, 220) else Color.rgb(42, 30, 20)
+    val ON_ACCENT get() = Color.rgb(26, 18, 6)
+
+    /** 0 = tối, 1 = sáng, 2 = theo máy. */
+    fun themeMode(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE).getInt("theme", 0)
+
+    fun isLight(c: Context) = when (themeMode(c)) {
+        1 -> true
+        2 -> (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES
+        else -> false
+    }
+
+    /** Gọi đầu onCreate (trước super) của mỗi màn. */
+    fun applyTheme(a: Activity) {
+        light = isLight(a)
+        a.setTheme(if (light) R.style.PadMapLight else R.style.PadMap)
+        @Suppress("DEPRECATION")
+        a.window.decorView.systemUiVisibility = if (light) View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+    }
 
     fun dp(c: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics).toInt()
 
@@ -54,20 +75,20 @@ object Ui {
 
     fun chip(c: Context, s: String, dashed: Boolean = false) = TextView(c).apply {
         text = s; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
-        setTextColor(if (dashed) MUTED else Color.rgb(255, 180, 106))
+        setTextColor(if (dashed) MUTED else ACCENT_TEXT)
         gravity = Gravity.CENTER
         setPadding(dp(c, 9f), dp(c, 4f), dp(c, 9f), dp(c, 4f))
         background = GradientDrawable().apply {
-            setColor(if (dashed) Color.TRANSPARENT else Color.rgb(35, 42, 53))
+            setColor(if (dashed) Color.TRANSPARENT else ACCENT_SOFT)
             cornerRadius = dp(c, 8f).toFloat()
-            if (dashed) setStroke(dp(c, 1f), Color.rgb(74, 83, 99), dp(c, 4f).toFloat(), dp(c, 3f).toFloat())
-            else setStroke(dp(c, 1f), Color.rgb(58, 67, 82))
+            if (dashed) setStroke(dp(c, 1f), LINE, dp(c, 4f).toFloat(), dp(c, 3f).toFloat())
+            else setStroke(dp(c, 1f), LINE)
         }
     }
 
     fun card(c: Context) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
-        background = bg(CARD, 14f, LINE, c)
+        background = bg(CARD, 16f, LINE, c)
     }
 
     fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT, weight: Float = 0f, top: Int = 0) =

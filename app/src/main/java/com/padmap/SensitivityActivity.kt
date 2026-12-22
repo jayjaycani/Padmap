@@ -49,6 +49,7 @@ class SensitivityActivity : Activity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         cfg = ConfigStore.load(this)
 

@@ -52,7 +52,7 @@ class OverlayService : Service() {
         override fun onReceive(c: Context, i: Intent) { layoutEditor.autoClose() }
     }
 
-    private val layoutEditor by lazy { LayoutEditor(this) }
+    private val layoutEditor by lazy { LayoutEditor(this).also { it.onCapture = { armCapture() } } }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }

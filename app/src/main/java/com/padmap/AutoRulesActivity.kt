@@ -21,6 +21,7 @@ class AutoRulesActivity : Activity() {
         "swipeL" to "Vuốt sang trái", "swipeR" to "Vuốt sang phải", "swipeU" to "Vuốt lên", "swipeD" to "Vuốt xuống")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         Ui.fitInsets(body, Ui.dp(this, 20f))

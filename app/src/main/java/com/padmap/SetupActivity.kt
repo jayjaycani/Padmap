@@ -23,13 +23,14 @@ class SetupActivity : Activity() {
     private lateinit var codeField: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         Ui.fitInsets(body, Ui.dp(this, 20f))
         body.addView(Ui.title(this, "Kích hoạt PadMap"))
         body.addView(Ui.text(this, "Làm một lần. Không cần cài thêm app nào. Máy cần bật Wi‑Fi (không cần có mạng).", 14f, Ui.MUTED))
 
-        status = Ui.text(this, "", 14f, Ui.ACCENT, true).apply {
+        status = Ui.text(this, "", 14f, Ui.ACCENT_TEXT, true).apply {
             setPadding(0, Ui.dp(context, 12f), 0, 0); setOnClickListener { showDiag(this@SetupActivity) }
         }
         body.addView(status)

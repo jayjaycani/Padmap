@@ -94,6 +94,7 @@ class GuideActivity : Activity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         Ui.fitInsets(body, Ui.dp(this, 20f))
@@ -114,7 +115,7 @@ class GuideActivity : Activity() {
                 visibility = android.view.View.GONE
                 setPadding(0, Ui.dp(this@GuideActivity, 8f), 0, 0); setLineSpacing(0f, 1.15f)
             }
-            val toggle: TextView = Ui.text(this, "Xem chi tiết ›", 14f, Ui.ACCENT, true).apply {
+            val toggle: TextView = Ui.text(this, "Xem chi tiết ›", 14f, Ui.ACCENT_TEXT, true).apply {
                 setPadding(0, Ui.dp(this@GuideActivity, 8f), 0, 0)
             }
             toggle.setOnClickListener {

@@ -27,6 +27,7 @@ class PadTestActivity : Activity() {
     private var seenKeyboard = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         // Tạm dừng map phím để Android giao nút cho màn này
         val s = Bridge.svc
@@ -46,7 +47,7 @@ class PadTestActivity : Activity() {
             for ((k, label) in row) {
                 val t = Ui.text(this, label, 16f, Ui.TEXT, true).apply {
                     gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 12f), 0, Ui.dp(context, 12f))
-                    background = Ui.bg(Color.rgb(30, 36, 46), 10f, Ui.LINE, context)
+                    background = Ui.bg(Ui.CARD, 10f, Ui.LINE, context)
                 }
                 chips[k] = t
                 r.addView(t, Ui.lp(w = 0, weight = 1f).apply { val m = Ui.dp(this@PadTestActivity, 4f); setMargins(m, m, m, m) })
@@ -120,11 +121,11 @@ class PadTestActivity : Activity() {
             seenKeyboard -> "Tay cầm đang gửi phím như bàn phím, có thể đang ở sai chế độ (iOS / Switch). Chuyển sang chế độ Android."
             else -> "Chưa thấy tay cầm. Bật Bluetooth, ghép tay cầm ở chế độ Android rồi thử lại."
         }
-        status.setTextColor(if (p.isNotEmpty()) Ui.ACCENT else Color.rgb(255, 130, 110))
+        status.setTextColor(if (p.isNotEmpty()) Ui.ACCENT_TEXT else Color.rgb(255, 130, 110))
     }
 
     private fun light(k: String, on: Boolean) {
-        chips[k]?.background = Ui.bg(if (on) Ui.ACCENT else Color.rgb(30, 36, 46), 10f, if (on) null else Ui.LINE, this)
+        chips[k]?.background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 10f, if (on) null else Ui.LINE, this)
         chips[k]?.setTextColor(if (on) Ui.ON_ACCENT else Ui.TEXT)
     }
 
