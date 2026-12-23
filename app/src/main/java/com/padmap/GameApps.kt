@@ -16,6 +16,14 @@ import kotlin.concurrent.thread
 
 /** Gắn mỗi trò với app game đã cài: lấy icon thật và mở thẳng game. */
 object GameApps {
+    /** Người dùng đang ở ngoài game của bộ phím đang dùng (màn chính, PadMap, app khác). Gọi ngoài luồng giao diện. */
+    fun away(c: Context): Boolean {
+        val s = Bridge.svc ?: return false
+        val pkg = pkgOf(c, ConfigStore.activeId(c)) ?: return false
+        val fg = try { s.auto("fg") } catch (_: Throwable) { return false }
+        return fg.isNotEmpty() && fg != "shade" && fg != "com.android.systemui" && !fg.contains(' ') && (fg == "off" || fg != pkg)
+    }
+
     /** Gói của eFootball trên Android. */
     const val EFOOTBALL_PKG = "jp.konami.pesam"
 

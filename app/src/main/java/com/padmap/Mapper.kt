@@ -24,6 +24,8 @@ class Mapper(
     private val onCursor: (Boolean, Float, Float) -> Unit = { _, _, _ -> },
     /** Ghi log hành động chạm để kiểm tra lỗi. */
     private val log: (String) -> Unit = {},
+    /** Báo layout đang dùng cho app (nhãn nút trên game, tên layout khi đổi). */
+    private val onLayout: (String, String) -> Unit = { _, _ -> },
 ) {
     private val ranges = absInfo
     /** Cò có trục độ nhấn hoạt động (thì bỏ qua tín hiệu nút của cò đó). */
@@ -45,36 +47,40 @@ class Mapper(
                 if (value != 2) setButton(name, value != 0)
             }
             Evdev.EV_ABS -> cfg.axisCodes[code]?.let { name ->
+                val flip = code in cfg.flippedAxes
                 if (name == "hatx" || name == "haty") { // D-pad dạng trục: -1 / 0 / 1
                     val (neg, pos) = if (name == "hatx") "dleft" to "dright" else "dup" to "ddown"
-                    setButton(neg, value < 0); setButton(pos, value > 0)
+                    val v = if (flip) -value else value
+                    setButton(neg, v < 0); setButton(pos, v > 0)
                     return
                 }
                 val r = ranges[code] ?: return
                 val span = (r[1] - r[0]).toFloat().takeIf { it > 0 } ?: return
-                val t = (value - r[0]) / span // 0..1
+                val t = ((value - r[0]) / span).let { if (flip) 1f - it else it } // 0..1
                 if (name == "lt" || name == "rt") {
                     // Bấm khi vượt ngưỡng, chỉ tính nhả khi xuống dưới 60% ngưỡng (chống rung)
                     val on = if (name in pressed) t > cfg.triggerThreshold * 0.6f else t > cfg.triggerThreshold
                     setButton(name, on)
                 } else {
-                    axis[name] = t * 2f - 1f
-                    sticksDirty = true
+                    // Macro đang gạt hộ cần này: nhớ vị trí thật, macro xong thì trả lại
+                    if (name in emuStick) realStick[name] = t * 2f - 1f
+                    else { axis[name] = t * 2f - 1f; sticksDirty = true }
                 }
             }
-            Evdev.EV_SYN -> if (sticksDirty) {
-                sticksDirty = false
-                updateJoystick()
-                when {
-                    mouseOn -> scheduleCursorTick()
-                    aimAct != null -> updateAim()
-                    curLook() != null -> scheduleLook()
-                    mode == "penalty" -> updatePen()
-                    mode != "corner" -> updateFlick()
-                    cornerCursor -> scheduleCursorTick()
-                    else -> updateHand()
-                }
-            }
+            Evdev.EV_SYN -> if (sticksDirty) { sticksDirty = false; sticksMoved() }
+        }
+    }
+
+    private fun sticksMoved() {
+        updateJoystick()
+        when {
+            mouseOn -> scheduleCursorTick()
+            aimAct != null -> updateAim()
+            curLook() != null -> scheduleLook()
+            mode == "penalty" -> updatePen()
+            mode != "corner" -> updateFlick()
+            cornerCursor -> scheduleCursorTick()
+            else -> updateHand()
         }
     }
 
@@ -133,6 +139,7 @@ class Mapper(
                 onModifierPressed()
             } else {
                 acts[name]?.let { finishAct(it) }
+                held.remove(name)?.release?.invoke()
                 if (name in cfg.soloOnRelease) onModifierReleased(name) else modUsed.remove(name)
             }
         }
@@ -143,9 +150,8 @@ class Mapper(
 
     // ---------- Nút hành động: chạm/vuốt theo thời gian giữ ----------
 
-    private inner class Act(val button: String, var binding: Binding, val pid: Int) {
+    private inner class Act(val button: String, var binding: Binding, val pid: Int, val c: FloatArray = binding.action.at) {
         val start = SystemClock.uptimeMillis()
-        val c = binding.action.at
         val v get() = binding.action.vec
     }
 
@@ -167,26 +173,37 @@ class Mapper(
     private fun onModifierReleased(name: String) {
         if (name in modUsed) { modUsed.remove(name); return }
         val b = cfg.bindings.firstOrNull { it.button == name && it.mod == null && inMode(it) } ?: return
-        quickAct(b.action)
+        when (b.action.press) {
+            "", "turbo" -> quickAct(b.action)
+            "seq" -> quickAct(b.action, nextSpot(b.action))
+            // Nút phụ bấm riêng thì chỉ chạy lúc nhả: bấm rồi nhả luôn
+            else -> { startAct(name, b); held.remove(name)?.release?.invoke() }
+        }
     }
 
     /** Chạm nhanh (hoặc vuốt nhanh nếu có hướng) rồi nhấc tay. */
-    private fun quickAct(a: ActionDef) {
+    private fun quickAct(a: ActionDef, at: FloatArray = a.at, tapMs: Long = 60, then: Boolean = true) {
         val pid = allocPid() ?: return
-        inj.down(pid, a.at[0], a.at[1])
+        inj.down(pid, at[0], at[1])
         val moving = a.vec[0] != 0f || a.vec[1] != 0f
         if (moving) for (i in 1..4) {
-            h.postDelayed({ inj.move(pid, a.at[0] + a.vec[0] * i / 4, a.at[1] + a.vec[1] * i / 4) }, 10L * i)
+            h.postDelayed({ inj.move(pid, at[0] + a.vec[0] * i / 4, at[1] + a.vec[1] * i / 4) }, 10L * i)
         }
-        h.postDelayed({ inj.up(pid); busyPids.remove(pid) }, if (moving) 48 else 60)
-        a.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 80) }
+        h.postDelayed({ inj.up(pid); busyPids.remove(pid) }, if (moving) 48 else tapMs)
+        if (then) a.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 80) }
     }
 
     private fun allocPid(): Int? = (3..9).firstOrNull { it !in busyPids }?.also { busyPids.add(it) }
 
     private fun startAct(button: String, b: Binding) {
+        when (b.action.press) {
+            "turbo" -> { startTurbo(button, b); return }
+            "toggle" -> { startToggle(button, b); return }
+            "multi" -> { startMulti(button, b); return }
+            "macro" -> { startMacro(button, b); return }
+        }
         val pid = allocPid() ?: return
-        val a = Act(button, b, pid)
+        val a = Act(button, b, pid, if (b.action.press == "seq") nextSpot(b.action) else b.action.at)
         acts[button] = a
         if (b.action.kind == "aim") {
             // Ngắm chiêu: nhấc ngón xoay camera (nếu có), cần phải điều khiển ngón này tới khi nhả nút
@@ -199,6 +216,171 @@ class Mapper(
         scheduleTick()
     }
 
+    // ---------- Kiểu bấm: liên tục, bấm để giữ, nhiều lần, lần lượt ----------
+
+    /** Nút đang giữ một kiểu bấm đặc biệt: [release] khi nhả nút, [undo] khi hóa ra người chơi định bấm tổ hợp. */
+    private class Held(val b: Binding, val start: Long, val release: () -> Unit, val undo: () -> Unit)
+    private val held = HashMap<String, Held>()
+
+    private fun now() = SystemClock.uptimeMillis()
+    private fun moving(a: ActionDef) = a.vec[0] != 0f || a.vec[1] != 0f
+    private fun after(a: ActionDef) { a.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 30) } }
+
+    /** Giữ nút = chạm lặp lại [ActionDef.rate] lần mỗi giây. */
+    private fun startTurbo(button: String, b: Binding) {
+        val a = b.action
+        val period = (1000f / a.rate.coerceIn(2f, 25f)).toLong()
+        var alive = true
+        if (moving(a)) { // vuốt lặp lại: mỗi vòng một cú vuốt nhanh
+            val r = object : Runnable { override fun run() { if (alive) { quickAct(a, then = false); h.postDelayed(this, maxOf(period, 90)) } } }
+            val stop = { alive = false; h.removeCallbacks(r) }
+            held[button] = Held(b, now(), { stop(); after(a) }, stop); r.run(); return
+        }
+        val pid = allocPid() ?: return
+        var down = false; var t0 = 0L
+        val r = object : Runnable {
+            override fun run() {
+                if (!alive) return
+                if (down) { inj.up(pid); down = false; h.postDelayed(this, period - period / 2) }
+                else { inj.down(pid, a.at[0], a.at[1]); down = true; t0 = now(); h.postDelayed(this, period / 2) }
+            }
+        }
+        val stop = {
+            alive = false; h.removeCallbacks(r)
+            // Cú chạm cuối vẫn đủ lâu để game nhận
+            val left = if (down) 32 - (now() - t0) else 0
+            if (left > 0) h.postDelayed({ inj.up(pid); busyPids.remove(pid) }, left) else { if (down) inj.up(pid); busyPids.remove(pid) }
+            Unit
+        }
+        held[button] = Held(b, now(), { stop(); after(a) }, stop)
+        r.run()
+    }
+
+    /** Thao tác đang được giữ khóa -> ngón ảo. */
+    private val locked = HashMap<String, Pair<ActionDef, Int>>()
+
+    private fun unlock(id: String): Boolean {
+        val (_, pid) = locked.remove(id) ?: return false
+        inj.up(pid); busyPids.remove(pid); return true
+    }
+
+    /** Bấm một lần là giữ, bấm lần nữa thì nhả. */
+    private fun startToggle(button: String, b: Binding) {
+        val a = b.action
+        if (unlock(a.id)) { held[button] = Held(b, now(), {}, {}); log("► NHẢ: ${a.id}"); after(a); return }
+        val pid = allocPid() ?: return
+        inj.down(pid, a.at[0], a.at[1])
+        locked[a.id] = a to pid
+        if (moving(a)) for (i in 1..6) h.postDelayed({ if (locked[a.id]?.second == pid) inj.move(pid, a.at[0] + a.vec[0] * i / 6, a.at[1] + a.vec[1] * i / 6) }, a.timeMs.coerceAtMost(300) * i / 6)
+        held[button] = Held(b, now(), {}, { unlock(a.id) })
+        log("► GIỮ: ${a.id}")
+    }
+
+    /** Bấm một lần, chạm [ActionDef.count] lần. */
+    private fun startMulti(button: String, b: Binding) {
+        val a = b.action
+        var n = 0; var alive = true
+        val gap = a.gapMs.coerceIn(if (moving(a)) 80 else 50, 1000)
+        val r = object : Runnable {
+            override fun run() {
+                if (!alive) return
+                quickAct(a, tapMs = minOf(45, gap / 2), then = false)
+                if (++n < a.count) h.postDelayed(this, gap) else after(a)
+            }
+        }
+        held[button] = Held(b, now(), {}, { alive = false; h.removeCallbacks(r) })
+        r.run()
+    }
+
+    private val spotNo = HashMap<String, Int>()
+
+    /** Kiểu lần lượt: chỗ chạm của lần bấm này, lần sau sang chỗ kế tiếp. */
+    private fun nextSpot(a: ActionDef): FloatArray {
+        if (a.spots.isEmpty()) return a.at
+        val i = (spotNo[a.id] ?: 0) % a.spots.size
+        spotNo[a.id] = i + 1
+        return a.spots[i]
+    }
+
+    // ---------- Macro: tự bấm hộ một chuỗi nút ----------
+
+    /** Cần đang được macro gạt hộ, và vị trí thật để trả lại. */
+    private val emuStick = HashSet<String>()
+    private val realStick = HashMap<String, Float>()
+    private var macroSwitch = false
+
+    private inner class Macro(val a: ActionDef) {
+        var alive = true
+        private val pending = ArrayList<() -> Unit>() // việc cần nhả nếu macro bị dừng giữa chừng
+        private val token = Any()
+
+        private fun later(ms: Long, f: () -> Unit) { h.postAtTime({ if (alive) f() }, token, now() + ms) }
+
+        fun play() {
+            var t = 0L
+            for (s in a.steps) { val at = t; later(at) { step(s) }; t += s.next }
+            val last = a.steps.lastOrNull() ?: return
+            // Vòng sau chờ bước cuối nhả xong
+            val end = maxOf(t, t - last.next + last.hold + 20, 40)
+            later(end) { if (a.repeat == "once") finish() else play() }
+        }
+
+        private fun step(s: MacroStep) {
+            if (s.k.startsWith("ls:") || s.k.startsWith("rs:")) {
+                val v = stickDir(s.k.substring(3)); val nx = s.k.take(1) + "x"; val ny = s.k.take(1) + "y"
+                for (n in listOf(nx, ny)) if (emuStick.add(n)) realStick[n] = axis[n] ?: 0f
+                axis[nx] = v[0]; axis[ny] = v[1]; sticksMoved()
+                val back = { for (n in listOf(nx, ny)) { emuStick.remove(n); axis[n] = realStick[n] ?: 0f }; sticksMoved() }
+                pending.add(back); later(s.hold) { pending.remove(back); back() }
+                return
+            }
+            val parts = s.k.split("+"); val main = parts.last(); val mod = if (parts.size > 1) parts.first() else null
+            if (mod == null) cfg.modes[main]?.let { macroSwitch = true; setMode(it); macroSwitch = false; return }
+            if (mod == null && main == cfg.dashButton) {
+                dashDown(); val up = { if (cfg.dashButton !in pressed) dashUp() }; pending.add(up); later(s.hold) { pending.remove(up); up() }; return
+            }
+            val b = cfg.bindings.firstOrNull { it.button == main && it.mod == mod && inMode(it) && it.action.press != "macro" } ?: return
+            val slot = "~$main"
+            acts[slot]?.let { finishAct(it) }; held.remove(slot)?.release?.invoke()
+            startAct(slot, b)
+            val up = { acts[slot]?.let { finishAct(it) }; held.remove(slot)?.release?.invoke(); Unit }
+            pending.add(up); later(s.hold) { pending.remove(up); up() }
+        }
+
+        fun finish() {
+            if (!alive) return
+            alive = false; h.removeCallbacksAndMessages(token)
+            for (f in pending.toList()) f()
+            pending.clear(); if (macros[a.id] === this) macros.remove(a.id)
+        }
+    }
+    private val macros = HashMap<String, Macro>()
+
+    private fun startMacro(button: String, b: Binding) {
+        val a = b.action
+        val old = macros[a.id]
+        // Đang chạy: kiểu bật/tắt thì dừng, kiểu một lần thì để chạy nốt
+        if (old != null) { if (a.repeat != "once") old.finish(); held[button] = Held(b, now(), {}, {}); return }
+        if (a.steps.isEmpty()) return
+        val m = Macro(a); macros[a.id] = m
+        log("► MACRO: ${a.steps.size} bước")
+        held[button] = Held(b, now(), { if (a.repeat == "hold") m.finish(); after(a) }, { m.finish() })
+        m.play()
+    }
+
+    private fun stickDir(d: String): FloatArray {
+        val x = (if ("right" in d) 1f else 0f) - (if ("left" in d) 1f else 0f)
+        val y = (if ("down" in d) 1f else 0f) - (if ("up" in d) 1f else 0f)
+        val m = hypot(x, y).coerceAtLeast(1f)
+        return floatArrayOf(x / m, y / m)
+    }
+
+    /** Đổi layout: nhả các nút đang giữ khóa và macro chỉ thuộc layout cũ. */
+    private fun leaveMode(m: String) {
+        for ((id, v) in locked.toList()) if (v.first.mode != "all" && v.first.mode != m) unlock(id)
+        if (!macroSwitch) for (x in macros.values.toList()) if (x.a.mode != "all" && x.a.mode != m) x.finish()
+    }
+
     // ---------- Ngắm chiêu (smart cast): giữ nút + gạt cần phải, nhả nút = tung chiêu ----------
 
     private var aimAct: Act? = null
@@ -208,7 +390,7 @@ class Mapper(
         val x = axis["rx"] ?: 0f
         val y = axis["ry"] ?: 0f
         val mag = hypot(x, y)
-        if (mag < cfg.deadzone) { inj.move(a.pid, a.c[0], a.c[1]); return }
+        if (mag < cfg.deadzoneR) { inj.move(a.pid, a.c[0], a.c[1]); return }
         val k = min(mag, 1f) / mag * a.binding.action.radius
         inj.move(a.pid, (a.c[0] + x * k).coerceIn(1f, cfg.screenW - 2), (a.c[1] + y * k).coerceIn(1f, cfg.screenH - 2))
     }
@@ -238,7 +420,7 @@ class Mapper(
             val x = axis["rx"] ?: 0f
             val y = axis["ry"] ?: 0f
             val mag = hypot(x, y)
-            if (mag < cfg.deadzone) {
+            if (mag < cfg.deadzoneR) {
                 // Cần về giữa: giữ tay thêm chút (gạt tiếp thì không phải chạm lại), lâu thì nhấc
                 if (lookIdle == 0L) lookIdle = now
                 if (lookState == 0 || now - lookIdle > 150) { lookUp(); lookTicking = false; return }
@@ -250,8 +432,8 @@ class Mapper(
                 else -> {
                     // Gạt nhẹ đi chậm cho ngắm chuẩn, gạt mạnh quay nhanh
                     val m = min(mag, 1f)
-                    val v = Math.pow(m.toDouble(), 1.6).toFloat() * l.speed * cfg.screenH * 1.4f * dt
-                    val nx = lookX + x / mag * v; val ny = lookY + y / mag * v
+                    val v = Math.pow(m.toDouble(), 1.6).toFloat() * cfg.screenH * 1.4f * dt
+                    val nx = lookX + x / mag * v * l.speed; val ny = lookY + y / mag * v * l.speedY
                     if (Math.abs(nx - l.at[0]) > l.range || Math.abs(ny - l.at[1]) > l.range ||
                         nx < 2f || ny < 2f || nx > cfg.screenW - 3 || ny > cfg.screenH - 3) {
                         // Hết chỗ kéo: nhấc tay, lần sau chạm lại ở giữa vùng xoay
@@ -287,11 +469,13 @@ class Mapper(
     private fun onFacePressed(button: String) {
         val b = resolve(button) ?: return
         acts[button]?.let { finishAct(it) }
+        held.remove(button)?.release?.invoke()
         startAct(button, b)
     }
 
     private fun onFaceReleased(button: String) {
         acts.remove(button)?.let { finishAct(it) }
+        held.remove(button)?.release?.invoke()
     }
 
     /** Nhả nút: vuốt nốt quãng còn lại rồi nhấc tay. Bấm nhanh = vuốt nhanh. */
@@ -310,11 +494,18 @@ class Mapper(
     /** Bấm modifier ngay sau nút mặt (trong graceMs) thì đổi sang thao tác đúng. */
     private fun onModifierPressed() {
         val now = SystemClock.uptimeMillis()
+        for ((k, x) in held.toList()) {
+            if (k.startsWith("~") || x.b.mod != null || now - x.start > cfg.graceMs) continue
+            val nb = resolve(k) ?: continue
+            if (nb == x.b) continue
+            held.remove(k); x.undo(); startAct(k, nb)
+        }
         for (a in acts.values.toList()) {
-            if (a.binding.mod != null || now - a.start > cfg.graceMs) continue
+            if (a.button.startsWith("~") || a.binding.mod != null || now - a.start > cfg.graceMs) continue
             val nb = resolve(a.button) ?: continue
             if (nb == a.binding) continue
-            if (nb.action.at.contentEquals(a.binding.action.at)) {
+            if (a.binding.action.press == "seq") spotNo[a.binding.action.id] = (spotNo[a.binding.action.id] ?: 1) - 1
+            if (nb.action.press.isEmpty() && a.binding.action.press.isEmpty() && nb.action.at.contentEquals(a.binding.action.at)) {
                 a.binding = nb
             } else {
                 acts.remove(a.button)
@@ -557,9 +748,14 @@ class Mapper(
         aimAct?.let { finishAct(it) }
         handUp()
         penUp()
+        leaveMode(m)
         mode = m
         log("► LAYOUT: " + cfg.layoutName(m).uppercase())
+        onLayout(m, cfg.layoutName(m))
     }
+
+    /** Báo layout lúc mới chạy để app vẽ đúng nhãn. */
+    fun announce() = onLayout(mode, cfg.layoutName(mode))
 
     private fun setCornerCursor(on: Boolean) {
         if (on == cornerCursor) return
@@ -580,7 +776,7 @@ class Mapper(
         val y = axis["ry"] ?: 0f
         val mag = hypot(x, y)
         val c = cfg.point("aim")
-        val threshold = if (handState == 0) cfg.deadzone + 0.05f else cfg.deadzone
+        val threshold = if (handState == 0) cfg.deadzoneR + 0.05f else cfg.deadzoneR
         if (mag < threshold) { handUp(); return }
         when (handState) {
             0 -> {
@@ -618,7 +814,7 @@ class Mapper(
         val mag = min(hypot(x, y), 1f)
         val c = cfg.point("pen")
         when (penState) {
-            0 -> if (mag > cfg.deadzone + 0.05f) {
+            0 -> if (mag > cfg.deadzoneR + 0.05f) {
                 inj.down(13, c[0], c[1]); penState = 1; penPeak = 0f
                 log("► PEN bắt đầu kéo")
                 penMove(x, y, mag, c)
@@ -645,7 +841,7 @@ class Mapper(
                     log("► PEN thả (lực ${(penPeak * 100).toInt()}%)")
                 } else penMove(x, y, mag, c)
             }
-            else -> if (mag < cfg.deadzone) penState = 0
+            else -> if (mag < cfg.deadzoneR) penState = 0
         }
     }
 
@@ -679,7 +875,7 @@ class Mapper(
             val x = axis["rx"] ?: 0f
             val y = axis["ry"] ?: 0f
             val mag = hypot(x, y)
-            if (mag < cfg.deadzone) { cursorTicking = false; return }
+            if (mag < cfg.deadzoneR) { cursorTicking = false; return }
             val speed = cfg.cursorSpeed * cfg.screenH * min(mag, 1f) * min(mag, 1f)
             cx = (cx + x / mag * speed * dt).coerceIn(1f, cfg.screenW - 2)
             cy = (cy + y / mag * speed * dt).coerceIn(1f, cfg.screenH - 2)
@@ -691,7 +887,7 @@ class Mapper(
 
     fun release() {
         h.removeCallbacksAndMessages(null)
-        acts.clear(); busyPids.clear(); pressed.clear()
+        acts.clear(); busyPids.clear(); pressed.clear(); held.clear(); locked.clear(); macros.clear(); emuStick.clear()
         joyState = 0; settleSince = 0; strongCount = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         rDragging = false; rSince = 0L; h.removeCallbacks(rDragCheck)
         if (cornerCursor || mouseOn) onCursor(false, cx, cy)

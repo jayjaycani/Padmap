@@ -19,16 +19,20 @@ import kotlin.math.hypot
  * Lưới thẻ trò chơi kiểu màn hình chính điện thoại:
  * - Chạm: mở trò.
  * - Giữ một chút rồi kéo luôn: nhấc thẻ lên, kéo tới chỗ nào thì thẻ khác dạt ra, thả là xong.
- * - Giữ yên rồi thả: hiện menu (đổi tên, xóa…).
+ * - Giữ yên thêm chút: menu (đổi tên, xóa…) tự hiện, không cần nhả tay. Đang có menu mà kéo thì menu đóng, thẻ đi theo tay.
  * Thẻ trò chơi phải gắn tag "game:<id>".
  */
 class GameGrid(c: Context) : LinearLayout(c) {
     var onDragOver: ((id: String, toIndex: Int) -> Unit)? = null
     var onDrop: ((id: String) -> Unit)? = null
-    var onHold: ((id: String) -> Unit)? = null
+    /** Mở menu của thẻ, trả về hàm đóng menu. */
+    var onHold: ((id: String) -> (() -> Unit)?)? = null
     var onDragEnd: (() -> Unit)? = null
 
     private val holdMs = 230L
+    private val menuMs = 300L
+    private var menuOn = false
+    private var closeMenu: (() -> Unit)? = null
     private val slop = ViewConfiguration.get(c).scaledTouchSlop
     private var downX = 0f; private var downY = 0f
     private var armed: View? = null
@@ -40,6 +44,14 @@ class GameGrid(c: Context) : LinearLayout(c) {
     private var offX = 0f; private var offY = 0f
 
     init { orientation = VERTICAL }
+
+    private val openMenu = Runnable {
+        val id = dragId ?: return@Runnable
+        if (moved || menuOn) return@Runnable
+        menuOn = true
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        closeMenu = onHold?.invoke(id)
+    }
 
     private val startDrag = Runnable {
         val cell = armed ?: return@Runnable
@@ -77,6 +89,7 @@ class GameGrid(c: Context) : LinearLayout(c) {
         }
         decor.addView(ghost, FrameLayout.LayoutParams(cell.width, cell.height))
         cell.alpha = 0.22f
+        postDelayed(openMenu, menuMs)
     }
 
     private fun gameCells(): List<View> {
@@ -95,9 +108,14 @@ class GameGrid(c: Context) : LinearLayout(c) {
 
     private fun move(e: MotionEvent) {
         val g = ghost ?: return
+        if (menuOn) {
+            // Tay chỉ rung nhẹ thì menu vẫn mở; kéo hẳn đi thì đóng menu, chuyển sang đổi chỗ
+            if (hypot(e.rawX - downX, e.rawY - downY) < slop * 2.5f) return
+            menuOn = false; closeMenu?.invoke(); closeMenu = null; moved = true
+        }
         val dl = IntArray(2); ((context as Activity).window.decorView).getLocationOnScreen(dl)
         g.x = e.rawX - offX - dl[0]; g.y = e.rawY - offY - dl[1]
-        if (!moved && hypot(e.rawX - downX, e.rawY - downY) > slop) moved = true
+        if (!moved && hypot(e.rawX - downX, e.rawY - downY) > slop) { moved = true; removeCallbacks(openMenu) }
         if (!moved) return
         // Ô gần ngón tay nhất
         var best = curIndex; var bd = Float.MAX_VALUE
@@ -106,14 +124,15 @@ class GameGrid(c: Context) : LinearLayout(c) {
     }
 
     private fun finish(cancel: Boolean) {
-        removeCallbacks(startDrag)
-        val id = dragId
+        removeCallbacks(startDrag); removeCallbacks(openMenu)
+        val id = dragId; val menu = menuOn
+        menuOn = false; closeMenu = null
         ghost?.let { g -> (g.parent as? ViewGroup)?.removeView(g) }
         ghost = null; dragId = null; armed = null
         parent?.requestDisallowInterceptTouchEvent(false)
         if (id != null) {
             if (moved && !cancel) onDrop?.invoke(id) else onDragEnd?.invoke()
-            if (!moved && !cancel) onHold?.invoke(id)
+            if (!moved && !cancel && !menu) onHold?.invoke(id) // nhả sớm hơn một chút cũng ra menu
         }
     }
 

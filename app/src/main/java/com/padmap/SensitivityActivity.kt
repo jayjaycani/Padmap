@@ -24,6 +24,10 @@ class SensitivityActivity : Activity() {
             Item("joyReleaseMag", "Dừng gọn khi buông", 0.0, 0.8, 0.05, "%", 0.5, "Buông cần là cầu thủ dừng ngay, không rê thêm. 0% = tắt (như bản cũ)"),
             Item("joyCurve", "Độ nhạy khi đẩy nhẹ", 1.0, 2.0, 0.05, "x", 1.3, "Cao hơn = đẩy nhẹ cầu thủ đi chậm hơn, bớt giật. 1.0 = như bản cũ. Đẩy hết cỡ không đổi."),
         ),
+        "Cần phải và cò" to listOf(
+            Item("deadzoneR", "Vùng chết cần phải", 0.03, 0.40, 0.01, "%", 0.15, "Tăng nếu camera hoặc tay ảo tự trôi, giảm nếu ngắm bị ì"),
+            Item("triggerThreshold", "Độ sâu cò", 0.05, 0.90, 0.05, "%", 0.30, "Bóp cò tới mức này mới tính là bấm. Thấp = chạm nhẹ là ăn"),
+        ),
         "Vuốt bằng nút" to listOf(
             Item("swipeDist", "Độ dài vuốt", 0.05, 0.30, 0.01, "%", 0.12, "Độ dài các cú vuốt chuyền, sút, chọc khe"),
             Item("swipeTimeMs", "Thời gian vuốt hết", 50.0, 800.0, 10.0, "ms", 300.0, "Giữ nút bằng chừng này thì vuốt hết quãng"),
@@ -88,7 +92,8 @@ class SensitivityActivity : Activity() {
         val p = Ui.dp(context, 18f)
         setPadding(p, Ui.dp(context, 11f), p, Ui.dp(context, 11f))
         val steps = ((it.max - it.min) / it.step).roundToInt()
-        val cur = cfg.optDouble(it.key, it.def).coerceIn(it.min, it.max)
+        // Cần phải chưa chỉnh riêng thì đang theo cần trái
+        val cur = cfg.optDouble(it.key, if (it.key == "deadzoneR") cfg.optDouble("deadzone", it.def) else it.def).coerceIn(it.min, it.max)
 
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(Ui.text(context, it.name, 15.5f, Ui.TEXT, true), Ui.lp(w = 0, weight = 1f))

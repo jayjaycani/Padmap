@@ -50,7 +50,10 @@ Java_com_padmap_Evdev_listDevices(JNIEnv *env, jclass cls) {
             memset(abs, 0, sizeof abs);
             ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys);
             ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
-            pad = test_bit(keys, BTN_GAMEPAD) && test_bit(abs, ABS_X);
+            // Tay cầm: có nút kiểu gamepad hoặc joystick đời cũ, có cần, và không phải màn cảm ứng / bút
+            int joy = 0;
+            for (int b = BTN_JOYSTICK; b < BTN_DIGI; b++) if (test_bit(keys, b)) { joy = 1; break; }
+            pad = joy && test_bit(abs, ABS_X) && test_bit(abs, ABS_Y) && !test_bit(keys, BTN_TOUCH) && !test_bit(keys, BTN_TOOL_PEN);
             close(fd);
         }
         sanitize(name);
@@ -115,6 +118,34 @@ Java_com_padmap_Evdev_read(JNIEnv *env, jclass cls, jint fd, jintArray out, jint
     }
     (*env)->SetIntArrayRegion(env, out, 0, cnt * 3, buf);
     return cnt;
+}
+
+// [bus, hãng, đời máy, phiên bản] để tìm đúng bảng phím của tay cầm
+JNIEXPORT jintArray JNICALL
+Java_com_padmap_Evdev_ids(JNIEnv *env, jclass cls, jint fd) {
+    (void)cls;
+    struct input_id id;
+    if (ioctl(fd, EVIOCGID, &id) < 0) return NULL;
+    jint v[4] = { id.bustype, id.vendor, id.product, id.version };
+    jintArray arr = (*env)->NewIntArray(env, 4);
+    (*env)->SetIntArrayRegion(env, arr, 0, 4, v);
+    return arr;
+}
+
+// Các mã nút (type = EV_KEY) hoặc trục (EV_ABS) mà thiết bị có thật
+JNIEXPORT jintArray JNICALL
+Java_com_padmap_Evdev_codes(JNIEnv *env, jclass cls, jint fd, jint type) {
+    (void)cls;
+    int max = type == EV_KEY ? KEY_CNT : ABS_CNT;
+    unsigned long bits[NLONGS(KEY_CNT)];
+    memset(bits, 0, sizeof bits);
+    if (ioctl(fd, EVIOCGBIT(type, sizeof bits), bits) < 0) return NULL;
+    jint out[KEY_CNT];
+    int n = 0;
+    for (int i = 0; i < max; i++) if (test_bit(bits, i)) out[n++] = i;
+    jintArray arr = (*env)->NewIntArray(env, n);
+    (*env)->SetIntArrayRegion(env, arr, 0, n, out);
+    return arr;
 }
 
 JNIEXPORT void JNICALL

@@ -159,7 +159,14 @@ class MainActivity : Activity() {
         when (i.getStringExtra("act")) {
             "shizuku" -> { showTab(0, false); connectShizuku() }
             "kill" -> { showTab(0, false); killService() }
-            "play" -> { showTab(0, false); val id = ConfigStore.activeId(this); GameApps.pkgOf(this, id)?.let { play(id, it) } }
+            "play" -> {
+                showTab(0, false)
+                // Lối tắt ngoài màn hình chính ghi rõ trò nào; trò đã xóa thì thôi
+                val want = i.getStringExtra("game"); i.removeExtra("game")
+                val id = if (want == null) ConfigStore.activeId(this) else ConfigStore.games(this).firstOrNull { it.id == want }?.id
+                if (id == null) Toast.makeText(this, "Trò này không còn trong PadMap", Toast.LENGTH_LONG).show()
+                else GameApps.pkgOf(this, id)?.takeIf { GameApps.installed(this, it) }?.let { play(id, it) } ?: startActivity(Intent(this, GameActivity::class.java).putExtra("id", id))
+            }
         }
         i.removeExtra("act")
     }
@@ -335,7 +342,7 @@ class MainActivity : Activity() {
             onHold = { id -> ConfigStore.games(this@MainActivity).firstOrNull { it.id == id }?.let { gameMenu(it.id, it.name) } }
         }
         body.addView(gamesBox)
-        body.addView(Ui.text(this, "Giữ thẻ rồi kéo để đổi chỗ, giữ yên để đổi tên hoặc xóa", 13f, Ui.MUTED).apply {
+        body.addView(Ui.text(this, "Giữ thẻ một lúc để đổi tên hoặc xóa, giữ rồi kéo để đổi chỗ", 13f, Ui.MUTED).apply {
             gravity = Gravity.CENTER; setPadding(Ui.dp(context, 24f), Ui.dp(context, 18f), Ui.dp(context, 24f), 0)
         })
         return body
@@ -369,8 +376,8 @@ class MainActivity : Activity() {
         Coach.Step("c:navset", "Cài đặt", "Kích hoạt lại, bấm thử tay cầm, giao diện, sao lưu, hướng dẫn, hỗ trợ."),
     )
 
-    /** Giữ yên thẻ trò chơi rồi thả: đổi tên, xóa (eFootball gốc thì ẩn). Kéo thẻ để đổi chỗ. */
-    private fun gameMenu(id: String, name: String) {
+    /** Giữ thẻ trò chơi: đổi tên, xóa (eFootball gốc thì ẩn), đưa lối tắt ra màn hình chính. Trả về hàm đóng menu. */
+    private fun gameMenu(id: String, name: String): (() -> Unit)? {
         val ids = ConfigStore.games(this).map { it.id }
         val acts = ArrayList<Pair<String, () -> Unit>>()
         if (id != ConfigStore.EFOOTBALL) {
@@ -390,10 +397,12 @@ class MainActivity : Activity() {
                 .setPositiveButton("Ẩn") { _, _ -> ConfigStore.setEfbHidden(this, true); thread { Bridge.reload(this) }; renderGames(); refresh(null) }
                 .setNegativeButton("Thôi", null).show()
         }
-        if (acts.isEmpty()) { Toast.makeText(this, "Kéo thẻ để đổi chỗ", Toast.LENGTH_SHORT).show(); return }
-        Dlg(this).setTitle(name).setItems(acts.map { it.first }, acts.map { when (it.first) { "Xóa" -> R.drawable.ic_trash; "Đổi tên" -> R.drawable.ic_edit; else -> R.drawable.ic_eye_off } }.toIntArray()) { _, w ->
+        if (Shortcuts.canPin(this)) acts.add(0, "Đưa ra màn hình chính" to { Shortcuts.pin(this, id) })
+        if (acts.isEmpty()) { Toast.makeText(this, "Kéo thẻ để đổi chỗ", Toast.LENGTH_SHORT).show(); return null }
+        val d = Dlg(this).setTitle(name).setItems(acts.map { it.first }, acts.map { when (it.first) { "Xóa" -> R.drawable.ic_trash; "Đổi tên" -> R.drawable.ic_edit; "Đưa ra màn hình chính" -> R.drawable.ic_home_add; else -> R.drawable.ic_eye_off } }.toIntArray()) { _, w ->
             acts[w].second(); renderGames()
         }.show()
+        return { d.dismiss() }
     }
 
     /** ▶ Chơi: dùng bộ phím của trò này, bật map phím rồi mở thẳng game. */
@@ -458,6 +467,7 @@ class MainActivity : Activity() {
         val s = svc
         if (s != null && s !== lastEnsured) { lastEnsured = s; AutoMap.ensure(this) }
         val pad = pad(); val has = pad != null
+        PadLabel.refresh(this)
         val run = s != null && Bridge.running
         diagBtn.visibility = if (s == null && !busy && Starter.lastDiag != null) View.VISIBLE else View.GONE
         wifiBtn.visibility = if (s == null && !busy && lastResult == Starter.NEED_WIRELESS) View.VISIBLE else View.GONE
@@ -467,7 +477,7 @@ class MainActivity : Activity() {
             when { busy -> "Đang kích hoạt…"; s == null -> "Chưa kích hoạt"; run && !has -> "Đang chờ tay cầm"; run -> "Đang chạy"; else -> "Sẵn sàng" },
             friendly(msg),
             if (s != null) "Đã kích hoạt" else "Chưa kích hoạt", s != null,
-            pad?.name ?: "Chưa có tay cầm", has,
+            pad?.let { it.name + (PadLabel.battery(it)?.let { b -> "  $b%" } ?: "") } ?: "Chưa có tay cầm", has,
             when { busy -> "Chờ vài giây"; s == null -> "Kích hoạt"; run -> "Dừng"; else -> "Bắt đầu" },
             when { s == null -> R.drawable.ic_bolt; run -> R.drawable.ic_stop; else -> R.drawable.ic_play }, busy)
     }
@@ -484,7 +494,7 @@ class MainActivity : Activity() {
     private fun onMain() {
         when {
             svc == null -> activate(thenStart = true)
-            Bridge.running -> { Bridge.running = false; call { it.stop(); "Đã dừng." } }
+            Bridge.running -> { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." } }
             else -> run()
         }
     }
@@ -579,6 +589,8 @@ class MainActivity : Activity() {
         AutoMap.ensure(this)
         renderGames()
         if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
+        else if (!Crash.ask(this)) News.auto(this)
+        thread { Shortcuts.update(this) }
         Updater.check(this) { tag, url -> showUpdate(tag, url) }
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(padWatch, ui)
         aiState()

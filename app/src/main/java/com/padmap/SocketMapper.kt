@@ -30,6 +30,7 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
                         val v = inp.readBoolean(); val x = inp.readFloat(); val y = inp.readFloat()
                         try { cb?.onCursor(v, x, y) } catch (_: Throwable) {}
                     }
+                    2 -> { val id = Wire.readStr(inp); val name = Wire.readStr(inp); try { cb?.onLayout(id, name) } catch (_: Throwable) {} }
                     else -> throw IOException("bad frame")
                 }
             }

@@ -148,6 +148,7 @@ object ConfigStore {
         c.put("mode", layout); c.put("origin", origin)
         c.optString("at").takeIf { it.isNotEmpty() }?.let { c.put("at", copyKey(j, it, layout, false)) }
         c.optString("to").takeIf { it.isNotEmpty() }?.let { c.put("to", copyKey(j, it, layout, false)) }
+        c.optJSONArray("seq")?.let { q -> c.put("seq", JSONArray((0 until q.length()).map { copyKey(j, q.getString(it), layout, false) })) }
         return c
     }
 
@@ -216,6 +217,7 @@ object ConfigStore {
         val (w, h) = screen(c)
         j.put("screenW", w); j.put("screenH", h)
         j.put("pos", fitPos(c, j))
+        j.put("padCal", PadCal.all(c))
         return j.toString()
     }
 
@@ -345,11 +347,8 @@ object ConfigStore {
     /** Tên hiển thị của một nút / tổ hợp, vd "rb+a" -> "RB + A". */
     fun pretty(combo: String): String = combo.split("+").joinToString(" + ") { prettyKey(it.trim()) }
 
-    fun prettyKey(k: String): String = when (k) {
-        "dup" -> "D-pad ↑"; "ddown" -> "D-pad ↓"; "dleft" -> "D-pad ←"; "dright" -> "D-pad →"
-        "select" -> "Select"; "start" -> "Start"
-        else -> k.uppercase()
-    }
+    /** Theo ký hiệu của tay cầm đang dùng (Xbox, PlayStation, Nintendo). */
+    fun prettyKey(k: String): String = PadLabel.of(k)
 }
 
 /** Kết nối tới service điều khiển (dùng chung giữa các màn hình trong app). */

@@ -53,7 +53,53 @@ class MapperService() : IMapperService.Stub() {
 
     private val autoPlay by lazy { AutoPlay(injector) { log(it) } }
     init { Thread { try { Thread.sleep(3000); autoPlay.restoreBright() } catch (_: Throwable) {} }.start() } // trả độ sáng nếu lần trước bị tắt giữa chừng
-    override fun auto(cmd: String): String = try { autoPlay.handle(cmd) } catch (e: Throwable) { "Lỗi: $e" }
+    override fun auto(cmd: String): String = try {
+        when {
+            cmd == "pad" -> padInfo()
+            cmd.startsWith("padwait") -> padWait(cmd.substringAfter(' ', "6000").toLongOrNull() ?: 6000)
+            else -> autoPlay.handle(cmd)
+        }
+    } catch (e: Throwable) { "Lỗi: $e" }
+
+    private fun findPad(want: String): List<String>? {
+        val pads = Evdev.listDevices().lines().map { it.split("|") }.filter { it.size >= 3 && it[2] == "1" }
+        return pads.firstOrNull { it[1].contains(want, ignoreCase = true) } ?: pads.firstOrNull()
+    }
+
+    /** Hồ sơ tay cầm đang cắm (JSON), "" nếu chưa có tay cầm. */
+    private fun padInfo(): String {
+        val d = findPad("GameSir") ?: return ""
+        val f = Evdev.open(d[0]); if (f < 0) return ""
+        return try { PadProfile.read(f, d[0], d[1])?.toJson()?.toString() ?: "" } finally { Evdev.close(f) }
+    }
+
+    /** Dạy lại nút: chờ người dùng bấm một nút hoặc đẩy một trục. Trả "key 304", "abs 9 +", hoặc "" nếu hết giờ. */
+    private fun padWait(ms: Long): String {
+        val d = findPad("GameSir") ?: return ""
+        val f = Evdev.open(d[0]); if (f < 0) return ""
+        try {
+            val rest = HashMap<Int, IntArray>()
+            for (c in Evdev.codes(f, Evdev.EV_ABS) ?: IntArray(0)) Evdev.absInfo(f, c)?.let { rest[c] = it }
+            val buf = IntArray(64 * 3); val end = android.os.SystemClock.uptimeMillis() + ms.coerceAtMost(7000)
+            var best: String? = null; var bestAt = 0L
+            while (android.os.SystemClock.uptimeMillis() < end) {
+                val n = Evdev.read(f, buf, 60)
+                if (n < 0) break
+                for (i in 0 until n) {
+                    val c = buf[i * 3 + 1]; val v = buf[i * 3 + 2]
+                    when (buf[i * 3]) {
+                        // Cò gửi cả nút lẫn trục: chờ thêm chút, có trục thì lấy trục
+                        Evdev.EV_KEY -> if (v == 1 && best == null) { best = "key $c"; bestAt = android.os.SystemClock.uptimeMillis() }
+                        Evdev.EV_ABS -> { val r = rest[c] ?: continue; val span = (r[1] - r[0]).toFloat(); if (span <= 0) continue
+                            val hat = c in 16..23; val moved = (v - r[3]) / span
+                            if (kotlin.math.abs(moved) > if (hat) .3f else .42f) return "abs $c " + if (moved > 0) "+" else "-" }
+                    }
+                }
+                if (best != null && android.os.SystemClock.uptimeMillis() - bestAt > 220) return best
+            }
+            return best ?: ""
+        } finally { Evdev.close(f) }
+    }
     private var hidPad = false
 
     override fun status(): String = when { running -> "running"; wanted -> "waiting"; else -> "stopped" }
@@ -107,6 +153,10 @@ class MapperService() : IMapperService.Stub() {
             if (g < 0) log("Cảnh báo: không grab được tay cầm (errno ${-g})")
         }
 
+        // Mã nút thật của đúng tay cầm này (Xbox, PlayStation, Nintendo, 8BitDo… mỗi hãng một kiểu)
+        val prof = try { PadProfile.read(fd, dev[0], dev[1]) } catch (e: Throwable) { log("Không đọc được bảng phím: $e"); null }
+        prof?.let { cfg.usePad(it) }
+
         stickCodes = cfg.axisCodes.filterValues { it in setOf("lx", "ly", "rx", "ry") }.keys
         val abs = HashMap<Int, IntArray>()
         for (code in cfg.axisCodes.keys) Evdev.absInfo(fd, code)?.let { abs[code] = it }
@@ -119,11 +169,15 @@ class MapperService() : IMapperService.Stub() {
             Mapper(cfg, injector, Handler(hthread.looper), abs, onCursor = { visible, x, y ->
                 val cb = callback
                 if (cb != null) try { cb.onCursor(visible, x, y) } catch (_: Throwable) { callback = null }
-            }, log = { log(it) })
+            }, log = { log(it) }, onLayout = { id, name ->
+                val cb = callback
+                if (cb != null) try { cb.onLayout(id, name) } catch (_: Throwable) {}
+            })
         } catch (e: Throwable) {
             stopInternal(); return "Lỗi khởi tạo: $e"
         }
         mapper = m
+        handler.post { m.announce() }
 
         running = true
         val myFd = fd
@@ -151,7 +205,7 @@ class MapperService() : IMapperService.Stub() {
         }
 
         val axes = abs.entries.joinToString { "${cfg.axisCodes[it.key]}=${it.key}[${it.value[0]}..${it.value[1]}]" }
-        return "PadMap ${BuildConfig.VERSION_NAME} đang chạy: ${dev[1]} (${dev[0]})\nTrục: $axes\nMàn hình: ${cfg.screenW.toInt()}x${cfg.screenH.toInt()}"
+        return "PadMap ${BuildConfig.VERSION_NAME} đang chạy: ${dev[1]} (${dev[0]})\nBảng phím: ${prof?.let { it.layout.substringAfterLast('/').ifEmpty { "tự đoán" } + " (" + it.key + ")" } ?: "mặc định"}\nTrục: $axes\nMàn hình: ${cfg.screenW.toInt()}x${cfg.screenH.toInt()}"
     }
 
     private fun logRaw(t: Int, c: Int, v: Int, abs: Map<Int, IntArray>) {

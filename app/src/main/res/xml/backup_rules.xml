@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sao lưu Google giữ bộ phím và cài đặt; khóa ghép nối của máy này thì không mang sang máy khác -->
+<full-backup-content>
+    <exclude domain="file" path="adb.key" />
+    <exclude domain="file" path="adb.crt" />
+    <exclude domain="file" path="crash.txt" />
+</full-backup-content>

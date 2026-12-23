@@ -95,7 +95,7 @@ class BindingsActivity : Activity() {
     private fun coachSteps() = listOf(
         Coach.Step("c:dpad", "Layout theo D‑pad", "Mỗi hướng D‑pad là một bộ nút riêng (layout), vd ↑ Đá thường, → Phạt góc, ↓ Penalty. Trong game bấm D‑pad để đổi.\n• Chạm ô để xem nút của layout đó.\n• Chạm lần nữa hoặc giữ: Đổi tên, Đổi hướng (đổi chỗ với layout khác), Sao chép sang hướng khác, Xóa.\n• Ô \"+ Tạo\": tạo layout mới, sao chép từ layout có sẵn hoặc mới tinh."),
         Coach.Step("c:acts", "Thao tác và nút", "Mỗi dòng là một thao tác (chạm, vuốt lên/xuống/trái/phải…). Bấm vào để:\n• Gán nút: bấm thật trên tay cầm. Giữ nút phụ (RB, LB…) rồi bấm nút chính để gán tổ hợp như RB + A.\n• Một thao tác gán được nhiều tổ hợp (\"A hoặc LB\").\n• Áp dụng thay đổi cho cả layout khác có cùng nút."),
-        Coach.Step("c:add", "Thêm thao tác", "Tạo nút mới cho game: chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, hoặc nhấn giữ. Sau đó bấm \"Đặt nút\" ở trang trò chơi để đặt chỗ chạm trên game."),
+        Coach.Step("c:add", "Thêm thao tác", "Tạo nút mới cho game: chạm, giữ, vuốt, hoặc macro (bấm một nút, tay cầm tự bấm cả chuỗi). Sau đó bấm \"Đặt nút\" ở trang trò chơi để đặt chỗ chạm trên game."),
         Coach.Step("c:reset", "Mặc định", "Đưa toàn bộ nút về như ban đầu (có hỏi lại trước khi làm)."),
     )
 
@@ -210,8 +210,10 @@ class BindingsActivity : Activity() {
             "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ rồi gạt cần phải để ngắm"; "look" -> "Gạt cần phải để xoay góc nhìn"; else -> ""
         }
         val out = ArrayList<String>()
+        if (a.optString("dir") == "macro") return Macros.describe(a)
         if (a.optString("id") == "dash") out.add("Giữ nút là giữ tay ở nút chạy")
         else if (kind.isNotEmpty() && !title.contains(kind, true)) out.add(kind)
+        Press.summary(a).takeIf { it.isNotEmpty() }?.let { out.add(it.replaceFirstChar { ch -> ch.lowercase() }) }
         if (a.optString("dir") !in setOf("aim", "look") && (a.has("dist") || a.has("timeMs"))) out.add("độ nhạy riêng")
         if (a.optString("mode", "all") == "all" && ConfigStore.layoutList(cfg).size > 1) out.add("mọi layout")
         return out.joinToString(" · ").replaceFirstChar { it.uppercase() }
@@ -237,12 +239,13 @@ class BindingsActivity : Activity() {
         val combos = ConfigStore.combos(a)
         if (a.optString("dir") == "look") right.addView(Ui.chip(context, "Cần phải"))
         else if (combos.isEmpty()) right.addView(Ui.chip(context, "Gán nút", dashed = true))
-        else combos.forEachIndexed { i, c ->
-            if (i > 0) right.addView(Ui.text(context, " / ", 13f, Ui.MUTED))
-            right.addView(Ui.chip(context, ConfigStore.pretty(c)))
+        else {
+            // Nhiều hơn hai tổ hợp thì chỉ hiện hai cái đầu, bấm vào dòng là thấy đủ
+            combos.take(2).forEachIndexed { i, c -> right.addView(ComboView(context, c, 29f), Ui.lp(w = WRAP_CONTENT).apply { if (i > 0) marginStart = Ui.dp(context, 10f) }) }
+            if (combos.size > 2) right.addView(Ui.text(context, "+${combos.size - 2}", 13f, Ui.MUTED, true).apply { setPadding(Ui.dp(context, 6f), 0, 0, 0) })
         }
         addView(right, Ui.lp(w = WRAP_CONTENT))
-        setOnClickListener { edit(a) }
+        setOnClickListener { if (a.optString("dir") == "macro") openMacro(a) else edit(a) }
     }
 
     private fun infoRow(k: String, v: String) = LinearLayout(this).apply {
@@ -304,7 +307,7 @@ class BindingsActivity : Activity() {
             for (c in combos) {
                 comboBox.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    addView(Ui.chip(context, ConfigStore.pretty(c)).apply { textSize = 15f; setPadding(Ui.dp(context, 16f), Ui.dp(context, 9f), Ui.dp(context, 16f), Ui.dp(context, 9f)) }, Ui.lp(w = WRAP_CONTENT))
+                    addView(ComboView(context, c, 38f), Ui.lp(w = WRAP_CONTENT))
                     addView(LinearLayout(context), Ui.lp(w = 0, weight = 1f))
                     addView(Ui.iconButton(context, R.drawable.ic_x, "Bỏ ${ConfigStore.pretty(c)}", Ui.MUTED, pad = 13f) {}.apply {
                         setOnClickListener { ConfigStore.setCombos(a, ConfigStore.combos(a) - c); save(); refreshCombos() }
@@ -318,6 +321,11 @@ class BindingsActivity : Activity() {
         }, Ui.lp(h = Ui.dp(this, 50f), top = Ui.dp(this, 8f)))
         box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 13f, Ui.MUTED)
             .apply { setPadding(0, Ui.dp(context, 8f), 0, 0) })
+
+        if (Press.can(a)) {
+            box.addView(label("Kiểu bấm"))
+            box.addView(Press.section(this, cfg, a) {})
+        }
 
         if (a.optString("id") != "dash" && a.optString("dir") !in setOf("aim", "look") && (custom || a.optString("dir", "tap") != "tap")) {
             box.addView(label("Độ nhạy riêng"))
@@ -348,7 +356,8 @@ class BindingsActivity : Activity() {
                     x.put("name", a.optString("name"))
                     for (c in ConfigStore.combos(a)) ConfigStore.comboOwner(cfg, x, c)?.takeIf { it !== a }?.let { o -> ConfigStore.setCombos(o, ConfigStore.combos(o) - c) }
                     ConfigStore.setCombos(x, ConfigStore.combos(a))
-                    for (k in listOf("dist", "timeMs")) if (a.has(k)) x.put(k, a.get(k)) else x.remove(k)
+                    for (k in listOf("dist", "timeMs") + Press.KEYS) if (a.has(k)) x.put(k, a.get(k)) else x.remove(k)
+                    if (a.optString("press") == "seq") Press.setSpots(cfg, x, (a.optJSONArray("seq")?.length() ?: 1) + 1)
                     if (custom) x.put("dir", a.optString("dir"))
                 }
                 save(); render()
@@ -415,12 +424,30 @@ class BindingsActivity : Activity() {
         for (i in acts.length() - 1 downTo 0) if (acts.getJSONObject(i) === a) acts.remove(i)
         // Chỉ xóa điểm khi không còn thao tác nào khác dùng nó (một điểm có thể có nhiều hướng)
         val used = (0 until acts.length()).map { acts.getJSONObject(it) }.flatMap { listOf(it.optString("at"), it.optString("to")) }.toSet()
+        Press.set(cfg, a, "") // bỏ luôn các chỗ chạm lần lượt
         cfg.optJSONObject("pos")?.let { pos -> a.optString("at").takeIf { it.startsWith("c") && it !in used }?.let { pos.remove(it) }
             a.optString("to").takeIf { it.startsWith("c") && it !in used }?.let { pos.remove(it) } }
         save(); render()
     }
 
     private fun addCustom() {
+        Dlg(this).setTitle("Thêm thao tác")
+            .setItems(listOf("Nút chạm, giữ hoặc vuốt", "Macro: tự bấm cả chuỗi nút"), intArrayOf(R.drawable.ic_touch, R.drawable.ic_macro)) { _, w ->
+                if (w == 0) addTouch() else {
+                    val n = ConfigStore.actions(cfg).let { q -> (0 until q.length()).count { q.getJSONObject(it).optString("dir") == "macro" } } + 1
+                    val a = JSONObject().put("id", "m" + System.currentTimeMillis().toString(36)).put("name", "Macro $n").put("group", "Macro").put("custom", true)
+                        .put("mode", showLayout ?: "all").put("dir", "macro").put("combos", org.json.JSONArray()).put("steps", org.json.JSONArray()).put("repeat", "once")
+                    ConfigStore.actions(cfg).put(a); save(); openMacro(a)
+                }
+            }.show()
+    }
+
+    private fun openMacro(a: JSONObject) { save(); startActivity(android.content.Intent(this, MacroActivity::class.java).putExtra("id", a.optString("id"))) }
+
+    /** Quay lại từ màn macro: nạp lại vì màn đó tự lưu. */
+    override fun onRestart() { super.onRestart(); cfg = ConfigStore.load(this); render() }
+
+    private fun addTouch() {
         val acts = ConfigStore.actions(cfg)
         val n = (0 until acts.length()).count { acts.getJSONObject(it).optBoolean("custom", false) } + 1
         val id = "c" + System.currentTimeMillis().toString(36)
@@ -447,39 +474,7 @@ class BindingsActivity : Activity() {
 
     // ---------- Đọc tay cầm ----------
 
-    /**
-     * Khung chờ bấm tổ hợp. Phải tự đọc tay cầm: nếu dùng hộp thoại thường, Android cho tay cầm
-     * điều khiển hộp thoại (A chọn, B thoát, cần analog di chuyển) và app không nhận được nút.
-     */
-    private inner class CaptureDialog : android.app.Dialog(this@BindingsActivity) {
-        override fun dispatchKeyEvent(e: KeyEvent): Boolean =
-            if (handleKey(e)) true else super.dispatchKeyEvent(e)
-        override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean =
-            if (handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
-    }
-
-    private var waitDialog: android.app.Dialog? = null
-
-    private fun capture(cb: (String) -> Unit) {
-        val d = CaptureDialog()
-        pad.onCombo = { combo -> waitDialog?.dismiss(); waitDialog = null; cb(combo) }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = Ui.dp(context, 24f); setPadding(p, p, p, p)
-            background = Ui.bg(Ui.CARD, 28f, null, context)
-            addView(android.widget.ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.READY, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(context, 104f), Ui.dp(context, 78f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Ui.dp(context, 14f) })
-            addView(Ui.text(context, "Bấm trên tay cầm", 21f, Ui.TEXT, true).apply { gravity = Gravity.CENTER })
-            addView(Ui.even(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 15f, Ui.MUTED))
-                .apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 18f)) })
-            addView(Ui.button(context, "Hủy") { d.dismiss() })
-        }
-        d.setContentView(box)
-        d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        d.setOnDismissListener { pad.onCombo = null; waitDialog = null }
-        waitDialog = d
-        d.show()
-        d.window?.setLayout(minOf(resources.displayMetrics.widthPixels - Ui.dp(this, 56f), Ui.dp(this, 340f)), -2)
-    }
+    private fun capture(cb: (String) -> Unit) = PadAsk(this, cb = cb).ask()
 
     private fun handleKey(e: KeyEvent) = pad.handleKey(e)
     private fun handleMotion(e: MotionEvent) = pad.handleMotion(e)

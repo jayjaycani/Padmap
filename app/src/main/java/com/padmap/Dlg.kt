@@ -144,15 +144,21 @@ class Dlg(private val c: Context) : DialogInterface {
             w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or (if (Ui.light) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         }
+        shows++
+        val carry = carryDim
+        onNext?.let { f -> root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean { root.viewTreeObserver.removeOnPreDrawListener(this); root.post { f() }; return true }
+        }) }
+        onNext = null
         d.show()
         if (own is EditText) { own.requestFocus(); own.setSelection(own.text.length); if (own.text.isNotEmpty()) own.selectAll() }
         showF?.invoke()
         if (animOn) {
-            root.background.alpha = 0; sheet.visibility = View.INVISIBLE
+            root.background.alpha = if (carry) 150 else 0; sheet.visibility = View.INVISIBLE
             sheet.post {
                 sheet.translationY = sheet.height.toFloat(); sheet.visibility = View.VISIBLE
                 sheet.animate().translationY(0f).setDuration(260).setInterpolator(DecelerateInterpolator(2f)).start()
-                ValueAnimator.ofInt(0, 150).apply { duration = 220; addUpdateListener { root.background.alpha = it.animatedValue as Int }; start() }
+                if (!carry) ValueAnimator.ofInt(0, 150).apply { duration = 220; addUpdateListener { root.background.alpha = it.animatedValue as Int }; start() }
             }
         }
         return this
@@ -202,8 +208,22 @@ class Dlg(private val c: Context) : DialogInterface {
         if (closing) return
         closing = true
         if (!::d.isInitialized) { then?.invoke(); return }
-        val end = { try { d.dismiss() } catch (_: Throwable) {}; then?.invoke(); Unit }
-        if (!animOn || !sheet.isAttachedToWindow) { end(); return }
+        val gone = { try { d.dismiss() } catch (_: Throwable) {} }
+        if (!animOn || !sheet.isAttachedToWindow) { gone(); then?.invoke(); return }
+        if (then != null) {
+            // Có việc tiếp theo: trượt tờ xuống, giữ nền tối. Việc đó mở tờ mới thì giao nền cho nó (không nháy sáng), không thì mờ dần đi
+            sheet.animate().translationY(sheet.height.toFloat()).setDuration(150).withEndAction {
+                val n = shows; carryDim = true; onNext = { gone() }
+                try { then() } finally { carryDim = false; onNext = null }
+                val act = c as? android.app.Activity
+                if (shows == n) { if (act != null && (act.isFinishing || act.isDestroyed)) gone() else ValueAnimator.ofInt(root.background.alpha, 0).apply { duration = 110
+                    addUpdateListener { root.background.alpha = it.animatedValue as Int }
+                    addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { gone() } }); start() } }
+                else root.postDelayed({ gone() }, 250) // phòng khi tờ mới không vẽ được
+            }.start()
+            return
+        }
+        val end = gone
         ValueAnimator.ofInt(root.background.alpha, 0).apply { duration = 150; addUpdateListener { root.background.alpha = it.animatedValue as Int }; start() }
         sheet.animate().translationY(sheet.height.toFloat()).setDuration(170).withEndAction { end() }.start()
     }
@@ -229,6 +249,10 @@ class Dlg(private val c: Context) : DialogInterface {
     override fun dismiss() = close(null)
 
     companion object {
+        /** Đếm số tờ đã mở, để biết một việc có mở tờ mới không. */
+        private var shows = 0
+        private var carryDim = false
+        private var onNext: (() -> Unit)? = null
         const val BUTTON_POSITIVE = AlertDialog.BUTTON_POSITIVE
         /** Đoạn chữ trong tờ, đúng lề. */
         fun note(c: Context, s: String): TextView = Ui.text(c, s, 14f, Ui.MUTED).apply { setPadding(Ui.dp(c, 22f), 0, Ui.dp(c, 22f), Ui.dp(c, 10f)) }

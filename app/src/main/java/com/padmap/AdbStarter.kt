@@ -57,7 +57,8 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
         }
 
         /** Đã từng ghép nối thành công trên máy này chưa. */
-        fun paired(ctx: Context) = ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("adbPaired", false)
+        fun paired(ctx: Context) = ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("adbPaired", false) &&
+            File(ctx.filesDir, "adb.key").exists() // cài đặt khôi phục từ máy cũ thì chưa có khóa của máy này
 
         fun setPaired(ctx: Context) =
             ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).edit().putBoolean("adbPaired", true).apply()

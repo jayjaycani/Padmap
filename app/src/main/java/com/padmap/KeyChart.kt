@@ -1,0 +1,177 @@
+package com.padmap
+
+import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.view.View
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import kotlin.concurrent.thread
+
+/** Bảng phím: nút nào làm gì trong từng layout. Dùng cho màn xem, bảng xem nhanh trong game và ảnh gửi bạn bè. */
+object KeyChart {
+    class Item(val combo: String, val what: String)
+    private val ORDER = listOf("a", "b", "x", "y", "lb", "rb", "lt", "rt", "l3", "r3", "select", "start", "c", "z", "dup", "dright", "ddown", "dleft")
+
+    /** "Chuyền · Vuốt lên" thành "Chuyền ↑" cho gọn. */
+    fun short(a: JSONObject): String {
+        var n = a.optString("name", "?").substringBefore(" (")
+        for ((k, v) in listOf(" · Chạm / giữ" to "", " · Chạm" to "", " · Vuốt lên" to " ↑", " · Vuốt xuống" to " ↓", " · Vuốt trái" to " ←", " · Vuốt phải" to " →")) n = n.replace(k, v)
+        return n.replace(" · ", " ")
+    }
+
+    private fun rank(k: String) = ORDER.indexOf(k).let { if (it < 0) 99 else it }
+
+    /** Mọi nút đang có việc trong layout: nút đơn trước, tổ hợp sau. */
+    fun items(c: Context, cfg: JSONObject, layout: String?): Triple<List<Item>, List<Item>, List<String>> {
+        val acts = ConfigStore.actions(cfg).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.filter { val m = it.optString("mode", "all"); m == "all" || layout == null || m == layout }
+        val one = ArrayList<Item>(); val two = ArrayList<Item>()
+        val efb = ConfigStore.isEfootball(c)
+        one += Item("ls:", "Di chuyển")
+        val look = acts.firstOrNull { it.optString("dir") == "look" }
+        when {
+            look != null -> one += Item("rs:", "Xoay camera")
+            efb && layout == "corner" -> one += Item("rs:", "Kéo hướng đá phạt góc")
+            efb && layout == "penalty" -> one += Item("rs:", "Kéo rồi buông để sút pen")
+            efb -> one += Item("rs:", "Skill, giữ là kéo từ Dash")
+        }
+        for (a in acts) for (k in ConfigStore.combos(a)) (if ('+' in k) two else one) += Item(k, short(a) + (Press.summary(a).let { if (it.isEmpty()) "" else " (" + it.replaceFirstChar { ch -> ch.lowercase() } + ")" }))
+        val lays = ConfigStore.layoutList(cfg)
+        if (lays.size > 1) for (l in lays) l.optString("key").takeIf { it.isNotEmpty() }?.let { one += Item(it, "Sang " + l.optString("name")) }
+        ConfigStore.mouseKey(cfg).takeIf { it.isNotEmpty() }?.let { one += Item(it, "Bật chuột ảo") }
+        val used = (one + two).flatMap { it.combo.split("+") }.toSet()
+        val free = ORDER.filter { it !in used && it != "c" && it != "z" && !(cfg.optBoolean("dpadJoy") && it.startsWith("d")) }
+        return Triple(one.sortedBy { if (it.combo.contains(':')) -1 else rank(it.combo) }, two.sortedBy { rank(it.combo.substringBefore('+')) * 100 + rank(it.combo.substringAfter('+')) }, free)
+    }
+
+    private fun cell(c: Context, i: Item, h: Float, size: Float, minIcon: Float): View = LinearLayout(c).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.dp(c, 6f), Ui.dp(c, 8f), Ui.dp(c, 6f))
+        val icon = ComboView(c, i.combo, h)
+        addView(LinearLayout(c).apply { minimumWidth = Ui.dp(c, minIcon); addView(icon) }, LinearLayout.LayoutParams(-2, -2))
+        addView(Ui.text(c, i.what, size, Ui.TEXT, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Ui.dp(c, 10f), 0, 0, 0); setLineSpacing(0f, 1.02f) }, Ui.lp(w = 0, weight = 1f))
+    }
+
+    private fun grid(c: Context, list: List<Item>, cols: Int, h: Float, size: Float, minIcon: Float) = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        for (line in list.chunked(cols)) addView(LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (k in 0 until cols) addView(line.getOrNull(k)?.let { cell(c, it, h, size, minIcon) } ?: View(c), LinearLayout.LayoutParams(0, -2, 1f))
+        })
+    }
+
+    /** Bảng của một layout. [cols] cột cho nút đơn; tổ hợp dài hơn nên ít cột hơn. */
+    fun view(c: Context, cfg: JSONObject, layout: String?, cols: Int, small: Boolean = false): LinearLayout = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        val (one, two, free) = items(c, cfg, layout)
+        val h = if (small) 25f else 31f; val sz = if (small) 13f else 14.5f
+        if (one.size <= 1 && two.isEmpty()) { addView(Ui.text(c, "Chưa gán nút nào", 15f, Ui.MUTED)); return@apply }
+        addView(grid(c, one, cols, h, sz, h * 1.35f))
+        if (two.isNotEmpty()) {
+            addView(View(c).apply { setBackgroundColor(Ui.LINE) }, LinearLayout.LayoutParams(-1, maxOf(1, Ui.dp(c, 1f))).apply { topMargin = Ui.dp(c, 8f); bottomMargin = Ui.dp(c, 8f) })
+            addView(grid(c, two, if (small) maxOf(2, cols - 1) else maxOf(1, cols), h, sz, 0f))
+        }
+        if (free.isNotEmpty() && !small) addView(Ui.text(c, "Nút còn trống: " + free.joinToString(", ") { ConfigStore.prettyKey(it) }, 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(c, 12f), 0, 0) })
+    }
+
+    /** Vẽ bảng thành ảnh: tên game, từng layout, dòng PadMap ở cuối. */
+    fun bitmap(c: Context, cfg: JSONObject, layouts: List<Pair<String?, String>>): Bitmap {
+        val pad = Ui.dp(c, 24f)
+        val box = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG); setPadding(pad, pad, pad, pad) }
+        box.addView(Ui.text(c, ConfigStore.activeGame(c).name, 26f, Ui.TEXT, true))
+        box.addView(Ui.text(c, "Bảng phím tay cầm", 14.5f, Ui.MUTED).apply { setPadding(0, Ui.dp(c, 2f), 0, 0) })
+        for ((id, name) in layouts) {
+            if (layouts.size > 1) box.addView(Ui.text(c, name, 16f, Ui.ACCENT_TEXT, true).apply { setPadding(0, Ui.dp(c, 18f), 0, 0) })
+            box.addView(LinearLayout(c).apply {
+                orientation = LinearLayout.VERTICAL; background = Ui.bg(Ui.CARD, 24f, null, c); val p = Ui.dp(c, 16f); setPadding(p, p, p, p); addView(view(c, cfg, id, 2))
+            }, Ui.lp(top = Ui.dp(c, 12f)))
+        }
+        box.addView(LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.dp(c, 18f), 0, 0)
+            addView(android.widget.ImageView(c).apply { setImageDrawable(Mascot(Mascot.Mood.HAPPY)) }, LinearLayout.LayoutParams(Ui.dp(c, 30f), Ui.dp(c, 30f)))
+            addView(Ui.text(c, "Chơi game cảm ứng bằng tay cầm với PadMap", 13.5f, Ui.MUTED, true).apply { setPadding(Ui.dp(c, 10f), 0, 0, 0) })
+        })
+        val w = Ui.dp(c, 420f)
+        box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        box.layout(0, 0, w, box.measuredHeight)
+        return Bitmap.createBitmap(w, box.measuredHeight.coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { box.draw(Canvas(it)) }
+    }
+
+    fun share(a: Activity, cfg: JSONObject, layouts: List<Pair<String?, String>>) {
+        val bmp = bitmap(a, cfg, layouts)
+        thread {
+            val f = File(a.cacheDir, "share").apply { mkdirs() }.let { File(it, "PadMap-bang-phim.png") }
+            val ok = try { f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (_: Throwable) { false }
+            a.runOnUiThread {
+                if (!ok) { Toast.makeText(a, "Không tạo được ảnh", Toast.LENGTH_SHORT).show(); return@runOnUiThread }
+                val u = ShareProvider.uri(a, f.name)
+                a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri("", u) }, "Gửi bảng phím"))
+            }
+        }
+    }
+}
+
+/** Màn Bảng phím: xem từng layout, gửi ảnh. */
+class KeyChartActivity : Activity() {
+    private lateinit var body: LinearLayout
+    private var layout: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        Ui.applyTheme(this)
+        super.onCreate(savedInstanceState)
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        layout = ConfigStore.layoutList(ConfigStore.load(this)).firstOrNull()?.getString("id")
+        Ui.screen(this, "Bảng phím", body, Ui.footer(this, Ui.button(this, "Sửa nút") { startActivity(Intent(this, BindingsActivity::class.java)) },
+            Ui.button(this, "Gửi ảnh", primary = true) { share() }))
+    }
+
+    override fun onResume() { super.onResume(); PadLabel.refresh(this); render() }
+
+    private fun render() {
+        body.removeAllViews()
+        val cfg = ConfigStore.load(this); val lays = ConfigStore.layoutList(cfg)
+        body.addView(Ui.text(this, ConfigStore.activeGame(this).name + ". Trong game: bấm nút tay cầm nổi, chọn Xem bảng phím.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), Ui.dp(context, 14f)) })
+        if (lays.size > 1) body.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(Ui.choices(context, lays.map { it.optString("name") }, lays.indexOfFirst { it.getString("id") == layout }.coerceAtLeast(0)) { layout = lays[it].getString("id"); render() })
+        }, Ui.lp().apply { bottomMargin = Ui.dp(this@KeyChartActivity, 14f) })
+        val wide = resources.configuration.screenWidthDp >= 560
+        body.addView(Ui.card(this).apply { val p = Ui.dp(context, 16f); setPadding(p, p, p, p); tag = "chart"; addView(KeyChart.view(context, cfg, layout, if (wide) 3 else 2)) })
+    }
+
+    private fun share() {
+        val cfg = ConfigStore.load(this); val lays = ConfigStore.layoutList(cfg)
+        KeyChart.share(this, cfg, if (lays.isEmpty()) listOf(null to "") else lays.map { it.getString("id") to it.optString("name") })
+    }
+}
+
+/** Cho app khác đọc đúng tệp ảnh trong thư mục chia sẻ tạm (chỉ khi được cấp quyền kèm lời gửi). */
+class ShareProvider : ContentProvider() {
+    private fun file(u: Uri) = File(File(context!!.cacheDir, "share"), File(u.lastPathSegment ?: "").name)
+    override fun onCreate() = true
+    override fun getType(uri: Uri) = if (uri.path.orEmpty().endsWith(".png")) "image/png" else "text/plain"
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+    override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
+        val cols = p ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE); val f = file(uri)
+        return MatrixCursor(cols).apply { addRow(cols.map { when (it) { OpenableColumns.DISPLAY_NAME -> f.name; OpenableColumns.SIZE -> f.length(); else -> null } }) }
+    }
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(uri: Uri, values: ContentValues?, s: String?, a: Array<out String>?) = 0
+    companion object { fun uri(c: Context, name: String): Uri = Uri.parse("content://${c.packageName}.share/$name") }
+}

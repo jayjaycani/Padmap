@@ -49,7 +49,18 @@ class PadView(c: Context) : View(c) {
     private fun round(c: Canvas, k: String, x: Float, y: Float, rad: Float, s: String, size: Float) {
         val hit = k in on
         p.shader = null; p.style = Paint.Style.FILL; p.color = if (hit) Ui.ACCENT else key; c.drawCircle(x, y, rad, p)
-        label(c, s, x, y, size, if (hit) Ui.ON_ACCENT else keyText)
+        val col = if (hit) Ui.ON_ACCENT else keyText
+        if (PadLabel.style == PadLabel.PS && k in setOf("a", "b", "x", "y")) KeyArt.shape(c, k, x, y, rad * .36f, rad * .15f, col)
+        else label(c, s, x, y, size, col)
+    }
+
+    /** Nút trên hình ở điểm chạm (px trong view), "ls" / "rs" cho hai cần. */
+    fun keyAt(px: Float, py: Float): String? {
+        val s = height / 276f; val x = (px - (width - 400f * s) / 2) / s; val y = py / s
+        val spots = listOf(Triple("lt", 78f, 12f), Triple("rt", 322f, 12f), Triple("lb", 88f, 48f), Triple("rb", 312f, 48f), Triple("ls", 100f, 118f), Triple("rs", 246f, 172f),
+            Triple("dup", 154f, 149f), Triple("ddown", 154f, 195f), Triple("dleft", 131f, 172f), Triple("dright", 177f, 172f),
+            Triple("y", 300f, 88f), Triple("x", 268f, 118f), Triple("b", 332f, 118f), Triple("a", 300f, 148f), Triple("select", 172f, 108f), Triple("start", 228f, 108f))
+        return spots.map { it.first to Math.hypot((it.second - x).toDouble(), (it.third - y).toDouble()) }.minByOrNull { it.second }?.takeIf { it.second < 36 }?.first
     }
 
     private val idle get() = Ui.CARD2
@@ -69,8 +80,8 @@ class PadView(c: Context) : View(c) {
     override fun onDraw(c: Canvas) {
         val s = height / 276f
         c.save(); c.translate((width - 400f * s) / 2, 0f); c.scale(s, s)
-        pill(c, "lt", 78f, 15f, 84f, 28f, "LT", lt); pill(c, "rt", 322f, 15f, 84f, 28f, "RT", rt)
-        pill(c, "lb", 88f, 47f, 104f, 25f, "LB"); pill(c, "rb", 312f, 47f, 104f, 25f, "RB")
+        pill(c, "lt", 78f, 15f, 84f, 28f, PadLabel.of("lt"), lt); pill(c, "rt", 322f, 15f, 84f, 28f, PadLabel.of("rt"), rt)
+        pill(c, "lb", 88f, 47f, 104f, 25f, PadLabel.of("lb")); pill(c, "rb", 312f, 47f, 104f, 25f, PadLabel.of("rb"))
         c.save(); c.translate(0f, 7f); p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 60f, 0f, 270f, Color.rgb(240, 101, 26), Color.rgb(168, 58, 6), Shader.TileMode.CLAMP); c.drawPath(body, p); c.restore()
         p.shader = LinearGradient(0f, 60f, 0f, 270f, face, Color.rgb(255, 226, 206), Shader.TileMode.CLAMP); c.drawPath(body, p); p.shader = null
@@ -85,9 +96,9 @@ class PadView(c: Context) : View(c) {
         if ("dright" in on) { r.set(dx + a - 3, dy - a, dx + l, dy + a); c.drawRoundRect(r, 7f, 7f, p) }
         for ((k, x, y) in listOf(Triple("dup", dx, dy - 23), Triple("ddown", dx, dy + 23), Triple("dleft", dx - 23, dy), Triple("dright", dx + 23, dy)))
             label(c, when (k) { "dup" -> "↑"; "ddown" -> "↓"; "dleft" -> "←"; else -> "→" }, x, y, 13f, if (k in on) Ui.ON_ACCENT else keyText)
-        round(c, "y", 300f, 88f, 16.5f, "Y", 17f); round(c, "x", 268f, 118f, 16.5f, "X", 17f)
-        round(c, "b", 332f, 118f, 16.5f, "B", 17f); round(c, "a", 300f, 148f, 16.5f, "A", 17f)
-        round(c, "select", 172f, 108f, 11.5f, "SE", 9.5f); round(c, "start", 228f, 108f, 11.5f, "ST", 9.5f)
+        round(c, "y", 300f, 88f, 16.5f, PadLabel.of("y"), 17f); round(c, "x", 268f, 118f, 16.5f, PadLabel.of("x"), 17f)
+        round(c, "b", 332f, 118f, 16.5f, PadLabel.of("b"), 17f); round(c, "a", 300f, 148f, 16.5f, PadLabel.of("a"), 17f)
+        round(c, "select", 172f, 108f, 11.5f, if (PadLabel.style == PadLabel.NINTENDO) "−" else "SE", 9.5f); round(c, "start", 228f, 108f, 11.5f, if (PadLabel.style == PadLabel.NINTENDO) "+" else "ST", 9.5f)
         c.restore()
     }
 }

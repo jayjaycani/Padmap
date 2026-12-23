@@ -26,6 +26,10 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
+        android:name=".PadApp"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/extract_rules"
         android:label="PadMap"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -42,7 +46,15 @@
         </activity>
 
         <activity android:name=".BindingsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".MacroActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".KeyChartActivity" android:exported="false" />
         <activity android:name=".SensitivityActivity" android:exported="false" />
+        <!-- Ô bật nhanh trên thanh cài đặt nhanh -->
+        <service android:name=".PadTile" android:exported="true" android:label="PadMap" android:icon="@drawable/ic_stat"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <provider android:name=".ShareProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

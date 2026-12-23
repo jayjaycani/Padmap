@@ -39,7 +39,7 @@ class OverlayService : Service() {
             .setSmallIcon(R.drawable.ic_stat)
             .addAction(Notification.Action.Builder(null, "Đóng màn chỉnh", close).build())
             .build()
-        Ui.light = Ui.isLight(this) // dịch vụ có thể chạy trước khi mở app (lúc khởi động máy)
+        Ui.light = Ui.isLight(this); PadLabel.refresh(this) // dịch vụ có thể chạy trước khi mở app (lúc khởi động máy)
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
         instance = this
@@ -173,7 +173,7 @@ class OverlayService : Service() {
         mapWatch = false
         autoBubble.hide()
         runCatching { unregisterReceiver(screenOff) }
-        layoutEditor.hideAll()
+        layoutEditor.hideAll(); hud.hideAll()
         instance = null
         cursorView?.let { runCatching { wm.removeView(it) } }
         cursorView = null
@@ -182,6 +182,8 @@ class OverlayService : Service() {
 
     private val wm by lazy { getSystemService(Context.WINDOW_SERVICE) as WindowManager }
     private val autoBubble by lazy { AutoBubble(this) }
+    /** Nhãn nút và tên layout trên game. */
+    val hud by lazy { Hud(android.view.ContextThemeWrapper(this, R.style.PadMap)) }
     private var cursorView: View? = null
     private val size = 56
     private val lp by lazy {
@@ -247,6 +249,7 @@ class OverlayService : Service() {
             override fun onCursor(visible: Boolean, x: Float, y: Float) {
                 main.post { instance?.show(visible, x, y) }
             }
+            override fun onLayout(id: String, name: String) { main.post { instance?.let { if (Settings.canDrawOverlays(it)) it.hud.onLayout(id, name) } } }
         }
     }
 }

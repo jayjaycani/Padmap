@@ -7,10 +7,18 @@ class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mod
                 /** "" = chạm/vuốt; "aim" = giữ nút rồi gạt cần phải để ngắm (smart cast). */
                 val kind: String = "", val radius: Float = 0f,
                 /** Bấm xong thì chuyển sang layout này (vd Lên xe -> Lái xe). */
-                val switchTo: String = "")
+                val switchTo: String = "",
+                /** Kiểu bấm: "" theo tay, "turbo", "toggle", "multi", "seq", "macro" (xem [Press]). */
+                val press: String = "", val rate: Float = 10f, val count: Int = 2, val gapMs: Long = 90,
+                /** Các chỗ chạm lần lượt (kiểu "seq"), gồm cả chỗ đầu. */
+                val spots: List<FloatArray> = emptyList(),
+                val steps: List<MacroStep> = emptyList(), val repeat: String = "once")
+
+/** Một bước của macro: bấm [k] (nút, tổ hợp hoặc hướng cần như "rs:right"), giữ [hold] ms, bước sau bắt đầu sau [next] ms. */
+class MacroStep(val k: String, val hold: Long, val next: Long)
 
 /** Vùng xoay camera bằng cần phải: ngón ảo kéo liên tục từ [at], ra quá [range] thì đặt lại tay. */
-class LookDef(val at: FloatArray, val mode: String, val range: Float, val speed: Float)
+class LookDef(val at: FloatArray, val mode: String, val range: Float, val speed: Float, val speedY: Float = speed)
 
 /** Một tổ hợp nút -> thao tác. mod = nút giữ kèm (RB, LB, LT…), null nếu bấm riêng. */
 data class Binding(val button: String, val mod: String?, val action: ActionDef)
@@ -29,11 +37,23 @@ class Config(json: String) {
     val deviceName: String = raw.optString("deviceName", "GameSir")
     val grab = raw.optBoolean("grab", true)
 
-    val buttonCodes: Map<Int, String> = raw.getJSONObject("buttons").let { o ->
+    /** Mã nút và trục của tay cầm. Mặc định theo cấu hình, có hồ sơ tay cầm thật thì dùng hồ sơ ([usePad]). */
+    var buttonCodes: Map<Int, String> = raw.getJSONObject("buttons").let { o ->
         o.keys().asSequence().associateBy({ o.getInt(it) }, { it })
     }
-    val axisCodes: Map<Int, String> = raw.getJSONObject("axes").let { o ->
+        private set
+    var axisCodes: Map<Int, String> = raw.getJSONObject("axes").let { o ->
         o.keys().asSequence().associateBy({ o.getInt(it) }, { it })
+    }
+        private set
+    var flippedAxes: Set<Int> = emptySet(); private set
+
+    /** Dùng mã thật của tay cầm đang cắm (sau khi áp phần người dùng tự dạy lại). */
+    fun usePad(p0: PadProfile) {
+        val p = p0.with(raw.optJSONObject("padCal")?.optJSONObject(p0.key))
+        // Hồ sơ thiếu nút chính hoặc cần trái thì không đáng tin, giữ mã mặc định
+        if (listOf("a", "b", "x", "y").count { it in p.buttons.values } >= 3 || raw.optJSONObject("padCal")?.has(p0.key) == true) buttonCodes = p.buttons
+        if ("lx" in p.axes.values && "ly" in p.axes.values) { axisCodes = p.axes; flippedAxes = p.flipped }
     }
     private val pos = raw.getJSONObject("pos")
 
@@ -53,6 +73,8 @@ class Config(json: String) {
     val flickDist = raw.optDouble("flickDist", 0.2).toFloat() * screenH
     val flickTimeMs = raw.optLong("flickTimeMs", 120)
     val deadzone = raw.optDouble("deadzone", 0.15).toFloat()
+    /** Vùng chết của cần phải (không đặt thì theo cần trái). */
+    val deadzoneR = raw.optDouble("deadzoneR", raw.optDouble("deadzone", 0.15)).toFloat()
     val flickThreshold = raw.optDouble("flickThreshold", 0.7).toFloat()
     val flickRearm = raw.optDouble("flickRearm", 0.3).toFloat()
     /** Cần phải đẩy chậm / giữ = kéo giữ từ một nút (vd Chuyền có vạch ngắm). Đẩy nhanh vẫn là flick. */
@@ -111,9 +133,10 @@ class Config(json: String) {
         val out = ArrayList<Binding>()
         for (i in 0 until arr.length()) {
             val a = arr.getJSONObject(i)
-            val at = try { point(a.getString("at")) } catch (_: Exception) { continue }
-            if (a.optString("id") == "dash") continue // Dash xử lý riêng (giữ nút = giữ tay)
             val dir = a.optString("dir", "tap")
+            // Macro không có chỗ chạm riêng: nó bấm hộ các nút đã gán
+            val at = if (dir == "macro") floatArrayOf(0f, 0f) else try { point(a.getString("at")) } catch (_: Exception) { continue }
+            if (a.optString("id") == "dash") continue // Dash xử lý riêng (giữ nút = giữ tay)
             if (dir == "look") continue // xoay camera chạy theo cần phải, không gán nút
             // Độ nhạy riêng của từng thao tác; không đặt thì theo độ nhạy chung
             val dist = if (a.has("dist")) a.getDouble("dist").toFloat() * screenH else swipeDist
@@ -125,7 +148,13 @@ class Config(json: String) {
             val def = ActionDef(a.optString("id", "a$i"), at, if (aim || dir == "look") floatArrayOf(0f, 0f) else vec,
                 a.optString("mode", "all"), a.optLong("timeMs", swipeTimeMs),
                 if (aim) "aim" else "", if (aim) a.optDouble("dist", 0.14).toFloat() * screenH else 0f,
-                a.optString("switch", ""))
+                a.optString("switch", ""),
+                press = if (dir == "macro") "macro" else if (aim) "" else a.optString("press", ""),
+                rate = a.optDouble("rate", 10.0).toFloat(), count = a.optInt("count", 2).coerceIn(2, 5), gapMs = a.optLong("gap", 90),
+                spots = a.optJSONArray("seq")?.let { q -> listOf(at) + (0 until q.length()).mapNotNull { k -> try { point(q.getString(k)) } catch (_: Exception) { null } } } ?: emptyList(),
+                steps = a.optJSONArray("steps")?.let { q -> (0 until q.length()).map { k -> q.getJSONObject(k) }.take(64)
+                    .map { o -> MacroStep(o.optString("k"), o.optLong("hold", 60).coerceIn(16, 10_000), o.optLong("next", 120).coerceIn(16, 10_000)) } } ?: emptyList(),
+                repeat = a.optString("repeat", "once"))
             val combos = a.optJSONArray("combos") ?: continue
             for (c in 0 until combos.length()) {
                 val parts = combos.getString(c).split("+").map { it.trim() }.filter { it.isNotEmpty() }
@@ -156,7 +185,7 @@ class Config(json: String) {
         (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("dir") == "look" }.mapNotNull { a ->
             val at = try { point(a.getString("at")) } catch (_: Exception) { return@mapNotNull null }
             LookDef(at, a.optString("mode", "all"), a.optDouble("dist", 0.22).toFloat() * screenH,
-                a.optDouble("speed", 1.0).toFloat())
+                a.optDouble("speed", 1.0).toFloat(), a.optDouble("speedY", a.optDouble("speed", 1.0)).toFloat())
         }
     }
     /** D-pad thay cần trái (khi D-pad không dùng để chuyển layout). */

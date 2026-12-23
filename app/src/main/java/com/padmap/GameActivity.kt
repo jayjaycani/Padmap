@@ -153,7 +153,9 @@ class GameActivity : Activity() {
         val cfg = ConfigStore.load(this)
         if (efb) card.addView(Ui.row(this, R.drawable.ic_camera, "Tự đặt nút từ ảnh game", "Mở màn chỉnh nút của game rồi bấm chụp. Dễ nhất khi đổi máy") { startCapture() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
-        card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần trái, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
+        card.addView(Ui.row(this, R.drawable.ic_card, "Bảng phím", "Nút nào làm gì, gửi ảnh cho bạn bè") { startActivity(Intent(this, KeyChartActivity::class.java)) })
+        card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần, cò, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
+        card.addView(Ui.row(this, R.drawable.ic_text, "Hiển thị khi chơi", "Tên nút trên game, tên layout, rung") { displaySheet() })
         card.addView(Ui.switchRow(this, R.drawable.ic_bolt, "Tự bật khi mở game", if (pkg == null) "Chọn game trước để dùng" else "Vào game là chạy, thoát thì tắt", AutoMap.isOn(this, id), divider = !efb) { on ->
             if (pkg == null) { pickGame(); false } else { AutoMap.set(this, id, on); true }
         }.apply { tag = "c:automap" })
@@ -185,6 +187,20 @@ class GameActivity : Activity() {
         addView(Ui.switchRow(context, R.drawable.ic_bell, "Rung và chuông khi xong", "Báo cả khi bị kẹt ở màn lạ", prefs.getBoolean("aiAlert", true), divider = false) { on -> prefs.edit().putBoolean("aiAlert", on).apply(); true })
     }
 
+    /** Những thứ hiện đè lên game. Dùng chung cho mọi trò. */
+    private fun displaySheet() = sheet("Hiển thị khi chơi") { _ ->
+        val p = getSharedPreferences("padmap", MODE_PRIVATE)
+        val dim = Press.slider(context, "Độ đậm tên nút", p.getInt("labelAlpha", 60).toDouble(), 20.0, 78.0, 2.0, { "${it.toInt()}%" }) {
+            p.edit().putInt("labelAlpha", it.toInt()).apply(); OverlayService.instance?.hud?.refresh()
+        }.apply { setPadding(Ui.dp(context, 18f), 0, Ui.dp(context, 18f), Ui.dp(context, 10f)); visibility = if (p.getBoolean("labels", false)) View.VISIBLE else View.GONE }
+        addView(Ui.switchRow(context, R.drawable.ic_text, "Tên nút trên game", "Ký hiệu nút tay cầm hiện cạnh từng nút của game", p.getBoolean("labels", false)) { on ->
+            p.edit().putBoolean("labels", on).apply(); dim.visibility = if (on) View.VISIBLE else View.GONE; OverlayService.instance?.hud?.setLabels(on); true
+        })
+        addView(dim)
+        addView(Ui.switchRow(context, R.drawable.ic_layout, "Tên layout khi đổi", "Hiện một nhịp ở đầu màn hình", p.getBoolean("layoutChip", true)) { on -> p.edit().putBoolean("layoutChip", on).apply(); true })
+        addView(Ui.switchRow(context, R.drawable.ic_vibrate, "Rung khi đổi layout", "Rung tay cầm nếu có mô tơ, không thì rung máy", p.getBoolean("layoutBuzz", false), divider = false) { on -> p.edit().putBoolean("layoutBuzz", on).apply(); true })
+    }
+
     private fun gameSheet() = sheet("Game, ảnh và màn hình") { d ->
         val a = this@GameActivity; val gid = a.id; val own = GameApps.hasCustomIcon(a, gid); val mine = gid != ConfigStore.EFOOTBALL
         addView(Ui.row(a, R.drawable.ic_games, "Game sẽ mở", "Khi bấm Chơi", value = pkg?.let { GameApps.label(a, it) } ?: "Chưa chọn") { d.closeThen { pickGame() } })
@@ -192,9 +208,10 @@ class GameActivity : Activity() {
             d.closeThen { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG) }
         })
         if (own) addView(Ui.row(a, R.drawable.ic_x, "Bỏ ảnh riêng", if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu") { d.closeThen { GameApps.clearCustomIcon(a, gid); recreate() } })
-        addView(Ui.switchRow(a, R.drawable.ic_phone, "Tự canh theo màn hình", "Vị trí nút tự đổi giữa điện thoại và tablet. Máy này: ${Fit.bucketName(ConfigStore.bucketNow(a))}", ConfigStore.autoFit(a), divider = mine) { on ->
+        addView(Ui.switchRow(a, R.drawable.ic_phone, "Tự canh theo màn hình", "Vị trí nút tự đổi giữa điện thoại và tablet. Máy này: ${Fit.bucketName(ConfigStore.bucketNow(a))}", ConfigStore.autoFit(a), divider = mine || pkg != null) { on ->
             ConfigStore.setAutoFit(a, on); thread { Bridge.reload(a) }; true
         })
+        if (pkg != null && Shortcuts.canPin(a)) addView(Ui.row(a, R.drawable.ic_home_add, "Lối tắt ra màn hình chính", "Một chạm là bật map và vào game", divider = mine) { d.closeThen { Shortcuts.pin(a, gid) } })
         if (mine) {
             addView(Ui.row(a, R.drawable.ic_edit, "Đổi tên") { d.closeThen { rename() } })
             addView(Ui.row(a, R.drawable.ic_trash, "Xóa trò này", "Xóa cả bộ phím và vị trí", divider = false, chevron = false, danger = true) { d.closeThen { delete() } })

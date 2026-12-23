@@ -71,6 +71,9 @@ object Server {
                 override fun onCursor(visible: Boolean, x: Float, y: Float) = synchronized(out) {
                     out.writeInt(1); out.writeBoolean(visible); out.writeFloat(x); out.writeFloat(y); out.flush()
                 }
+                override fun onLayout(id: String, name: String) = synchronized(out) {
+                    out.writeInt(2); Wire.writeStr(out, id); Wire.writeStr(out, name); out.flush()
+                }
             }
             while (true) {
                 val id = inp.readInt()

@@ -64,6 +64,7 @@ object Ui {
     /** Gọi đầu onCreate (trước super) của mỗi màn. */
     fun applyTheme(a: Activity) {
         light = isLight(a)
+        PadLabel.refresh(a)
         a.setTheme(if (light) R.style.PadMapLight else R.style.PadMap)
         barIcons(a, dark = light, nav = light)
     }

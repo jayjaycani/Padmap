@@ -13,7 +13,8 @@ import java.io.File
 object Backup {
     private const val MAGIC = "padmap-backup"
 
-    private fun keep(k: String) = k == "games" || k == "activeGame" || k == "autoFit" || k == "aiDim" || k == "aiAlert" || k == "gameOrder" || k == "hideEfb" || k == "theme" ||
+    private fun keep(k: String) = k == "games" || k == "activeGame" || k == "autoFit" || k == "aiDim" || k == "aiAlert" || k == "gameOrder" || k == "hideEfb" || k == "theme" || k == "padCal" || k == "padStyle" ||
+        k == "labels" || k == "labelAlpha" || k == "layoutChip" || k == "layoutBuzz" ||
         k.startsWith("config") || k.startsWith("cfgVersion") || k.startsWith("pkg_") || k.startsWith("autoMap_")
 
     fun export(c: Context): String {

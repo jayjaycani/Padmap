@@ -36,12 +36,14 @@ object SettingsPage {
         if (ConfigStore.efbHidden(a)) g.addView(Ui.row(a, R.drawable.ic_games, "Hiện lại eFootball gốc", "Trò có bộ phím sẵn của PadMap") {
             ConfigStore.setEfbHidden(a, false); Toast.makeText(a, "Đã hiện lại eFootball", Toast.LENGTH_SHORT).show(); a.recreate()
         })
+        g.addView(Ui.row(a, R.drawable.ic_tile, "Ô bật nhanh", "Bật tắt map từ thanh cài đặt nhanh") { PadTile.invite(a) })
         g.addView(Ui.row(a, R.drawable.ic_backup, "Sao lưu và khôi phục", "Mọi trò, bộ phím, bước tự bấm trong 1 file") { backupMenu(a) })
         g.addView(Ui.row(a, R.drawable.ic_power, "Tắt hẳn PadMap", "Dừng phần chạy nền", divider = false) { main("kill") })
         body.addView(g)
 
         body.addView(Ui.header(a, "Trợ giúp"))
         val h = Ui.card(a)
+        h.addView(Ui.row(a, R.drawable.ic_gift, "Có gì mới") { News.show(a) })
         h.addView(Ui.row(a, R.drawable.ic_intro, "Xem nhanh trong 1 phút") { go(IntroActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_book, "Hướng dẫn sử dụng") { go(GuideActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_chat, "Hỗ trợ và góp ý", "Báo lỗi, góp ý, yêu cầu hoàn tiền") { go(SupportActivity::class.java) })
