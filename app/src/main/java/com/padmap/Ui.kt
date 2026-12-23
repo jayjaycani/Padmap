@@ -153,8 +153,27 @@ object Ui {
 
     /** Hiệu ứng chạm mềm, bo góc. onDark = đặt trên tranh / nền đậm màu. */
     fun ripple(c: Context, radius: Float = 0f, onDark: Boolean = !light): RippleDrawable =
-        RippleDrawable(ColorStateList.valueOf(if (onDark) Color.argb(38, 255, 255, 255) else Color.argb(24, 40, 20, 10)),
-            null, if (radius > 0f) bg(Color.WHITE, radius, null, c) else ColorDrawable(Color.WHITE))
+        PadRipple(ColorStateList.valueOf(if (onDark) Color.argb(38, 255, 255, 255) else Color.argb(24, 40, 20, 10)),
+            if (radius > 0f) bg(Color.WHITE, radius, null, c) else ColorDrawable(Color.WHITE),
+            dp(c, if (radius > 0f) radius else 14f).toFloat(), if (radius > 0f) 0f else dp(c, 4f).toFloat(), dp(c, 2.5f).toFloat(), if (onDark) Color.WHITE else Color.rgb(29, 23, 20))
+
+    /** Hiệu ứng chạm, kèm viền rõ khi đang chọn bằng tay cầm (D‑pad để di chuyển, A để bấm, B để quay lại). */
+    private class PadRipple(col: ColorStateList, mask: Drawable, private val rad: Float, private val gap: Float, private val w: Float, ring: Int) : RippleDrawable(col, null, mask) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w; color = ring }
+        private var on = false
+        override fun onStateChange(s: IntArray): Boolean {
+            val f = android.R.attr.state_focused in s && android.R.attr.state_enabled in s
+            val ch = f != on; on = f
+            if (ch) invalidateSelf()
+            return super.onStateChange(s) || ch
+        }
+        override fun draw(cv: Canvas) {
+            super.draw(cv)
+            if (!on) return
+            val i = gap + w / 2; val b = bounds; val r = minOf(rad, b.height() / 2f, b.width() / 2f) - if (gap > 0f) 0f else w / 2
+            cv.drawRoundRect(b.left + i, b.top + i, b.right - i, b.bottom - i, r, r, p)
+        }
+    }
 
     /** Lún nhẹ khi chạm, để nút và thẻ có cảm giác thật. */
     @SuppressLint("ClickableViewAccessibility")

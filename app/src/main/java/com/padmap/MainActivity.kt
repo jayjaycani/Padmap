@@ -252,8 +252,8 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(Ui.text(this, "Trò chơi", 20f, Ui.TEXT, true), Ui.lp(w = 0, weight = 1f))
         head.addView(Ui.text(this, "Tất cả", 14.5f, Ui.ACCENT_TEXT, true).apply {
-            val p = Ui.dp(context, 10f); setPadding(p, p, 0, p); setOnClickListener { showTab(1, true) }
-        })
+            val p = Ui.dp(context, 10f); setPadding(p, p, p, p); foreground = Ui.ripple(context, 14f); setOnClickListener { showTab(1, true) }
+        }, Ui.lp(w = -2).apply { marginEnd = -Ui.dp(this@MainActivity, 10f) })
         put(head, 9f)
         shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "c:quick"; setPadding(side, 0, side, 0) }
         body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false; addView(shelf) }, Ui.lp())

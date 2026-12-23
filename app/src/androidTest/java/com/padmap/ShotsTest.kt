@@ -184,6 +184,9 @@ class ShotsTest {
         theme(1); home("12_home_ready_light")
         Bridge.running = true; home("13_home_running_light"); Bridge.running = false; theme(0)
         moreGames()
+        for ((n, k) in listOf("a" to 0, "b" to 3, "c" to 6)) home("18_focus_$n") { ins.setInTouchMode(false); repeat(k) { ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(120) }; if (k == 3) ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); Thread.sleep(300) }
+        home("18_focus_set", 2) { ins.setInTouchMode(false); repeat(2) { ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(120) } }
+        ins.setInTouchMode(true)
         home("14_home_many_dark"); home("15_home_many_scrolled") { scroll(it, 3000) }
         home("20_games_dark", 1); theme(1); home("21_games_light", 1); theme(0)
         home("30_settings_dark", 2); home("31_settings_dark_end", 2) { scroll(it, 5000) }
@@ -306,11 +309,9 @@ class ShotsTest {
     @Test fun e_real() {
         val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "real.txt").writeText(log.toString()) }
         prefs.edit().putString("serverToken", "ci").commit()
-        val ai = ctx.applicationInfo
         // Tay cầm ảo tự bấm bắt đầu sau 19 giây, lúc đó màn trận đấu đã hiện
         ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pad_loop.json"); val padAt = System.currentTimeMillis()
-        ins.uiAutomation.executeShellCommand("sh /data/local/tmp/pm_server.sh ${ai.sourceDir} ci ${ai.nativeLibraryDir}")
-        Thread.sleep(4000); land()
+        Thread.sleep(3500); land()
         val touches = java.util.Collections.synchronizedList(ArrayList<String>())
         home("a3_real_stopped") { a ->
             val t0 = System.currentTimeMillis()

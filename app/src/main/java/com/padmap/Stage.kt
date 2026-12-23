@@ -117,7 +117,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         bar.addView(word, Ui.lp(w = 0, weight = 1f))
         col.addView(bar, Ui.lp(h = Ui.dp(c, 52f)))
         val cf = resources.configuration; val hdp = cf.screenHeightDp
-        slot.setOnClickListener { poke() }
+        slot.setOnClickListener { poke() }; slot.isFocusable = false
         slot.isSoundEffectsEnabled = false; slot.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         // Điện thoại xoay ngang: linh vật bên trái, chữ và nút bên phải, để nút chính luôn nằm trong màn
         val wide = cf.screenWidthDp > cf.screenHeightDp && hdp < 520
@@ -135,6 +135,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         cta.addView(ctaSpin, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 10f) })
         cta.addView(ctaIcon, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 9f) })
         cta.addView(ctaText)
+        cta.isFocusedByDefault = true // cầm tay cầm bấm A là trúng ngay nút chính
         cta.setOnClickListener { tapAt = SystemClock.uptimeMillis(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onMain() }
         Ui.press(cta)
         info.addView(cta, Ui.lp(top = Ui.dp(c, 17f)))
@@ -360,7 +361,7 @@ class SceneView(c: Context) : View(c) {
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, o: Outline) { val r = Ui.dp(context, 36f); o.setRoundRect(0, -r * 2, v.width, v.height, r.toFloat()) }
         }
-        setOnClickListener { actor.poke(); invalidate() }; isSoundEffectsEnabled = false
+        setOnClickListener { actor.poke(); invalidate() }; isSoundEffectsEnabled = false; isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 

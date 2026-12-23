@@ -24,7 +24,9 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell appops set com.padmap SYSTEM_ALERT_WINDOW allow
 adb logcat -c
 pull() { timeout 60 adb pull /data/data/com.padmap/files/shots/. shots/ > /dev/null; }
-run() { timeout 20 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; date | tee -a shots/run.txt
+# File .github/only (nếu có) ghi tên các bài cần chạy, để lặp nhanh khi sửa một chỗ
+want() { [ ! -s .github/only ] || grep -qw "$1" .github/only; }
+run() { want $1 || return 0; timeout 20 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; date | tee -a shots/run.txt
   timeout ${3:-420} adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; pull; }
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 run a_noPad
@@ -45,11 +47,16 @@ adb shell wm size 1600x2560; adb shell wm density 320; sleep 6; run d_sizes tab
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
 # Chạy thật: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
 adb shell pkill uinput
-printf 'CLASSPATH=$1 exec app_process /system/bin --nice-name=padmap_server com.padmap.Server $2 $3 > /data/local/tmp/pm.log 2>&1\n' > /tmp/pm_server.sh
-adb push /tmp/pm_server.sh /data/local/tmp/pm_server.sh; adb push .github/pad_loop.json /data/local/tmp/pad_loop.json
-adb shell "chmod 666 /data/local/tmp/pm_server.sh /data/local/tmp/pad_loop.json; touch /data/local/tmp/pm.log; chmod 666 /data/local/tmp/pm.log"
+if want e_real; then
+adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
+APK=$(adb shell pm path com.padmap | head -1 | tr -d '\r' | sed 's/package://'); LIB=$(dirname "$APK")/lib/x86_64
+# Chạy với uid shell (2000) như ngoài đời, không phải root
+printf 'export CLASSPATH=%s\nexec app_process /system/bin --nice-name=padmap_server com.padmap.Server ci %s\n' "$APK" "$LIB" > /tmp/pm_server.sh
+adb push /tmp/pm_server.sh /data/local/tmp/pm_server.sh; adb shell chmod 755 /data/local/tmp/pm_server.sh
+(timeout 170 adb shell su 2000 sh /data/local/tmp/pm_server.sh > shots/server.txt 2>&1 &)
+sleep 5; timeout 10 adb shell "ss -ltnp | head -20; id" > shots/ports.txt
 run e_real x 150
-timeout 20 adb shell cat /data/local/tmp/pm.log | tail -40 > shots/server.txt
+fi
 timeout 20 adb shell pkill uinput
 fi
 pull
