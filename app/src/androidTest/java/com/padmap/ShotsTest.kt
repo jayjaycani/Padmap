@@ -572,7 +572,7 @@ class ShotsTest {
         ins.uiAutomation.performGlobalAction(home); Thread.sleep(6000)
         put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
         // Bật tên nút trên một app khác đang nằm ngang: lớp phủ không được làm Android chặn chạm (máy chặn khi lớp phủ đậm từ 80%).
-        // Lớp phủ đặc là để biết phép thử có tác dụng
+        // Hai lớp phủ đặc chồng nhau là để biết phép thử có tác dụng (một lớp thì Android tự hạ xuống 80%)
         // Không dùng app Cài đặt: nó tự giấu mọi lớp phủ. Cần app chạy được màn ngang
         for (p in listOf("com.google.android.deskclock", "com.google.android.contacts", "com.android.chrome", "com.google.android.documentsui")) {
             val go = ctx.packageManager.getLaunchIntentForPackage(p) ?: continue
@@ -584,10 +584,10 @@ class ShotsTest {
         val on = MapSwitch.on(ctx); Thread.sleep(1500)
         fun blocked() = cmd("logcat -d -s InputDispatcher").lines().count { "untrusted touch" in it }
         fun taps() { for (i in 0 until 5) tapAt(2340f * .6f, 1080f * .55f, 250) }
-        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = View(ctx); val b0 = blocked()
-        ins.runOnMainSync { wm.addView(thick, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = listOf(View(ctx), View(ctx)); val b0 = blocked()
+        ins.runOnMainSync { for (v in thick) wm.addView(v, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT)) }
-        Thread.sleep(700); taps(); val b1 = blocked(); ins.runOnMainSync { wm.removeView(thick) }; Thread.sleep(500)
+        Thread.sleep(700); taps(); val b1 = blocked(); ins.runOnMainSync { for (v in thick) wm.removeView(v) }; Thread.sleep(500)
         val b2 = blocked(); ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(true) }; Thread.sleep(2200); save("a7_labels"); taps(); val b3 = blocked()
         put("chạm bị Android chặn: lớp phủ đặc ${b1 - b0} (cần > 0), tên nút ${b3 - b2} (cần 0), đang mở=${fg()} map=${Bridge.running} $on màn ngang=${wide()}")
         ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(false) }
