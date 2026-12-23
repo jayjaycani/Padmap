@@ -54,6 +54,15 @@ run e_real x 200
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
+run f_new x 400
+# Động cơ với tay cầm nhiều hãng: từng tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
+if want g_engine; then
+adb shell "ls /system/usr/keylayout /vendor/usr/keylayout /odm/usr/keylayout 2>/dev/null" > shots/kl_list.txt
+for v in 054c 057e 045e 2dc8 3537 1532 0f0d; do adb shell "cd /system/usr/keylayout; for f in Vendor_${v}_*.kl; do echo \"== \$f\"; cat \$f; done" >> shots/kl_all.txt 2>/dev/null; done
+adb shell cat /system/usr/keylayout/Generic.kl > shots/kl_generic.txt
+adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
+run g_engine x 300
+fi
 fi
 pull
 timeout 60 adb logcat -d -b crash > shots/crash.txt

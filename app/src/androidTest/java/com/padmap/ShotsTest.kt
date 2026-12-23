@@ -39,7 +39,7 @@ class ShotsTest {
         override fun setCallback(cb: ICursorCallback?) {}
         override fun status() = if (Bridge.running) "running" else "stopped"
         override fun trace() = ""
-        override fun auto(cmd: String?) = when (cmd) { "fg" -> GAME; "state" -> STATE; "status" -> STATUS; else -> "Đang tắt" }
+        override fun auto(cmd: String?) = when (cmd) { "fg" -> GAME; "state" -> STATE; "status" -> STATUS; "shot" -> screenB64(); else -> "Đang tắt" }
     }
 
     @Before fun seed() {
@@ -300,6 +300,144 @@ class ShotsTest {
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
     }
 
+    /** Giữ thẻ (chưa nhả tay): menu phải hiện; kéo tiếp thì menu đóng và thẻ đi theo tay. */
+    private fun holdMenu(id: String) {
+        val v = byTag("game:$id") ?: return; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis()
+        touch(0, x, y, t); Thread.sleep(330); save("f01_hold_a_lift"); Thread.sleep(750); save("f01_hold_b_menu")
+        put2("menu hiện khi chưa nhả tay: ${roots().any { find(it, "Đổi tên") != null }}")
+        for (k in 1..12) { touch(2, x - k * 24f, y + k * 30f, t); Thread.sleep(16) }
+        Thread.sleep(500); save("f01_hold_c_dragafter"); put2("kéo tiếp thì menu đóng: ${roots().none { find(it, "Đổi tên") != null }}")
+        touch(1, x - 288f, y + 360f, t); Thread.sleep(600); put2("thứ tự sau khi thả: ${ConfigStore.games(ctx).map { it.name }}")
+        // Giữ rồi nhả: menu vẫn mở, bấm Xóa ra hộp hỏi
+        val w = byTag("game:$id") ?: return; val (a, b) = center(w); val t2 = android.os.SystemClock.uptimeMillis()
+        touch(0, a, b, t2); Thread.sleep(900); touch(1, a, b, t2); Thread.sleep(400); put2("nhả tay menu vẫn còn: ${roots().any { find(it, "Đổi tên") != null }}")
+        tap("Xóa", 60); for (k in 0..4) { save("f01_hold_d_next$k") }
+    }
+    private val log2 = StringBuilder(); private fun put2(s: String) { log2.append(s).append('\n'); File(out, "new.txt").writeText(log2.toString()) }
+
+    private fun cfgOf(id: String, f: (org.json.JSONObject) -> Unit) { val old = ConfigStore.activeId(ctx); ConfigStore.setActive(ctx, id); val c = ConfigStore.load(ctx); f(c); ConfigStore.save(ctx, c); ConfigStore.setActive(ctx, old) }
+    private fun step(k: String, h: Int, n: Int) = org.json.JSONObject().put("k", k).put("hold", h).put("next", n)
+
+    /** Các màn và tính năng mới của bản này. */
+    @Test fun f_new() {
+        Bridge.svc = Fake(); moreGames(); val pubg = ConfigStore.games(ctx)[1].id
+        home("f01_hold_z", 1) { holdMenu(pubg) }
+        home("f02_home") ; home("f02_settings", 2) { scroll(it, 900) }
+        home("f03_news", 2) { scroll(it, 5000); tap("Có gì mới", 900) }
+        home("f03_tile", 2) { scroll(it, 900); tap("Ô bật nhanh", 1500) }
+        shot("f04_hub", GameActivity::class.java, "efootball") { scroll(it, 700) }
+        shot("f04_display", GameActivity::class.java, "efootball") { prefs.edit().putBoolean("labels", true).commit(); tap("Hiển thị khi chơi") }
+        prefs.edit().putBoolean("labels", false).commit()
+        ConfigStore.setActive(ctx, "efootball")
+        shot("f05_chart_efb", KeyChartActivity::class.java); theme(1); shot("f05_chart_light", KeyChartActivity::class.java); theme(0)
+        ConfigStore.setActive(ctx, pubg); shot("f05_chart_pubg", KeyChartActivity::class.java); ConfigStore.setActive(ctx, "efootball")
+        ins.runOnMainSync { val c = ConfigStore.load(ctx); val b = KeyChart.bitmap(android.view.ContextThemeWrapper(ctx, R.style.PadMap), c, ConfigStore.layoutList(c).map { it.getString("id") to it.optString("name") })
+            File(out, "f05_chart_image.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        // Kiểu bấm và macro
+        shot("f06_bind", BindingsActivity::class.java)
+        shot("f06_bind_add", BindingsActivity::class.java) { tap("Thêm thao tác") }
+        shot("f07_edit_turbo", BindingsActivity::class.java) { tap("Vuốt lên"); tap("Liên tục"); ins.runOnMainSync { roots().last().findViewWithTag<View>("x"); fun go(v: View) { if (v is ScrollView && v.isShown) v.scrollTo(0, 900) else if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }; go(roots().last()) }; Thread.sleep(300) }
+        var mid = ""; cfgOf("efootball") { c -> mid = "mtest"; ConfigStore.actions(c).put(org.json.JSONObject().put("id", mid).put("name", "Rê rồi sút").put("group", "Macro").put("custom", true).put("mode", "normal").put("dir", "macro").put("repeat", "once")
+            .put("combos", org.json.JSONArray(listOf("r3"))).put("steps", org.json.JSONArray(listOf(step("rs:right", 80, 240), step("rs:up-left", 80, 300), step("rb+a", 60, 160), step("rt", 600, 380), step("b", 220, 320))))) }
+        shot("f08_macro", MacroActivity::class.java, mid); theme(1); shot("f08_macro_light", MacroActivity::class.java, mid); theme(0)
+        shot("f08_macro_step", MacroActivity::class.java, mid) { tap("Skill"); tap("Bước", 200); tap("Rê", 200); ins.runOnMainSync { }; tap("Chuyền", 900) }
+        shot("f08_macro_kind", MacroActivity::class.java, mid) { tap("Thêm bước", 900) }
+        shot("f08_macro_rec", MacroActivity::class.java, mid) { tap("Ghi lại", 900); tap("Ghi lại", 1200) }
+        cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == mid) a.getJSONObject(i).put("steps", org.json.JSONArray()).put("combos", org.json.JSONArray()) }
+        shot("f08_macro_empty", MacroActivity::class.java, mid)
+        shot("f09_bind_macro", BindingsActivity::class.java) { scroll(it, 5000) }
+        // Ký hiệu theo hãng
+        for ((n, s) in listOf("ps" to 1, "nin" to 2)) { PadLabel.setPref(ctx, s); shot("f10_test_$n", PadTestActivity::class.java); shot("f10_bind_$n", BindingsActivity::class.java); shot("f10_chart_$n", KeyChartActivity::class.java) }
+        PadLabel.setPref(ctx, -1)
+        shot("f10_test", PadTestActivity::class.java) { scroll(it, 500) }; shot("f10_label", PadTestActivity::class.java) { tap("Ký hiệu nút") }
+        shot("f10_fix", PadTestActivity::class.java) { tap("Nút sáng sai chỗ") }
+        shot("f11_sens", SensitivityActivity::class.java) { scroll(it, 900) }
+        overlayNew()
+    }
+
+    /** Trên game: nhãn nút, tên layout, menu mới, bảng phím, kính lúp, kiểu bấm lần lượt. */
+    private fun overlayNew() {
+        GAME = GameApps.pkgOf(ctx, "efootball")!!; ConfigStore.setActive(ctx, "efootball")
+        cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) a.getJSONObject(i).let { if (it.optString("at") == "through" && it.optString("dir") == "tap" && it.optString("mode") == "normal") Press.set(c, it, "seq") } }
+        land(); prefs.edit().putBoolean("labels", true).commit()
+        home("f20_end") {
+            Bridge.running = true; match(it)
+            ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(2200)
+            OverlayService.callback.onLayout("normal", "Đá thường"); Thread.sleep(700); save("f21_labels")
+            OverlayService.callback.onLayout("corner", "Phạt góc"); Thread.sleep(350); save("f22_layout_chip"); Thread.sleep(1500)
+            OverlayService.callback.onLayout("normal", "Đá thường"); Thread.sleep(1700)
+            val f = roots().firstNotNullOfOrNull { byDesc(it, "Menu PadMap") } ?: return@home; val (x, y) = center(f); tapAt(x, y); save("f23_menu")
+            tap("Bảng phím", 900); save("f24_chart"); tap("Phạt góc", 500); save("f24_chart2")
+            ins.runOnMainSync { roots().firstNotNullOfOrNull { byDesc(it, "Đóng bảng phím") }?.performClick() }; Thread.sleep(400)
+            tapAt(x, y); tap("Sửa vị trí nút", 2200); save("f25_editor")
+            val p = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass"); val px = p.getDouble(0).toFloat() * 2340f; val py = p.getDouble(1).toFloat() * 1080f
+            val t = android.os.SystemClock.uptimeMillis(); touch(0, px, py, t); for (k in 1..15) { touch(2, px - k * 9f, py - k * 7f, t); Thread.sleep(16) }; Thread.sleep(300); save("f26_loupe"); touch(1, px - 135f, py - 105f, t); Thread.sleep(500)
+            save("f27_moved"); ins.runOnMainSync { roots().firstNotNullOfOrNull { byDesc(it, "Hoàn tác") }?.performClick() }; Thread.sleep(500); save("f28_undo")
+            val q = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("through"); tapAt(q.getDouble(0).toFloat() * 2340f, q.getDouble(1).toFloat() * 1080f); tap("Kiểu bấm", 700); save("f29_press")
+            ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_B); Thread.sleep(600); save("f30_padjump")
+            ctx.startService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_CLOSE_EDITOR)); Thread.sleep(700)
+        }
+        ctx.stopService(Intent(ctx, OverlayService::class.java)); prefs.edit().putBoolean("labels", false).commit(); Bridge.running = false
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(700)
+    }
+
+    /**
+     * Động cơ thật với tay cầm của nhiều hãng (pads/make.py): mỗi tay cầm ảo bấm cùng một bài theo VỊ TRÍ nút,
+     * PadMap phải chạm cùng một chuỗi chỗ dù mã nút của từng hãng khác nhau.
+     */
+    @Test fun g_engine() {
+        val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "engine.txt").writeText(log.toString()) }
+        val g = ConfigStore.addGame(ctx, "Thử động cơ", Config.blank()); ConfigStore.setActive(ctx, g.id)
+        val c = ConfigStore.load(ctx); val pos = c.getJSONObject("pos"); val acts = ConfigStore.actions(c)
+        fun xy(k: String, x: Double, y: Double) = pos.put(k, org.json.JSONArray(listOf(x, y)))
+        fun act(id: String, combo: String, x: Double, y: Double, f: org.json.JSONObject.() -> Unit = {}) { xy(id, x, y); acts.put(org.json.JSONObject().put("id", id).put("name", id).put("mode", "all").put("at", id).put("dir", "tap").put("combos", org.json.JSONArray(listOf(combo))).apply(f)) }
+        act("c1", "a", .20, .30); act("c2", "b", .35, .30) { put("press", "turbo"); put("rate", 10) }; act("c3", "x", .50, .30) { put("press", "toggle") }
+        act("c4", "y", .65, .30) { put("press", "multi"); put("count", 3); put("gap", 90) }
+        xy("c5b", .30, .60); xy("c5c", .40, .60); act("c5", "lb", .20, .60) { put("press", "seq"); put("seq", org.json.JSONArray(listOf("c5b", "c5c"))) }
+        act("c6", "lt", .80, .30); xy("c7", .70, .60); acts.put(org.json.JSONObject().put("id", "c7").put("name", "cam").put("mode", "all").put("at", "c7").put("dir", "look").put("dist", .3))
+        acts.put(org.json.JSONObject().put("id", "m1").put("name", "macro").put("mode", "all").put("dir", "macro").put("repeat", "once").put("combos", org.json.JSONArray(listOf("rb")))
+            .put("steps", org.json.JSONArray(listOf(step("a", 60, 160), step("ls:right", 300, 400), step("a", 60, 160)))))
+        ConfigStore.save(ctx, c)
+        fun sh(s: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(s)).use { it.readBytes().toString(Charsets.UTF_8) }
+        val pads = sh("ls /data/local/tmp/pads").split(Regex("\\s+")).filter { it.endsWith(".json") }.sorted(); put("tay cầm: $pads")
+        land(); val touches = java.util.Collections.synchronizedList(ArrayList<Triple<Long, Int, Pair<Float, Float>>>())
+        home("g_end") { a ->
+            val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
+            put("kích hoạt: ${Bridge.svc != null}"); val sv = Bridge.svc ?: return@home
+            ins.runOnMainSync { a.setContentView(View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); setOnTouchListener { v, e ->
+                if (e.actionMasked != 2) { val i = e.actionIndex; touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)) }
+                else for (i in 0 until e.pointerCount) touches.add(Triple(System.currentTimeMillis(), 2, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
+            Thread.sleep(800)
+            for (p in pads) {
+                ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/$p"); val t0 = System.currentTimeMillis(); Thread.sleep(3200)
+                val info = try { org.json.JSONObject(sv.auto("pad")) } catch (e: Throwable) { put("$p: không đọc được hồ sơ $e"); Thread.sleep(13000); continue }
+                put("\n=== $p  ${info.optString("name")} ${info.optString("key")} bảng=${info.optString("layout")}\n  nút ${info.opt("buttons")}\n  trục ${info.opt("axes")}")
+                Bridge.running = true; val r = try { sv.start(ConfigStore.prepared(ctx)) } catch (e: Throwable) { "$e" }; put("  " + r.lines().take(3).joinToString(" | ")); touches.clear()
+                Thread.sleep((t0 + 15_600 - System.currentTimeMillis()).coerceAtLeast(1000))
+                try { sv.stop() } catch (_: Throwable) {}; Bridge.running = false
+                val l = touches.toList(); val base = l.firstOrNull()?.first ?: 0
+                fun near(x: Double, y: Double, q: Pair<Float, Float>) = Math.hypot(q.first - x, (q.second - y) * .5) < .02
+                fun downs(x: Double, y: Double) = l.filter { (it.second == 0 || it.second == 5) && near(x, y, it.third) }
+                fun ups(x: Double, y: Double) = l.filter { (it.second == 1 || it.second == 6) && near(x, y, it.third) }
+                fun ok(n: String, v: Boolean, d: String) = put("  ${if (v) "ĐẠT " else "HỎNG"} $n: $d")
+                ok("A thường + 2 lần trong macro", downs(.20, .30).size == 3, "${downs(.20, .30).size} lần")
+                ok("turbo", downs(.35, .30).size in 6..8, "${downs(.35, .30).size} lần trong 0,7 giây")
+                val d3 = downs(.50, .30); val u3 = ups(.50, .30); ok("bấm để giữ", d3.size == 1 && u3.size == 1 && u3[0].first - d3[0].first in 400..650, "giữ ${if (d3.isNotEmpty() && u3.isNotEmpty()) u3[0].first - d3[0].first else -1} ms")
+                ok("nhiều lần", downs(.65, .30).size == 3, "${downs(.65, .30).size} lần")
+                ok("lần lượt", listOf(.20, .30, .40).all { downs(it, .60).size == 1 }, "${listOf(.20, .30, .40).map { downs(it, .60).size }}")
+                ok("cò trái", downs(.80, .30).size == 1, "${downs(.80, .30).size} lần")
+                val look = l.filter { it.second == 2 && Math.abs(it.third.second - .60) < .05 && it.third.first > .71 }; ok("cần phải xoay camera", downs(.70, .60).isNotEmpty() && look.isNotEmpty(), "chạm ${downs(.70, .60).size}, kéo tới ${look.maxOfOrNull { it.third.first }}")
+                val j = pos.getJSONArray("joystick"); val joy = l.filter { it.second == 2 && Math.abs(it.third.second - j.getDouble(1)) < .05 && it.third.first > j.getDouble(0) + .02 }; ok("macro gạt cần trái", joy.isNotEmpty(), "kéo tới ${joy.maxOfOrNull { it.third.first }}")
+                ok("nhả hết ngón", l.lastOrNull()?.second == 1, "cuối cùng ${l.lastOrNull()?.second}")
+                put("  chuỗi: " + l.filter { it.second != 2 }.joinToString(" ") { "%.2f%s(%.2f,%.2f)".format((it.first - base) / 1000f, if (it.second == 0 || it.second == 5) "↓" else "↑", it.third.first, it.third.second) })
+                Thread.sleep((t0 + 17_500 - System.currentTimeMillis()).coerceAtLeast(500))
+            }
+            put("\nnhật ký:\n" + try { sv.log.takeLast(1200) } catch (e: Throwable) { "$e" })
+        }
+        try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(500)
+    }
+
     private fun land() { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700) }
 
     /**
@@ -367,5 +505,7 @@ class ShotsTest {
         Bridge.svc = null; asleep { home("9${g}_0sleep") }
     }
 
-    companion object { @Volatile var GAME = ""; @Volatile var STATE = "{}"; @Volatile var STATUS = "Đang tắt" }
+    companion object {
+        fun screenB64(): String { val b = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return "ERR"; val o = java.io.ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 80, o); return android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP) }
+        @Volatile var GAME = ""; @Volatile var STATE = "{}"; @Volatile var STATUS = "Đang tắt" }
 }

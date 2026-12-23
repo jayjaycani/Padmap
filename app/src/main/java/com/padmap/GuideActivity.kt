@@ -34,12 +34,14 @@ class GuideActivity : Activity() {
             "• Thẻ trò chơi: nút tròn để chơi luôn, chạm vào thẻ để thiết lập.\n" +
             "• Lỗi kích hoạt: bấm \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi không dây\" hiện ngay trên đó."),
         Part(R.drawable.ic_move, "Đặt nút lên game", "Kéo các chấm tới đúng nút trên màn game",
-            "• Nút tay cầm nổi trên game: chạm để mở menu Sửa vị trí nút, Chụp bố cục, Đá AI, Bật hoặc tắt map phím.\n" +
+            "• Nút tay cầm nổi trên game: chạm để mở menu Hiện tên nút, Bảng phím, Sửa vị trí nút, Chụp bố cục, Đá AI, Bật hoặc tắt map phím.\n" +
             "• Kéo nút nổi đi đâu cũng được, thả ra nó dính mép. Kéo vào vòng ✕ ở dưới để ẩn. Hiện lại: trang trò chơi › Đặt nút.\n" +
             "• Trong màn chỉnh: giữ chấm và kéo để đặt. Mũi tên quanh chấm là hướng vuốt.\n" +
             "• Chạm vào chấm để mở bảng chỉnh: gán nút, tổ hợp, hướng vuốt, độ nhạy riêng, cỡ vòng. Giữ dòng tiêu đề để kéo bảng đi chỗ khác.\n" +
             "• 2 ngón chụm hoặc kéo ra trên chấm đang chọn: co giãn biên độ.\n" +
             "• Hai chấm đè nhau: PadMap hỏi bạn muốn chọn chấm nào.\n" +
+            "• Kéo chấm thì có kính lúp phóng to đúng chỗ đang đặt. Bấm mũi tên cong để hoàn tác.\n" +
+            "• Dùng tay cầm: bấm nút nào là nhảy tới chấm của nút đó, D‑pad nhích từng chút.\n" +
             "• + Nút: thêm nút bấm, nút chiêu hoặc vùng xoay camera.\n" +
             "• Bấm Hủy hoặc phím Back: PadMap hỏi lưu hay bỏ thay đổi."),
         Part(R.drawable.ic_keys, "Gán nút và tổ hợp", "Bấm nút thật trên tay cầm để gán",
@@ -48,12 +50,31 @@ class GuideActivity : Activity() {
             "• Một thao tác gán được nhiều tổ hợp. Tổ hợp đang dùng chỗ khác thì PadMap hỏi có chuyển sang không.\n" +
             "• Một chấm có thể có nhiều hướng (chạm, vuốt lên, xuống, trái, phải), mỗi hướng gán nút riêng.\n" +
             "• Phần Cố định: các nút PadMap dùng sẵn."),
+        Part(R.drawable.ic_macro, "Kiểu bấm và macro", "Liên tục, bấm để giữ, nhiều lần, lần lượt, cả chuỗi nút",
+            "Vào Gán nút, bấm một thao tác rồi chọn Kiểu bấm:\n" +
+            "• Liên tục: giữ nút thì chạm lặp lại 3 đến 20 lần mỗi giây.\n" +
+            "• Bấm để giữ: bấm một lần là giữ, bấm lần nữa mới nhả. Hợp để ngắm, ngồi, chạy.\n" +
+            "• Nhiều lần: bấm một lần mà chạm 2 đến 5 lần.\n" +
+            "• Lần lượt: mỗi lần bấm chạm sang chỗ kế tiếp, ví dụ đổi súng 1, 2, 3.\n\n" +
+            "Macro: Gán nút › Thêm thao tác › Macro. Bấm Ghi, bấm tay cầm đúng như lúc chơi, rồi chọn nút kích hoạt. Chạy một lần, lặp khi giữ, hoặc bấm để chạy và dừng. Chạm từng bước để chỉnh thời gian giữ và nghỉ.\n" +
+            "Vài game cấm bấm tự động khi đấu xếp hạng, bạn tự cân nhắc."),
+        Part(R.drawable.ic_card, "Tên nút và bảng phím", "Xem nút nào làm gì, ngay trong game",
+            "• Bấm nút tay cầm nổi › Hiện tên nút: ký hiệu nút hiện cạnh từng nút của game. Chỉnh độ đậm ở trang trò chơi › Hiển thị khi chơi.\n" +
+            "• Bảng phím: xem mọi nút của từng layout. Ở trang trò chơi › Bảng phím có nút Gửi ảnh để gửi bạn bè.\n" +
+            "• Đổi layout thì tên layout hiện một nhịp ở đầu màn hình, có thể bật thêm rung.\n" +
+            "• Ký hiệu tự theo tay cầm: A B X Y, ✕ ○ □ △ hoặc kiểu Nintendo. Đổi ở Bấm thử tay cầm › Ký hiệu nút."),
+        Part(R.drawable.ic_tile, "Bật nhanh", "Không cần mở app",
+            "• Cài đặt › Ô bật nhanh: thêm nút PadMap vào thanh cài đặt nhanh của máy, chạm để bật hoặc tắt map.\n" +
+            "• Giữ thẻ trò chơi › Đưa ra màn hình chính: một chạm là bật map và vào thẳng game đó.\n" +
+            "• Trang trò chơi › Tự bật khi mở game: vào game là chạy, thoát thì tắt."),
         Part(R.drawable.ic_layout, "Layout theo D‑pad", "Mỗi hướng D‑pad là một bộ nút riêng",
             "• Trong game bấm D‑pad để đổi, ví dụ ↑ Đá thường, → Phạt góc, ↓ Penalty.\n" +
             "• Ở màn Gán nút: chạm ô để xem nút của layout đó. Ô \"+ Tạo\" để tạo mới, sao chép hoặc để trống.\n" +
             "• Chạm lại ô đang chọn: đổi tên, đổi hướng, sao chép, xóa.\n" +
             "• Bản sao là bản riêng: sửa layout này không đổi layout kia, trừ khi bạn chọn áp dụng cho cả hai."),
         Part(R.drawable.ic_tune, "Độ nhạy", "Chỉnh chung cho mọi nút hoặc riêng từng nút",
+            "• Vùng chết: tăng nếu cần tự trôi. Cần trái và cần phải chỉnh riêng.\n" +
+            "• Độ sâu cò: bóp tới mức nào thì tính là bấm.\n" +
             "• Dừng gọn khi buông: càng cao cầu thủ dừng càng nhanh khi thả cần.\n" +
             "• Độ dài vuốt và thời gian vuốt: chỉnh cho đường chuyền, cú sút mạnh hay nhẹ.\n" +
             "• Nút nào có độ nhạy riêng thì không theo thanh chung. Bấm \"Về độ nhạy chung\" để bỏ."),
@@ -75,6 +96,7 @@ class GuideActivity : Activity() {
             "• Tự canh theo màn hình: vị trí nút tự đổi khi dùng trên máy khác cỡ."),
         Part(R.drawable.ic_tool, "Gặp lỗi", "Thử theo thứ tự từ trên xuống",
             "• Tay cầm không nhận: Bấm thử tay cầm xem nút có sáng không. Không sáng thì chuyển sang chế độ Android hoặc X‑input.\n" +
+            "• Nút sáng sai chỗ: ở màn Bấm thử, bấm \"Nút sáng sai chỗ?\", chạm nút đó trên hình rồi bấm nút thật. PadMap nhớ cho riêng tay cầm này.\n" +
             "• Không thấy nút nổi trong game: trang trò chơi › Đặt nút để hiện lại.\n" +
             "• Màn chỉnh bị kẹt: kéo thanh thông báo, bấm \"Đóng màn chỉnh\".\n" +
             "• Cần trái bị trôi: Bấm thử tay cầm › Gửi dữ liệu cần trái.\n" +
