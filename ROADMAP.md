@@ -50,6 +50,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- build-72 (23/12): màn chính kiểu Mantis: thanh 3 tab dưới đáy (Trang chủ / Trò chơi / Cài đặt), thanh trên gọn (logo + đổi nền + ?), thẻ trạng thái mới (tiêu đề Sẵn sàng / Đang chạy, 2 dòng chấm màu Kích hoạt + Tay cầm), hàng game chơi nhanh ở Trang chủ (chạm = chơi, giữ = thiết lập), thẻ "Mới dùng PadMap?". Cài đặt + Trợ giúp gộp thành danh sách phẳng có nhóm, thêm dòng Phiên bản. Nút Back ở tab khác về Trang chủ.
 - build-71 (23/12): bù chỗ thua Mantis cho trò tự tạo (eFootball không đổi):
   · Xoay camera bằng cần phải (vùng xoay, gạt nhẹ chậm / mạnh nhanh, hết tầm tự đặt lại tay; chỉnh tốc độ + tầm trong màn đặt nút).
   · Ngắm chiêu (smart cast): giữ nút + gạt cần phải, nhả là tung; không gạt = bấm thường.
