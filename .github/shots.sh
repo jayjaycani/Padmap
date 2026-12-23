@@ -49,13 +49,9 @@ adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
 adb shell pkill uinput
 if want e_real; then
 adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
-APK=$(adb shell pm path com.padmap | head -1 | tr -d '\r' | sed 's/package://'); LIB=$(dirname "$APK")/lib/x86_64
-# Chạy với uid shell (2000) như ngoài đời, không phải root
-printf 'export CLASSPATH=%s\nexec app_process /system/bin --nice-name=padmap_server com.padmap.Server ci %s\n' "$APK" "$LIB" > /tmp/pm_server.sh
-adb push /tmp/pm_server.sh /data/local/tmp/pm_server.sh; adb shell chmod 755 /data/local/tmp/pm_server.sh
-(timeout 170 adb shell su 2000 sh /data/local/tmp/pm_server.sh > shots/server.txt 2>&1 &)
-sleep 5; timeout 10 adb shell "ss -ltnp | head -20; id" > shots/ports.txt
+timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
 run e_real x 150
+timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell pkill uinput
 fi

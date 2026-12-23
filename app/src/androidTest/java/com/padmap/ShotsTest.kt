@@ -303,12 +303,12 @@ class ShotsTest {
     private fun land() { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700) }
 
     /**
-     * Chạy thật từ đầu tới cuối: server quyền shell như ngoài đời, tay cầm ảo tự bấm (pad_loop.json),
+     * Chạy thật từ đầu tới cuối: app tự kích hoạt qua ADB của máy ảo (kể cả khi phần chạy nền cũ còn giữ cổng
+     * với mã khác, như lúc cài lại app), tay cầm ảo tự bấm (pad_loop.json),
      * bấm nút Bắt đầu trên giao diện rồi ghi lại mọi chỗ PadMap chạm xuống màn hình.
      */
     @Test fun e_real() {
         val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "real.txt").writeText(log.toString()) }
-        prefs.edit().putString("serverToken", "ci").commit()
         // Tay cầm ảo tự bấm bắt đầu sau 19 giây, lúc đó màn trận đấu đã hiện
         ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pad_loop.json"); val padAt = System.currentTimeMillis()
         Thread.sleep(3500); land()
