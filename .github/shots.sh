@@ -28,6 +28,8 @@ pull() { timeout 60 adb pull /data/data/com.padmap/files/shots/. shots/ > /dev/n
 want() { [ ! -s .github/only ] || grep -qw "$1" .github/only; }
 run() { want $1 || return 0; timeout 20 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; date | tee -a shots/run.txt
   timeout ${3:-420} adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; pull; }
+# Trả cỡ màn và chiều xoay về như máy thật (bài trước có thể đã ép màn nằm ngang)
+natural() { adb shell wm size 1080x2340; adb shell cmd window user-rotation free; sleep 3; }
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 run a_noPad
 if [ "$API" -ge 31 ]; then
@@ -53,13 +55,13 @@ if want g_engine; then
 adb shell "ls /system/usr/keylayout /vendor/usr/keylayout /odm/usr/keylayout 2>/dev/null" > shots/kl_list.txt
 for v in 054c 057e 045e 2dc8 3537 1532 0f0d; do adb shell "cd /system/usr/keylayout; for f in Vendor_${v}_*.kl; do echo \"== \$f\"; cat \$f; done" >> shots/kl_all.txt 2>/dev/null; done
 adb shell cat /system/usr/keylayout/Generic.kl > shots/kl_generic.txt
-adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
+natural; adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
 run g_engine x 300
 fi
 # Chạy thật: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
 adb shell "pkill -f 'commands.[u]input'"; sleep 2
 if want e_real; then
-adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
+natural; adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
 timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
 run e_real x 200
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt

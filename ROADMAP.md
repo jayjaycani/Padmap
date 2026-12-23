@@ -60,6 +60,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Độ nhạy: vùng chết cần phải riêng, độ sâu cò, camera ngang / dọc riêng.
   · Ô bật nhanh ở thanh cài đặt nhanh, lối tắt từng game ra màn hình chính, pin tay cầm ở Trang chủ + nhắc pin yếu trong game (Android 12+), báo lỗi khi app văng, "Có gì mới".
   · Tự lo: thoát game khi đang giữ khóa nút hoặc macro đang lặp thì tự nhả; rời app giữa lúc gán nút thì map chạy tiếp, quay lại thì tạm dừng; bấm đúp nút Bắt đầu tính một lần; app bị hệ thống tắt rồi mở lại vẫn biết map đang chạy.
+  · LỖI NẶNG tìm ra lúc thử: phần chạy nền cũ còn sống mà mã đã đổi (cài lại app, xóa dữ liệu) thì kích hoạt có lúc đứng mãi ở "Đang kích hoạt". Do thư viện ADB đứng im khi đọc phiên + phần nền mới tắt luôn vì cổng cũ chưa nhả. Đã sửa: mọi lệnh ADB chạy ở luồng riêng có giới hạn giờ, phiên kẹt thì nối phiên mới, phần nền thử mở cổng lại trong 5 giây. Đo trên máy ảo: kích hoạt đè lên phần nền cũ mất khoảng 2 giây. (Bẫy: `pkill -9 -f` của toybox coi "-9" là chữ cần tìm, giết luôn phiên shell đang chạy lệnh.)
+  · Bảng phím của máy thiếu dòng (vài hãng cắt bớt) thì nút, trục còn thiếu lấy theo bảng chung của Android, không thành nút chết.
   · Đã thử thật trên máy ảo Android 15 với 5 kiểu tay cầm ảo (GameSir, PS4, Xbox, tay lạ kiểu XInput, Switch Pro): cùng bấm một bài, PadMap chạm cùng một chuỗi chỗ. CHƯA thử trên máy thật và tay cầm thật.
   · Bài thử mới trong CI: `f_new` (màn mới, giữ thẻ, ghi macro), `g_engine` (tay cầm nhiều hãng, kết quả ở `engine.txt`); tay cầm ảo tạo bằng `.github/pads/make.py`.
   · Cần người dùng thử: (1) eFootball vẫn đá như cũ, (2) giữ thẻ, (3) turbo + macro trong trận, (4) tên nút trên game có làm chậm game không, (5) ai có tay PS / Xbox thì thử.

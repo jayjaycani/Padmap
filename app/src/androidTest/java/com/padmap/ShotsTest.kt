@@ -312,13 +312,13 @@ class ShotsTest {
     private fun holdMenu(id: String) {
         val v = byTag("game:$id") ?: return; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis()
         touch(0, x, y, t); Thread.sleep(330); save("f01_hold_a_lift"); Thread.sleep(750); save("f01_hold_b_menu")
-        put2("menu hiện khi chưa nhả tay: ${roots().any { find(it, "Đổi tên") != null }}")
+        put2("menu hiện khi chưa nhả tay: ${roots().any { find(it, "Đưa ra màn hình chính") != null }}")
         for (k in 1..12) { touch(2, x - k * 24f, y + k * 30f, t); Thread.sleep(16) }
-        Thread.sleep(500); save("f01_hold_c_dragafter"); put2("kéo tiếp thì menu đóng: ${roots().none { find(it, "Đổi tên") != null }}")
+        Thread.sleep(500); save("f01_hold_c_dragafter"); put2("kéo tiếp thì menu đóng: ${roots().none { find(it, "Đưa ra màn hình chính") != null }}")
         touch(1, x - 288f, y + 360f, t); Thread.sleep(600); put2("thứ tự sau khi thả: ${ConfigStore.games(ctx).map { it.name }}")
         // Giữ rồi nhả: menu vẫn mở, bấm Xóa ra hộp hỏi
         val w = byTag("game:$id") ?: return; val (a, b) = center(w); val t2 = android.os.SystemClock.uptimeMillis()
-        touch(0, a, b, t2); Thread.sleep(900); touch(1, a, b, t2); Thread.sleep(400); put2("nhả tay menu vẫn còn: ${roots().any { find(it, "Đổi tên") != null }}")
+        touch(0, a, b, t2); Thread.sleep(900); touch(1, a, b, t2); Thread.sleep(400); put2("nhả tay menu vẫn còn: ${roots().any { find(it, "Đưa ra màn hình chính") != null }}")
         tap("Xóa", 60); for (k in 0..4) { save("f01_hold_d_next$k") }
     }
     private val log2 = StringBuilder(); private fun put2(s: String) { log2.append(s).append('\n'); File(out, "new.txt").writeText(log2.toString()) }
@@ -437,6 +437,7 @@ class ShotsTest {
         home("g_end") { a ->
             val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 60000) Thread.sleep(300)
             put("kích hoạt: ${Bridge.svc != null} sau ${System.currentTimeMillis() - s0} ms, ${Starter.lastDiag}"); val sv = Bridge.svc ?: return@home
+            put("màn ngang=${wide()}"); if (!wide()) return@home // màn dọc thì chỗ chạm tính sai hết, không có gì để so
             ins.runOnMainSync { a.setContentView(View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); setOnTouchListener { v, e ->
                 if (e.actionMasked != 2) { val i = e.actionIndex; touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)) }
                 else for (i in 0 until e.pointerCount) touches.add(Triple(System.currentTimeMillis(), 2, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
@@ -499,13 +500,23 @@ class ShotsTest {
 
     private fun byDescStart(t: String): View? = roots().asReversed().firstNotNullOfOrNull { r -> fun go(v: View): View? { if (v.isShown && v.contentDescription?.startsWith(t) == true) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }; go(r) }
 
-    /** Xoay ngang; có lúc lệnh xoay của bộ thử không ăn thì dùng lệnh hệ thống, thử tới khi ngang thật. */
+    private fun cmd(s: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(s)).use { it.readBytes().toString(Charsets.UTF_8) }
+    private fun wide(): Boolean { val p = android.graphics.Point(); @Suppress("DEPRECATION") (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(0).getRealSize(p); return p.x > p.y }
+
+    /** Xoay ngang. Máy ảo có lúc kẹt màn dọc (sau khi đổi cỡ màn): khi đó ép luôn cỡ màn nằm ngang, shots.sh trả lại sau mỗi bài. */
     private fun land() {
-        fun wide(): Boolean { val p = android.graphics.Point(); @Suppress("DEPRECATION") (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(0).getRealSize(p); return p.x > p.y }
-        for (i in 0 until 4) {
+        for (i in 0 until 2) {
             ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700); if (wide()) return
-            ins.uiAutomation.executeShellCommand("cmd window user-rotation lock 1").close(); Thread.sleep(900); if (wide()) return
+            cmd("cmd window user-rotation lock 1"); Thread.sleep(900); if (wide()) return
         }
+        // Màn hình chính của máy ảo chỉ chạy dọc: mở thử một màn của app rồi mới kết luận là kẹt
+        val a = ins.startActivitySync(Intent(ctx, GuideActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        for (i in 0 until 8) { Thread.sleep(400); if (wide()) break }
+        if (!wide()) {
+            val f = File(out, "rotation.txt"); f.appendText(cmd("dumpsys window displays").lines().filter { "otation" in it || "rientation" in it }.joinToString("\n") + "\n")
+            cmd("cmd window user-rotation lock 0"); cmd("wm size 2340x1080"); Thread.sleep(2500); f.appendText("ép cỡ màn nằm ngang: ${wide()}\n\n")
+        }
+        ins.runOnMainSync { a.finish() }; Thread.sleep(500)
     }
 
     /**
@@ -531,7 +542,7 @@ class ShotsTest {
             ins.runOnMainSync { a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).setOnTouchListener { v, e ->
                 val i = e.actionIndex; touches.add("%d ngón=%d %.3f %.3f".format(e.actionMasked, e.pointerCount, e.getRawXCompat(i) / v.width, e.getRawYCompat(i) / v.height)); true } }
             Thread.sleep((padAt + 35_000 - System.currentTimeMillis()).coerceAtLeast(3000))
-            put("chạm nhận được khi đang chạy: ${touches.size}"); touches.filter { !it.startsWith("2") }.take(40).forEach { put("  $it") }
+            put("chạm nhận được khi đang chạy: ${touches.size} (màn ngang=${wide()})"); touches.filter { !it.startsWith("2") }.take(40).forEach { put("  $it") }
             val mv = touches.filter { it.startsWith("2") }; put("  di chuyển: ${mv.size}, vd ${mv.take(3)} … ${mv.takeLast(2)}")
             val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)); put("vị trí: pass=${pos.optJSONArray("pass")} joystick=${pos.optJSONArray("joystick")}")
             save("a2_real_match")
@@ -556,14 +567,14 @@ class ShotsTest {
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(7000)
         put("tự bật, đã mở game: đang mở=${fg()} map=${Bridge.running}"); save("a6_automap")
         // Bật tên nút: lớp phủ không được làm Android chặn chạm vào game (máy chặn khi lớp phủ đậm từ 80%). Lớp phủ đặc là để biết phép thử có tác dụng
-        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2500)
+        if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2500) }
         fun blocked() = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("logcat -d -s InputDispatcher")).use { it.readBytes().toString(Charsets.UTF_8) }.lines().count { "untrusted touch" in it }
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = View(ctx); val b0 = blocked()
         ins.runOnMainSync { wm.addView(thick, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT)) }
         Thread.sleep(4500); val b1 = blocked(); ins.runOnMainSync { wm.removeView(thick) }; Thread.sleep(600)
         val b2 = blocked(); ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(true) }; Thread.sleep(5500); save("a7_labels"); val b3 = blocked()
-        put("chạm bị Android chặn: lớp phủ đặc ${b1 - b0} (cần > 0), tên nút ${b3 - b2} (cần 0), đang mở=${fg()} map=${Bridge.running}")
+        put("chạm bị Android chặn: lớp phủ đặc ${b1 - b0} (cần > 0), tên nút ${b3 - b2} (cần 0), đang mở=${fg()} map=${Bridge.running} màn ngang=${wide()}")
         ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(false) }
         ins.uiAutomation.performGlobalAction(home); Thread.sleep(6000)
         put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
