@@ -96,8 +96,8 @@ object GameApps {
             // Dòng = tên nhóm (String) hoặc app
             val rows = ArrayList<Any>()
             val games = apps.filter { it.game }
-            if (games.isNotEmpty()) { rows += "Game"; rows += games; rows += "Ứng dụng khác" }
-            rows += apps.filter { !it.game }
+            if (games.isNotEmpty()) { rows.add("Game"); rows.addAll(games); rows.add("Ứng dụng khác") }
+            rows.addAll(apps.filter { !it.game })
             a.runOnUiThread {
                 (listView.tag as? View)?.let { listView.removeFooterView(it) }
                 listView.adapter = object : BaseAdapter() {

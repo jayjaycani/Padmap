@@ -186,12 +186,12 @@ class GameActivity : Activity() {
     }
 
     private fun gameSheet() = sheet("Game, ảnh và màn hình") { d ->
-        val a = this@GameActivity; val own = GameApps.hasCustomIcon(a, id); val mine = id != ConfigStore.EFOOTBALL
+        val a = this@GameActivity; val gid = a.id; val own = GameApps.hasCustomIcon(a, gid); val mine = gid != ConfigStore.EFOOTBALL
         addView(Ui.row(a, R.drawable.ic_games, "Game sẽ mở", "Khi bấm Chơi", value = pkg?.let { GameApps.label(a, it) } ?: "Chưa chọn") { d.closeThen { pickGame() } })
         addView(Ui.row(a, R.drawable.ic_image, if (own) "Đổi ảnh riêng" else "Chọn ảnh từ thư viện", "Ảnh hiện trên thẻ trò chơi") {
             d.closeThen { startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), PICK_IMG) }
         })
-        if (own) addView(Ui.row(a, R.drawable.ic_x, "Bỏ ảnh riêng", if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu") { d.closeThen { GameApps.clearCustomIcon(a, id); recreate() } })
+        if (own) addView(Ui.row(a, R.drawable.ic_x, "Bỏ ảnh riêng", if (pkg != null) "Dùng lại icon của game" else "Dùng lại chữ cái đầu") { d.closeThen { GameApps.clearCustomIcon(a, gid); recreate() } })
         addView(Ui.switchRow(a, R.drawable.ic_phone, "Tự canh theo màn hình", "Vị trí nút tự đổi giữa điện thoại và tablet. Máy này: ${Fit.bucketName(ConfigStore.bucketNow(a))}", ConfigStore.autoFit(a), divider = mine) { on ->
             ConfigStore.setAutoFit(a, on); thread { Bridge.reload(a) }; true
         })
