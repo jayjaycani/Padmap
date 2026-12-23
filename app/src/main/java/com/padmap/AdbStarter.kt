@@ -117,6 +117,7 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                     while (now() < end) {
                         Thread.sleep(200)
                         SocketMapper.connect(ctx)?.let { mark("[$name] nối được phần nền"); sh.close(); ok = true; return it }
+                        if (sh.done && !sh.out.contains("started")) break // phiên đã đóng mà lệnh chưa chạy tới nơi: khỏi chờ
                     }
                     mark("[$name] chờ mãi chưa nối được: ${sh.out}")
                     trace.append("[$name] ").append(sh.out.toString().replace("started", "").trim()).append('\n')
@@ -154,7 +155,7 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
          */
         private class Shell(m: AdbStarter, cmd: String) {
             val out = StringBuffer()
-            @Volatile private var done = false
+            @Volatile var done = false; private set
             @Volatile private var st: io.github.muntashirakon.adb.AdbStream? = null
 
             init {

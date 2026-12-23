@@ -118,6 +118,10 @@ class PadProfile(
                     else if (trigger(rx) == true) { set(rx, "lt"); set(ry, "rt") }
                 }
             }
+            // Bảng phím của máy thiếu nút hay trục nào thì lấy theo bảng chung, không để nút đó thành nút chết
+            val g = parse(GENERIC)
+            for ((c, n) in g.keys) { val k = KEYS[n] ?: continue; if (c in keys && c !in b && k !in b.values && k != "c" && k != "z") b[c] = k }
+            for ((c, n) in g.axes) { val k = AXES[n] ?: continue; if (c in axes && c !in a && k !in a.values) a[c] = k }
             return PadProfile(name, id[1], id[2], id[3], file, b, a, kl.inverted.filter { it in a }.toSet(), kl.axes.filterKeys { it in axes })
         }
 
