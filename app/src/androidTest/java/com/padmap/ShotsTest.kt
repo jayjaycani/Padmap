@@ -706,7 +706,7 @@ class ShotsTest {
         val js = ctx.getSystemService(android.app.job.JobScheduler::class.java); check(js.allPendingJobs.any { it.id == ReplyJob.ID }, "có thư chờ thì hẹn giờ hỏi lại"); shot("h34_waiting", ThreadActivity::class.java, Inbox.all(ctx).first().id)
         for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); check(js.allPendingJobs.none { it.id == ReplyJob.ID }, "hết thư chờ thì thôi hỏi")
         fun ask() = Inbox.put(ctx, Inbox.Ticket("TESTPAD222", "2NBToWbZMcxKc-_NAspyFA", "Báo lỗi", mutableListOf(Inbox.Msg(true, 1_700_000_000_000L.coerceAtLeast(now - 26 * 3600_000L), "Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"))))
-        ask(); val got = Inbox.poll(ctx, 0); check(got.size == 1 && Inbox.unread(ctx) == 1, "lấy trả lời thật từ GitHub: ${got.firstOrNull()?.msgs?.filter { !it.mine }?.map { it.text }}")
+        ask(); var got = Inbox.poll(ctx, 0); for (k in 0 until 4) if (got.isEmpty()) { put2("  lần ${k + 1} chưa lấy được, thử lại"); Thread.sleep(3000); got = Inbox.poll(ctx, 0) }; check(got.size == 1 && Inbox.unread(ctx) == 1, "lấy trả lời thật từ GitHub: ${got.firstOrNull()?.msgs?.filter { !it.mine }?.map { it.text }}")
         check(Inbox.poll(ctx, 0).isEmpty(), "hỏi lại thì không báo trùng"); check(Inbox.open("AAAA", "2NBToWbZMcxKc-_NAspyFA") == null, "tệp hỏng thì bỏ qua")
         home("h35_popup") { Thread.sleep(900) }; home("h36_dot"); theme(1); home("h36_dot_light"); theme(0); home("h37_settings", 2) { Thread.sleep(300) }
         shot("h38_list", SupportActivity::class.java); theme(1); shot("h38_list_light", SupportActivity::class.java); theme(0)

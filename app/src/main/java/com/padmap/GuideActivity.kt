@@ -18,7 +18,7 @@ class GuideActivity : Activity() {
         Part(R.drawable.ic_intro, "Bắt đầu nhanh", "Kích hoạt, kết nối tay cầm, đặt nút, chơi",
             "1. Kích hoạt (làm 1 lần): ở Trang chủ bấm nút cam lớn, làm theo 4 bước.\n" +
             "2. Kết nối tay cầm bằng Bluetooth như bình thường. Vào Cài đặt › Bấm thử tay cầm xem nút có sáng không.\n" +
-            "3. Chạm thẻ trò chơi, bấm Đặt nút, mở game, bấm nút tay cầm nổi › Sửa vị trí nút, kéo từng chấm tới đúng nút trên game rồi Lưu.\n" +
+            "3. Đặt nút cho khớp máy bạn, làm một lần: vào game, bấm nút tay cầm nổi. eFootball bấm Chụp bố cục, game khác bấm Đặt nút nhanh rồi chạm lần lượt vào từng nút của game.\n" +
             "4. Bấm nút tròn trên thẻ trò chơi: PadMap bật map phím rồi mở game."),
         Part(R.drawable.ic_bolt, "Kích hoạt", "Cấp quyền một lần, không cần máy tính hay root",
             "• Bước 1: Thông tin điện thoại › Thông tin phần mềm › chạm 7 lần \"Số hiệu bản tạo\".\n" +
@@ -34,6 +34,7 @@ class GuideActivity : Activity() {
             "• Thẻ trò chơi: nút tròn để chơi luôn, chạm vào thẻ để thiết lập.\n" +
             "• Lỗi kích hoạt: bấm \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi không dây\" hiện ngay trên đó."),
         Part(R.drawable.ic_move, "Đặt nút lên game", "Kéo các chấm tới đúng nút trên màn game",
+            "• Đặt nút nhanh (game khác eFootball): vào trận, bấm nút tay cầm nổi › Đặt nút nhanh. PadMap hỏi nút nào thì chạm đúng nút đó của game, giữ rồi rê để canh cho trúng giữa.\n" +
             "• Nút tay cầm nổi trên game: chạm để mở menu Hiện tên nút, Bảng phím, Sửa vị trí nút, Chụp bố cục, Đá AI, Bật hoặc tắt map phím.\n" +
             "• Kéo nút nổi đi đâu cũng được, thả ra nó dính mép. Kéo vào vòng ✕ ở dưới để ẩn. Hiện lại: trang trò chơi › Đặt nút.\n" +
             "• Trong màn chỉnh: giữ chấm và kéo để đặt. Mũi tên quanh chấm là hướng vuốt.\n" +
@@ -80,6 +81,13 @@ class GuideActivity : Activity() {
             "• Dừng gọn khi buông: càng cao cầu thủ dừng càng nhanh khi thả cần.\n" +
             "• Độ dài vuốt và thời gian vuốt: chỉnh cho đường chuyền, cú sút mạnh hay nhẹ.\n" +
             "• Nút nào có độ nhạy riêng thì không theo thanh chung. Bấm \"Về độ nhạy chung\" để bỏ."),
+        Part(R.drawable.ic_pad, "FC Mobile", "Bộ phím dựng sẵn, đặt nút một lần là chơi",
+            "• Máy cài FC Mobile thì trò tự hiện trong danh sách. Chưa thấy thì bấm Thêm › FC Mobile.\n" +
+            "• A chuyền, X chuyền bổng, Y chọc khe, B sút, RT giữ để chạy, LB đổi người. Lúc thủ: B xoạc, Y gọi hậu vệ thứ hai.\n" +
+            "• Kiểu sút: RB + B cứa lòng, LB + B lốp, LT + B uy lực, LT + X giả sút.\n" +
+            "• Kỹ thuật: gạt cần phải theo hướng, hoặc bấm R3. Đang chạy vẫn gạt được.\n" +
+            "• Đủ mọi tổ hợp: trang trò chơi › Bảng phím.\n" +
+            "• Nhà phát hành cấm phần mềm thứ ba và có khóa nick, nên thử ở tài khoản phụ trước."),
         Part(R.drawable.ic_mouse, "Chuột ảo và game khác", "Bắn súng, MOBA, nhập vai",
             "• Thêm game: tab Trò chơi › Thêm, chọn game trên máy rồi chọn bố cục mẫu.\n" +
             "• Chuột ảo: bấm Select để hiện con trỏ, cần phải để di, A hoặc RT để bấm (giữ để kéo), B để tắt.\n" +
@@ -102,7 +110,8 @@ class GuideActivity : Activity() {
             "• Không thấy nút nổi trong game: trang trò chơi › Đặt nút để hiện lại.\n" +
             "• Màn chỉnh bị kẹt: kéo thanh thông báo, bấm \"Đóng màn chỉnh\".\n" +
             "• Cần trái bị trôi: Bấm thử tay cầm › Gửi dữ liệu cần trái.\n" +
-            "• Đá AI đứng im: Bấm thử tay cầm › Nhật ký phần chạy nền, chụp lại rồi gửi ở Hỗ trợ và góp ý."),
+            "• Đá AI đứng im: Bấm thử tay cầm › Nhật ký phần chạy nền, chụp lại rồi gửi ở Hỗ trợ và góp ý.\n" +
+            "• Còn vướng: Cài đặt › Hỗ trợ và góp ý. Câu trả lời hiện ngay trong PadMap."),
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {

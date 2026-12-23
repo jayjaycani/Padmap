@@ -93,15 +93,21 @@ object Inbox {
         return true
     }
 
-    /** Tệp trả lời của một thư, null nếu chưa có. GitHub API trước, bị giới hạn lượt hỏi thì sang đường tải thẳng. */
-    private fun fetch(id: String): String? {
+    /** [text] null = chưa có trả lời · [ok] false = không hỏi được (mất mạng, GitHub bận). */
+    private class Net(val text: String?, val ok: Boolean)
+
+    /** Tệp trả lời của một thư. GitHub API trước, bị giới hạn lượt hỏi thì sang đường tải thẳng. */
+    private fun fetch(id: String): Net {
+        var why = ""
         for ((u, api) in listOf("https://api.github.com/repos/$REPO/contents/t/$id?ref=$BRANCH" to true, "https://raw.githubusercontent.com/$REPO/$BRANCH/t/$id" to false)) try {
             val h = URL(u).openConnection() as HttpURLConnection
             h.connectTimeout = 8000; h.readTimeout = 8000; h.useCaches = false
             if (api) h.setRequestProperty("Accept", "application/vnd.github.raw")
-            when (h.responseCode) { 200 -> return h.inputStream.bufferedReader().use { it.readText() }; 404 -> return null }
-        } catch (_: Throwable) {}
-        return null
+            when (h.responseCode) { 200 -> return Net(h.inputStream.bufferedReader().use { it.readText() }, true); 404 -> return Net(null, true) }
+            why += " ${h.responseCode}"
+        } catch (e: Throwable) { why += " ${e.javaClass.simpleName}" }
+        android.util.Log.w("padmap", "hộp thư: không hỏi được,$why")
+        return Net(null, false)
     }
 
     /** Mở khóa: 12 byte đầu là số ngẫu nhiên của lần mã hóa, còn lại là AES-GCM của {"r":[{"at":ms,"t":"…"}]}. */
@@ -119,7 +125,9 @@ object Inbox {
         prefs(c).edit().putLong("mailAt", now).apply()
         val fresh = ArrayList<Ticket>()
         for (w in wait) {
-            val got = open(fetch(w.id) ?: continue, w.key) ?: continue
+            val n = fetch(w.id)
+            if (!n.ok) prefs(c).edit().putLong("mailAt", 0).apply() // lần mở app sau hỏi lại ngay, không đợi
+            val got = open(n.text ?: continue, w.key) ?: continue
             edit(c, w.id) { t ->
                 val have = t.msgs.filter { !it.mine }.map { it.at }.toSet(); val add = got.filter { it.at !in have }
                 if (add.isNotEmpty()) { t.msgs += add; t.msgs.sortBy { it.at }; t.unread = true; t.closed = false; fresh += t }
