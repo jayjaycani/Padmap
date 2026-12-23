@@ -1,0 +1,5 @@
+{
+  "name": "padmap-may-chu", "private": true, "type": "module",
+  "scripts": { "test": "node --test test/", "dev": "wrangler dev --local --port 8787" },
+  "devDependencies": { "miniflare": "^4", "wrangler": "^4" }
+}

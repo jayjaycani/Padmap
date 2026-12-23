@@ -1,0 +1,12 @@
+{
+  // Máy chủ PadMap trên Cloudflare Workers. Quy trình đưa lên: .github/workflows/server.yml
+  "name": "padmap",
+  "main": "src/index.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/dev/*", "/sepay", "/tai"] },
+  // database_id được quy trình điền lúc đưa lên (tự tạo nếu chưa có)
+  "d1_databases": [{ "binding": "DB", "database_name": "padmap", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "triggers": { "crons": ["17 19 * * *"] }
+}

@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { start, readTicket, hash, wait } from './lib.mjs'
+
+const eq = assert.equal, ok = assert.ok
+const BANK = { bank_bin: '970422', bank_name: 'MB', bank_no: '0123456789', bank_owner: 'NGUYEN VAN A' }
+
+test('chưa bật bán: ai cũng dùng đủ, vé ký đúng', async t => {
+  const s = await start(); t.after(s.stop); const a = await new s.Phone('A', '1.1.1.1').install()
+  const r = await a.start(); eq(r.plan, 'free'); ok(readTicket(r.ticket).e > r.now + 29 * 86400); eq(r.price, undefined)
+  eq((await s.call('/api/ping', { auth: 'Bearer m00000000000.' + 'x'.repeat(32) })).status, 401)
+  eq((await s.call('/api/ql/tong-quan', { method: 'GET', auth: 'Bearer sai' })).status, 401)
+  const no = await s.ql('cai-dat', { selling: true }); eq(no.status, 409); eq((await s.ql('cai-dat', null, 'GET')).selling, false)
+})
+
+test('dùng thử: gỡ cài lại, xóa sạch máy vẫn không được thử lại; máy lô chung số máy không bị oan', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true })
+  const a = await new s.Phone('A', '1.1.1.1').install()
+  let r = await a.api('ping', {}); eq(r.plan, 'new'); eq(r.ticket, null); eq(r.trial.days, 3)
+  r = await a.start(); eq(r.plan, 'trial'); ok(Math.abs(r.end - r.now - 3 * 86400) < 5); eq(readTicket(r.ticket).e, r.end)
+  await s.dev('lui?ngay=2')
+  // gỡ app cài lại: cùng mã Android
+  const b = await new s.Phone('A', '1.1.1.1', { aid: a.aid, sn: a.sn }).install(); eq(b.id, a.id)
+  r = await b.api('ping', {}); eq(r.plan, 'trial'); ok(r.end - r.now < 86400 + 5)
+  eq((await a.api('ping', {})).status, 401, 'chìa cũ hết tác dụng sau khi cài lại')
+  // khôi phục cài đặt gốc: mã Android đổi, số máy còn
+  const c = await new s.Phone('A', '5.5.5.5', { sn: a.sn }).install(); r = await c.start(); eq(r.plan, 'trial'); ok(r.end - r.now < 86400 + 5)
+  await s.dev('lui?ngay=2'); r = await c.start(); eq(r.plan, 'over'); eq(r.ticket, null)
+  // cả lô máy rẻ chung một số máy: vài máy đầu bị nhầm, sau đó hệ thống biết mà bỏ qua số máy
+  const same = hash('0000lô'); let plans = []
+  for (let i = 0; i < 7; i++) { const p = await new s.Phone('Lô' + i, '7.7.7.' + i, { sn: same }).install(); if (i === 1) await s.dev('lui?ngay=9'); plans.push((await p.start()).plan) }
+  eq(plans.at(-1), 'trial'); eq(plans.at(-2), 'trial')
+  // chủ app cho thêm ngày
+  await s.ql('may/' + c.id, { do: 'trial', days: 2 }); r = await c.api('ping', {}); eq(r.plan, 'trial'); ok(r.end - r.now > 86400)
+})
+
+test('đăng nhập bằng mã email, mã sai, mã hết lượt', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true }); const a = await new s.Phone('A', '1.1.1.1').install()
+  eq((await a.api('login/code', { email: 'sai' })).status, 400)
+  await a.api('login/code', { email: 'Khach@Gmail.com ' }); const m = s.box.mails.at(-1); eq(m.to, '<khach@gmail.com>'); const code = /\d{6}/.exec(m.subject)[0]; ok(m.text.includes(code) && m.html.includes(code)); ok(/là mã đăng nhập PadMap/.test(m.subject))
+  eq((await a.api('login', { email: 'khach@gmail.com', code: '000000' === code ? '111111' : '000000' })).error, 'ma_sai')
+  const r = await a.api('login', { email: 'khach@gmail.com', code }); eq(r.account.email, 'khach@gmail.com'); eq(r.account.left, 5)
+  eq((await a.api('login', { email: 'khach@gmail.com', code })).error, 'ma_het_han')
+  for (let i = 0; i < 4; i++) await a.api('login/code', { email: 'khach@gmail.com' }); eq((await a.api('login/code', { email: 'khach@gmail.com' })).status, 429)
+  await a.api('login/code', { email: 'b@b.vn' }); for (let i = 0; i < 6; i++) await a.api('login', { email: 'b@b.vn', code: '12' }); eq((await a.api('login', { email: 'b@b.vn', code: '12' })).error, 'ma_het_han')
+})
+
+test('một tài khoản một máy, 5 lần chuyển trong 30 ngày, cùng Wi-Fi không tính', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true, max_devices: 2 })
+  const a = await new s.Phone('Máy A', '1.1.1.1').install(), b = await new s.Phone('Máy B', '2.2.2.2').install()
+  await a.login('x@y.vn'); await b.login('x@y.vn'); const id = (await s.ql('khach?q=x@y', null, 'GET')).list[0].id; await s.ql('khach/' + id, { do: 'life' })
+  let r = await a.start(); eq(r.plan, 'full'); eq(r.seat, true); ok(r.ticket)
+  await a.api('ping', { playing: true })
+  r = await b.api('ping', {}); eq(r.plan, 'full'); eq(r.seat, false); eq(r.ticket, null)
+  r = await b.start(); eq(r.error, 'may_khac'); eq(r.busy, true); eq(r.left, 5); eq(r.other, 'Máy A')
+  r = await b.start(true); eq(r.seat, true); eq(r.account.left, 4)
+  r = await a.api('ping', { playing: true }); eq(r.seat, false, 'máy cũ phải dừng')
+  // đăng xuất rồi vào lại đúng máy đang chơi: không tính
+  await b.api('logout'); r = await b.login('x@y.vn'); r = await b.start(); eq(r.seat, true); eq(r.account.left, 4)
+  for (const p of [a, b, a, b]) eq((await p.start(true)).seat, true)
+  r = await a.start(true); eq(r.error, 'het_luot'); ok(r.next > 0); eq((await b.start()).seat, true, 'máy đang giữ chỗ vẫn chơi bình thường')
+  // hết lượt rồi thì bạn bè đăng nhập ké cũng không chơi được
+  const c = await new s.Phone('Máy C', '3.3.3.3').install(); await c.login('x@y.vn'); eq((await c.start(true)).error, 'het_luot')
+  eq((await a.api('ping', {})).account, undefined, 'quá 2 máy thì máy lâu không dùng bị đăng xuất'); eq((await b.api('ping', {})).seat, true)
+  // sau 30 ngày lại có lượt; chủ app cũng trả lượt được
+  await s.dev('chuyen?ngay=31'); eq((await c.start(true)).seat, true)
+  await s.ql('khach/' + id, { do: 'moves' })
+  // điện thoại và máy tính bảng cùng Wi-Fi nhà
+  await s.dev('mang'); const nha = '8.8.8.8', d1 = await new s.Phone('Điện thoại', nha).install(), d2 = await new s.Phone('Máy tính bảng', nha).install()
+  await d1.login('nha@y.vn'); await d2.login('nha@y.vn'); const n = (await s.ql('khach?q=nha@', null, 'GET')).list[0].id; await s.ql('khach/' + n, { do: 'life' })
+  await d1.start(); d1.ip = '4.4.4.4'; for (let i = 0; i < 8; i++) r = await [d2, d1][i % 2].start(true); eq(r.seat, true); eq(r.account.left, 5)
+})
+
+test('mua: QR đúng chuẩn, SePay báo tiền, thiếu tiền, gửi trùng, xác nhận tay, hết suất giá mở bán', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true, sepay_key: 'khoa-sepay', early_slots: 2, price_early: 49000, price_life: 99000 })
+  const a = await new s.Phone('A', '1.1.1.1').install(); eq((await a.api('buy', { plan: 'life' })).status, 401); await a.login('mua@y.vn')
+  let r = await a.api('ping', {}); eq(r.price.life, 49000); eq(r.price.left, 2)
+  const o = await a.api('buy', { plan: 'life' }); eq(o.amount, 49000); eq(o.auto, true); ok(/^PM[2-9A-Z]{6}$/.test(o.id)); eq((await a.api('buy', { plan: 'life' })).id, o.id, 'bấm lại vẫn là đơn cũ')
+  const crc = s => { let c = 0xFFFF; for (const x of s) { c ^= x.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? (c << 1 ^ 0x1021) & 0xFFFF : c << 1 & 0xFFFF } return c.toString(16).toUpperCase().padStart(4, '0') }
+  eq(crc('123456789'), '29B1'); eq(o.qr.slice(-4), crc(o.qr.slice(0, -4))); ok(o.qr.includes('0006970422' + '01100123456789') && o.qr.includes('540549000') && o.qr.includes('0808' + o.id))
+  const pay = (id, amount, content, key = 'khoa-sepay') => s.call('/sepay', { auth: 'Apikey ' + key, body: { id, gateway: 'MB', transferType: 'in', transferAmount: amount, content, referenceCode: 'FT1' } })
+  eq((await pay(1, 49000, o.id, 'sai')).status, 401)
+  eq((await pay(2, 20000, `MBVCB.99.${o.id}.CT tu A`)).success, true); eq((await a.api('order', { id: o.id })).status, 'short')
+  eq((await pay(2, 20000, o.id)).success, true); eq((await a.api('order', { id: o.id })).status, 'short', 'gửi trùng không cộng hai lần')
+  await pay(3, 29000, 'chuyen bu ' + o.id.toLowerCase()); eq((await a.api('order', { id: o.id })).status, 'paid')
+  r = await a.start(); eq(r.plan, 'full'); ok(r.ticket); eq((await a.api('buy', { plan: 'life' })).error, 'da_mua')
+  ok(await wait(() => s.box.mails.some(m => m.to === '<mua@y.vn>' && m.subject === 'PadMap đã mở khóa') && s.box.mails.some(m => /Có khách mua 49\.000đ/.test(m.subject))))
+  // ngân hàng chèn khoảng trắng vào mã
+  const b = await new s.Phone('B', '2.2.2.2').install(); await b.login('b@y.vn'); const p = await b.api('buy', { plan: 'life' }); await pay(4, 49000, p.id.slice(0, 5) + ' ' + p.id.slice(5) + ' ck'); eq((await b.start()).plan, 'full')
+  // hết 2 suất: về giá chính thức; chủ app xác nhận tay
+  const c = await new s.Phone('C', '3.3.3.3').install(); await c.login('c@y.vn'); r = await c.api('ping', {}); eq(r.price.life, 99000); eq(r.price.left, 0)
+  const q = await c.api('buy', { plan: 'life' }); await c.api('order', { id: q.id, told: true }); eq((await s.ql('tong-quan', null, 'GET')).wait, 1); await s.ql(`don/${q.id}/nhan`, {}); eq((await c.start()).plan, 'full')
+  await s.ql(`don/${q.id}/hoan`, {}); eq((await c.start()).plan, 'trial')
+  await pay(5, 10000, 'tra tien com'); eq((await s.ql('don', null, 'GET')).loose.length, 1)
+  const g = await s.ql('tong-quan', null, 'GET'); eq(g.sold, 2); eq(g.vnd, 98000)
+})
+
+test('mã kích hoạt', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true }); const a = await new s.Phone('A', '1.1.1.1').install()
+  const { codes } = await s.ql('ma', { n: 2, plan: 'days', days: 7, max: 1 }); eq(codes.length, 2); eq((await a.api('redeem', { code: codes[0] })).error, 'can_dang_nhap'); await a.login('m@y.vn')
+  let r = await a.api('redeem', { code: codes[0].toLowerCase().replace(/(.{4})/g, '$1-') }); eq(r.plan, 'full'); eq(r.gift.days, 7); ok(r.end > r.now + 6 * 86400)
+  eq((await a.api('redeem', { code: codes[0] })).error, 'ma_dung_roi'); r = await a.api('redeem', { code: codes[1] }); ok(r.end > r.now + 13 * 86400, 'cộng dồn ngày')
+  const b = await new s.Phone('B', '2.2.2.2').install(); await b.login('n@y.vn'); eq((await b.api('redeem', { code: codes[0] })).error, 'ma_het'); eq((await b.api('redeem', { code: 'BAYBA' })).error, 'ma_sai')
+})
+
+test('nhắn tin: chưa đăng nhập, ảnh, chủ app trả lời, đăng nhập thì cuộc trò chuyện đi theo', async t => {
+  const s = await start(); t.after(s.stop); const a = await new s.Phone('Redmi', '1.1.1.1').install()
+  let r = await a.api('send', { text: 'Bấm chọc khe toàn ra sút', info: 'PadMap 0.80\nTay cầm: GameSir' }); ok(r.id)
+  ok(await wait(() => s.box.mails.length === 1)); const m = s.box.mails[0]; ok(m.subject.includes('Bấm chọc khe') && m.text.includes('GameSir') && m.text.includes('/quan-ly/#tin/'))
+  await a.api('send', { text: 'thêm nữa nè' }); await new Promise(r => setTimeout(r, 150)); eq(s.box.mails.length, 1, 'không dội mail')
+  eq((await a.api('tin/anh', null, { raw: Buffer.from('không phải ảnh') })).error, 'anh_la')
+  const img = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(200000, 7)]); r = await a.api('tin/anh', null, { raw: img }); ok(r.image)
+  const back = await a.api('tin/anh/' + r.image, null, { method: 'GET' }); eq(back.type, 'image/jpeg'); eq(back.bytes.length, img.length); eq((await s.ql('anh/' + r.image, null, 'GET')).bytes.length, img.length)
+  const b = await new s.Phone('Kẻ tò mò', '2.2.2.2').install(); eq((await b.api('tin/anh/' + r.image, null, { method: 'GET' })).status, 404)
+  const { list } = await s.ql('tin', null, 'GET'); eq(list.length, 1); eq(list[0].todo, 1); eq((await s.ql('tin/' + list[0].id, null, 'GET')).messages.length, 3)
+  await s.ql('tin/' + list[0].id, { text: 'Bạn dùng Đặt nút nhanh nhé' }); r = await a.api('ping', {}); eq(r.unread, 1)
+  r = await a.api('messages', {}); eq(r.messages.length, 4); eq(r.messages[3].mine, 0); await a.api('messages', { read: true }); eq((await a.api('ping', {})).unread, 0)
+  await a.login('k@y.vn'); eq((await a.api('messages', {})).messages.length, 4); await b.api('send', { text: 'máy thứ hai hỏi' }); await b.login('k@y.vn'); eq((await b.api('messages', {})).messages.length, 5); eq((await s.ql('tin', null, 'GET')).list.length, 1)
+  await a.api('logout'); eq((await a.api('messages', {})).messages.length, 0, 'đăng xuất thì không còn thấy thư của tài khoản')
+  for (let i = 0; i < 30; i++) r = await a.api('send', { text: 'spam' + i }); eq(r.status, 429)
+})
+
+test('phát hành: bản mới chỉ vào kênh thử, duyệt mới tới khách, mở dần, bắt cập nhật', async t => {
+  const s = await start(); t.after(s.stop); const k = await new s.Phone('Khách', '1.1.1.1', { build: 175 }).install(), me = await new s.Phone('Chủ', '2.2.2.2', { channel: 'test', build: 175 }).install()
+  await s.ql('ban', { build: 180, name: '0.80', notes: 'Mới', main: { url: '/apk/PadMap-180.apk', size: 9, sha: 'a' }, test: { url: '/apk/PadMap-Test-180.apk', size: 9, sha: 'b' } })
+  eq((await k.api('ping', { build: 175 })).update, undefined); eq((await me.api('ping', { build: 175 })).update.url, '/apk/PadMap-Test-180.apk')
+  eq((await s.call('/tai', { method: 'GET' })).status, 200)
+  await s.ql('ban/180/phat-hanh', {}); let r = await k.api('ping', { build: 175 }); eq(r.update.build, 180); eq(r.update.must, false); eq((await k.api('ping', { build: 180 })).update, undefined)
+  await s.ql('cai-dat', { min_build: 178 }); eq((await k.api('ping', { build: 175 })).update.must, true); eq((await s.call('/api/thong-tin', { method: 'GET' })).build.name, '0.80')
+  await s.ql('ban', { build: 181, name: '0.81', main: { url: '/x', size: 1, sha: 'c' } }); await s.ql('ban/181/phat-hanh', { percent: 30 }); let n = 0
+  for (let i = 0; i < 40; i++) { const p = await new s.Phone('P' + i, '6.6.6.' + i, { build: 180 }).install(); if ((await p.api('ping', { build: 180 })).update) n++ } ok(n > 3 && n < 24, 'khoảng 30%: ' + n)
+})
