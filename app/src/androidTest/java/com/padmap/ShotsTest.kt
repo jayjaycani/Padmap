@@ -666,7 +666,8 @@ class ShotsTest {
         val touches = java.util.Collections.synchronizedList(ArrayList<Triple<Long, Int, Pair<Float, Float>>>())
         home("h40_end") { a ->
             val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 60000) Thread.sleep(300)
-            put2("kích hoạt: ${Bridge.svc != null} sau ${System.currentTimeMillis() - s0} ms, màn ngang=${wide()}"); val sv = Bridge.svc ?: return@home; if (!wide()) return@home
+            if (!wide()) { put2("  (máy ảo trả về màn dọc, ép nằm ngang)"); forceWide() }
+            put2("kích hoạt: ${Bridge.svc != null} sau ${System.currentTimeMillis() - s0} ms, màn ngang=${wide()}"); val sv = Bridge.svc ?: return@home; check(wide(), "màn nằm ngang"); if (!wide()) return@home
             ins.runOnMainSync { a.setContentView(View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); setOnTouchListener { v, e -> val i = e.actionIndex
                 touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
             Thread.sleep(800); ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/0_fc.json"); val t0 = System.currentTimeMillis(); Thread.sleep(3500)
