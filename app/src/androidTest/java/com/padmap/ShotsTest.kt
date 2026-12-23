@@ -319,6 +319,7 @@ class ShotsTest {
             put("kích hoạt: ${Bridge.svc?.javaClass?.simpleName} sau ${System.currentTimeMillis() - t0} ms"); Thread.sleep(700); save("a1_real_ready")
             ins.runOnMainSync { byTag("c:mainbtn")?.performClick() }; Thread.sleep(3500)
             put("sau khi bấm Bắt đầu: running=${Bridge.running} status=${try { Bridge.svc?.status() } catch (e: Throwable) { "$e" }}"); save("a2_real_running")
+            tap("Đã hiểu")
             put("thiết bị:\n" + try { Bridge.svc?.listDevices() } catch (e: Throwable) { "$e" })
             match(a)
             ins.runOnMainSync { a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).setOnTouchListener { v, e ->
