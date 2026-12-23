@@ -113,5 +113,39 @@ object Ui {
         }
     }
 
+    /** Dòng cài đặt kiểu danh sách phẳng: biểu tượng xám, tên, mô tả, giá trị bên phải + ›. */
+    fun row(c: Context, icon: Int, title: String, sub: String? = null, value: String? = null, divider: Boolean = true,
+            chevron: Boolean = true, onClick: () -> Unit): LinearLayout = LinearLayout(c).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(c, 16f), dp(c, 13f), dp(c, 14f), dp(c, 13f))
+        addView(android.widget.ImageView(c).apply {
+            setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(MUTED)
+        }, LinearLayout.LayoutParams(dp(c, 22f), dp(c, 22f)))
+        val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(c, 16f), 0, dp(c, 8f), 0) }
+        col.addView(text(c, title, 15.5f, TEXT))
+        if (!sub.isNullOrEmpty()) col.addView(text(c, sub, 12.5f, MUTED).apply { setPadding(0, dp(c, 2f), 0, 0) })
+        addView(col, lp(w = 0, weight = 1f))
+        if (value != null) addView(text(c, value, 13.5f, MUTED))
+        if (chevron) addView(android.widget.ImageView(c).apply {
+            setImageResource(R.drawable.ic_chev); imageTintList = android.content.res.ColorStateList.valueOf(MUTED); alpha = 0.7f
+        }, LinearLayout.LayoutParams(dp(c, 20f), dp(c, 20f)).apply { marginStart = dp(c, 4f) })
+        if (divider) background = object : android.graphics.drawable.Drawable() {
+            val p = android.graphics.Paint().apply { color = LINE }
+            override fun draw(cv: android.graphics.Canvas) {
+                val b = bounds; cv.drawRect(b.left + dp(c, 54f).toFloat(), b.bottom - 1f, b.right.toFloat(), b.bottom.toFloat(), p)
+            }
+            override fun setAlpha(a: Int) {}
+            override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+            @Deprecated("") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+        isClickable = true; foreground = ripple(c)
+        setOnClickListener { onClick() }
+    }
+
+    /** Tiêu đề nhóm nhỏ phía trên một thẻ danh sách. */
+    fun section(c: Context, s: String) = text(c, s, 13f, ACCENT_TEXT, true).apply {
+        setPadding(dp(c, 6f), dp(c, 20f), 0, dp(c, 8f))
+    }
+
     fun title(a: Activity, s: String) = text(a, s, 24f, TEXT, true).apply { setPadding(0, 0, 0, dp(a, 4f)) }
 }
