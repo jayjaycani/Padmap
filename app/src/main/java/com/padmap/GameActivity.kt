@@ -152,13 +152,18 @@ class GameActivity : Activity() {
         val card = Ui.card(this).apply { tag = "c:setup" }
         val cfg = ConfigStore.load(this)
         if (efb) card.addView(Ui.row(this, R.drawable.ic_camera, "Tự đặt nút từ ảnh game", "Mở màn chỉnh nút của game rồi bấm chụp. Dễ nhất khi đổi máy") { startCapture() }.apply { tag = "c:capture" })
-        else card.addView(Ui.row(this, R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, chạm lần lượt vào từng nút của game") { startQuick() }.apply { tag = "c:capture" })
+        else card.addView(Ui.row(this, R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, chạm vào từng nút của game",
+            value = if (QuickPlace.steps(cfg, null).isNotEmpty() && !QuickPlace.done(this)) "Chưa đặt" else null, chevron = true) { startQuick() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
         card.addView(Ui.row(this, R.drawable.ic_card, "Bảng phím", "Nút nào làm gì, gửi ảnh cho bạn bè") { startActivity(Intent(this, KeyChartActivity::class.java)) })
         card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần, cò, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
         card.addView(Ui.row(this, R.drawable.ic_text, "Hiển thị khi chơi", "Tên nút trên game, tên layout, rung") { displaySheet() })
         card.addView(Ui.switchRow(this, R.drawable.ic_bolt, "Tự bật khi mở game", if (pkg == null) "Chọn game trước để dùng" else "Vào game là chạy, thoát thì tắt", AutoMap.isOn(this, id), divider = !efb) { on ->
-            if (pkg == null) { pickGame(); false } else { AutoMap.set(this, id, on); true }
+            val g = ConfigStore.activeGame(this)
+            if (pkg == null) { pickGame(); false }
+            // Trò tự thêm chưa hỏi về rủi ro: hỏi trước, đồng ý thì vẽ lại trang với công tắc đã bật
+            else if (on && Risky.mustAsk(this, id, pkg, g.name)) { Risky.gate(this, id, pkg, g.name) { AutoMap.set(this, id, true); recreate() }; false }
+            else { AutoMap.set(this, id, on); true }
         }.apply { tag = "c:automap" })
         if (!efb) {
             val mk = ConfigStore.mouseKey(cfg)

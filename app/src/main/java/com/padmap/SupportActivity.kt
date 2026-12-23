@@ -21,7 +21,6 @@ class SupportActivity : Activity() {
     private lateinit var mine: LinearLayout
     private lateinit var msg: EditText
     private var reply: Inbox.Ticket? = null // đang viết tiếp thư cũ
-    private var sending: Inbox.Ticket? = null // vừa mở app email, chờ xác nhận đã gửi
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Ui.applyTheme(this)
@@ -68,7 +67,8 @@ class SupportActivity : Activity() {
                 val before = if (old != null) "\n\n(Viết tiếp thư trước)" else ""
                 val full = "Loại: $kind\nEmail liên hệ: ${email.ifEmpty { "(không ghi)" }}\n\n$text$before$extra" +
                     "\n\n----- Giữ lại dòng dưới, nhờ nó câu trả lời mới hiện được trong PadMap -----\nMã thư: ${t.code}"
-                runOnUiThread { sending = t; send("[PadMap] $kind · ${t.id.take(4)}", full) }
+                Inbox.setSending(this, t)
+                runOnUiThread { send("[PadMap] $kind · ${t.id.take(4)}", full) }
             }
         }
         val foot = LinearLayout(this).apply { addView(send, LinearLayout.LayoutParams(-1, Ui.dp(context, 54f))) }
@@ -77,23 +77,13 @@ class SupportActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val t = sending
-        if (t != null) {
-            sending = null
-            // Chỉ lưu thư khi chắc là đã gửi, để không có thư chờ mãi mà không ai nhận được
-            Dlg(this).setTitle("Bạn đã bấm gửi trong app email chưa?").setMessage("Thư phải gửi đi thì mình mới nhận được.").setCancelable(false)
-                .setPositiveButton("Đã gửi") { _, _ -> sent(t) }.setNegativeButton("Chưa gửi", null).show()
+        val text = Inbox.sending(this)?.msgs?.lastOrNull()?.text
+        Inbox.askSent(this) { ok ->
+            if (!ok) { if (msg.text.isEmpty()) msg.setText(text) }
+            else { msg.setText(""); if (reply != null) finish() else renderMine() }
         }
         renderMine()
         if (reply == null) thread { if (Inbox.poll(this, 45_000).isNotEmpty()) runOnUiThread { if (!isFinishing) renderMine() } }
-    }
-
-    private fun sent(t: Inbox.Ticket) {
-        t.closed = false; Inbox.put(this, t); msg.setText("")
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 3) // để báo được khi có trả lời
-        Toast.makeText(this, "Có trả lời là PadMap báo ngay trên máy này", Toast.LENGTH_LONG).show()
-        if (reply != null) finish() else renderMine()
     }
 
     /** Các thư đã gửi, chưa đọc lên đầu. */

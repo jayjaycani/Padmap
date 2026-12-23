@@ -39,7 +39,7 @@ object Templates {
             orientation = LinearLayout.VERTICAL
             val p = Ui.dp(a, 20f); setPadding(p, 0, p, Ui.dp(a, 8f))
         }
-        box.addView(Ui.text(a, "Nút và phím đã gán sẵn theo kiểu quen tay. Vào game chỉ cần kéo cho khớp.", 14f, Ui.MUTED)
+        box.addView(Ui.text(a, "Nút và phím đã gán sẵn theo kiểu quen tay. Vào game bấm Đặt nút nhanh, chạm lần lượt vào từng nút là khớp.", 14f, Ui.MUTED)
             .apply { setPadding(Ui.dp(a, 2f), 0, 0, Ui.dp(a, 6f)) })
         val dlg = Dlg(a).setTitle(title).setView(android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(box) })
         fun row(id: String?, t: String, sub: String, hl: Boolean) = box.addView(LinearLayout(a).apply {

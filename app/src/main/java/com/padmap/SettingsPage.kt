@@ -18,7 +18,13 @@ object SettingsPage {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("act", act))
         fun go(cls: Class<*>) = a.startActivity(Intent(a, cls))
 
-        body.addView(Ui.header(a, "Kích hoạt và tay cầm").apply { setPadding(paddingLeft, Ui.dp(a, 10f), 0, paddingBottom) })
+        // Có thư trả lời chưa đọc: để ngay đầu trang, khỏi phải kéo xuống tìm
+        val fresh = Inbox.all(a).firstOrNull { it.unread }
+        if (fresh != null) body.addView(Ui.card(a).apply {
+            addView(Ui.row(a, R.drawable.ic_chat, "PadMap trả lời bạn", fresh.msgs.last { !it.mine }.text.replace('\n', ' ').let { if (it.length > 90) it.take(88).trimEnd() + "…" else it }, value = "Xem", divider = false, chevron = true) {
+                a.startActivity(Intent(a, ThreadActivity::class.java).putExtra("id", fresh.id)) })
+        }, Ui.lp(top = Ui.dp(a, 10f)))
+        body.addView(Ui.header(a, "Kích hoạt và tay cầm").apply { if (fresh == null) setPadding(paddingLeft, Ui.dp(a, 10f), 0, paddingBottom) })
         val k = Ui.card(a)
         k.addView(Ui.row(a, R.drawable.ic_bolt, "Kích hoạt", "Gỡ lỗi không dây, ghép nối lần đầu", value = if (Bridge.svc != null) "Đã bật" else "Chưa bật") { go(SetupActivity::class.java) })
         k.addView(Ui.row(a, R.drawable.ic_pad, "Bấm thử tay cầm", "Kiểm tra từng nút, cần và thiết bị") { go(PadTestActivity::class.java) })

@@ -321,7 +321,8 @@ class ShotsTest {
         touch(0, a, b, t2); Thread.sleep(900); touch(1, a, b, t2); Thread.sleep(400); put2("nhả tay menu vẫn còn: ${roots().any { find(it, "Đưa ra màn hình chính") != null }}")
         tap("Xóa", 60); for (k in 0..4) { save("f01_hold_d_next$k") }
     }
-    private val log2 = StringBuilder(); private fun put2(s: String) { log2.append(s).append('\n'); File(out, "new.txt").writeText(log2.toString()) }
+    /** Mỗi bài chạy trong một tiến trình riêng nên ghi nối vào chung một tệp. */
+    private fun put2(s: String) = File(out, "new.txt").appendText(s + "\n")
 
     private fun cfgOf(id: String, f: (org.json.JSONObject) -> Unit) { val old = ConfigStore.activeId(ctx); ConfigStore.setActive(ctx, id); val c = ConfigStore.load(ctx); f(c); ConfigStore.save(ctx, c); ConfigStore.setActive(ctx, old) }
     private fun step(k: String, h: Int, n: Int) = org.json.JSONObject().put("k", k).put("hold", h).put("next", n)
@@ -603,14 +604,20 @@ class ShotsTest {
     @Test fun h_ready() {
         Bridge.svc = Fake(); val pk = pkgs(); val p = Ready.LIST[0]
         home("h01_add", 1) { tap("Thêm") }
-        home("h02_warn", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 900) }
-        home("h03_hub_nogame", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 900); tap("Tôi hiểu"); tapExact("Vẫn thêm", 2200) }
+        put2("== h_ready")
+        home("h02_warn", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 2200) }
+        home("h03_hub_nogame", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 1500); tap("Tôi hiểu"); tapExact("Vẫn thêm", 5000) }
         val g = ConfigStore.games(ctx).firstOrNull { it.name == "FC Mobile" }
         check(g != null && ConfigStore.games(ctx).indexOf(g) == 1 && GameApps.pkgOf(ctx, g.id) == null, "thêm khi máy chưa cài game: ${ConfigStore.games(ctx).map { it.name }}")
         check(Ready.missing(ctx).isEmpty(), "đã có rồi thì không mời thêm nữa"); check(Ready.sync(ctx).isEmpty(), "máy không có FC Mobile thì không tự thêm")
+        // Máy có game: app khác đóng vai FC Mobile. Cài sau khi đã thêm thì gắn vào trò cũ, không đẻ thêm trò
+        val fake = listOf(Ready.Preset("fcmobile", "FC Mobile", listOf(pk[3] to "FC Mobile")))
+        check(Ready.sync(ctx, fake).isEmpty() && g != null && GameApps.pkgOf(ctx, g.id) == pk[3] && ConfigStore.games(ctx).size == 2, "cài game sau: gắn vào trò đã có, ${ConfigStore.games(ctx).map { it.name }}")
         if (g != null) ConfigStore.deleteGame(ctx, g.id)
-        // Máy có game: app khác đóng vai FC Mobile
-        val f = Ready.add(ctx, p, pk[3]); ConfigStore.setActive(ctx, "efootball"); art(f.id, 0xFF0A2A3C.toInt(), 0xFF38E8B0.toInt(), 0xFF1257C9.toInt())
+        check(Ready.sync(ctx, fake).isEmpty() && ConfigStore.games(ctx).size == 1, "đã xóa thì không tự thêm lại"); prefs.edit().remove("ready_${pk[3]}").commit()
+        check(Ready.sync(ctx, fake) == listOf("FC Mobile") && ConfigStore.games(ctx).size == 2, "máy có sẵn game thì tự thêm")
+        val f = ConfigStore.games(ctx)[1]; ConfigStore.setActive(ctx, "efootball"); art(f.id, 0xFF0A2A3C.toInt(), 0xFF38E8B0.toInt(), 0xFF1257C9.toInt())
+        shot("h03_automap", GameActivity::class.java, f.id) { scroll(it, 700); tap("Tự bật khi mở game", 1500); check(shown("có chống gian lận") && !AutoMap.isOn(ctx, f.id), "bật Tự bật cũng hỏi trước") }
         home("h04_home"); theme(1); home("h04_home_light"); theme(0); home("h05_games", 1)
         home("h06_gate", 1) { startPlay(it, f.id); check(shown("có chống gian lận"), "bấm Chơi lần đầu thì hỏi trước"); check(!Bridge.running && ConfigStore.activeId(ctx) == "efootball", "chưa đồng ý thì chưa chạy") }
         shot("h07_hub", GameActivity::class.java, f.id); shot("h07_hub_end", GameActivity::class.java, f.id) { scroll(it, 5000) }
@@ -628,6 +635,7 @@ class ShotsTest {
 
     /** Đặt nút nhanh trên cảnh trận bóng giả: chạm vào từng chỗ, lùi lại, lưu, rồi so với chỗ đã chạm. */
     @Test fun h_quick() {
+        put2("== h_quick")
         Bridge.svc = Fake(); val pk = pkgs()[3]; val g = Ready.add(ctx, Ready.LIST[0], pk, asked = true); GAME = pk; ConfigStore.setActive(ctx, g.id); land()
         val want = listOf("joystick" to (.170 to .700), "pass" to (.760 to .800), "shoot" to (.925 to .520), "through" to (.835 to .585), "dash" to (.880 to .860))
         home("h29_end") {
@@ -642,7 +650,7 @@ class ShotsTest {
             tap("Chơi luôn", 1500); save("h27_play"); check(Bridge.running, "xong thì chạy tiếp"); check(QuickPlace.done(ctx), "nhớ là đã đặt")
             val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx))
             for ((k, v) in want) { val a = pos.getJSONArray(k); check(Math.abs(a.getDouble(0) - v.first) < .003 && Math.abs(a.getDouble(1) - v.second) < .005, "$k lưu ${a.getDouble(0)}, ${a.getDouble(1)} (chạm ${v.first}, ${v.second})") }
-            desc("Menu PadMap", 900); save("h28_menu"); check(shown("Đặt nút nhanh"), "menu nút nổi có Đặt nút nhanh")
+            roots().firstNotNullOfOrNull { byDesc(it, "Menu PadMap") }?.let { val (x, y) = center(it); tapAt(x, y, 1200) }; save("h28_menu"); check(shown("Đặt nút nhanh"), "menu nút nổi có Đặt nút nhanh")
             tap("Đặt nút nhanh", 2600); tap("Bỏ qua nút này", 400); tap("Thoát", 900); check(Math.abs(ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass").getDouble(0) - .760) < .003, "thoát giữa chừng thì giữ nguyên chỗ cũ"); check(Bridge.running, "thoát giữa chừng thì chạy tiếp")
         }
         ctx.stopService(Intent(ctx, OverlayService::class.java)); Bridge.running = false
@@ -651,6 +659,7 @@ class ShotsTest {
 
     /** Động cơ thật với bộ phím FC Mobile: tay cầm ảo bấm từng tổ hợp (pads/0_fc.json), so chỗ chạm và hướng vuốt. */
     @Test fun h_engine() {
+        put2("== h_engine")
         val g = Ready.add(ctx, Ready.LIST[0], pkgs()[3], asked = true); ConfigStore.setActive(ctx, g.id); land()
         val touches = java.util.Collections.synchronizedList(ArrayList<Triple<Long, Int, Pair<Float, Float>>>())
         home("h40_end") { a ->
@@ -680,6 +689,7 @@ class ShotsTest {
 
     /** Hộp thư: gửi góp ý, lấy câu trả lời thật trên GitHub (thư thử TESTPAD222, tạo bằng tools/tra_loi.py), báo và đọc. */
     @Test fun h_mail() {
+        put2("== h_mail")
         Bridge.svc = Fake(); val now = System.currentTimeMillis()
         fun type(t: String) = ins.runOnMainSync { fun go(v: View): android.widget.EditText? { if (v is android.widget.EditText && v.isShown) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }
             roots().asReversed().firstNotNullOfOrNull { go(it) }?.setText(t) }
@@ -687,8 +697,10 @@ class ShotsTest {
         shot("h33_sent", SupportActivity::class.java) {
             type("Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"); tapExact("Gửi", 3500); save("h31_mailapp")
             for (k in 0 until 3) if (!shown("Bạn đã bấm gửi")) { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
-            save("h32_ask"); check(shown("Bạn đã bấm gửi"), "quay lại thì hỏi đã gửi chưa"); check(Inbox.all(ctx).isEmpty(), "chưa xác nhận thì chưa lưu"); tapExact("Đã gửi", 1500); check(Inbox.all(ctx).size == 1, "xác nhận rồi thì lưu: ${Inbox.all(ctx).map { it.code.length }}")
+            save("h32_ask"); check(shown("Bạn đã bấm gửi"), "quay lại thì hỏi đã gửi chưa"); check(Inbox.all(ctx).isEmpty() && Inbox.sending(ctx) != null, "chưa xác nhận thì chưa lưu, nhưng có nhớ"); tapExact("Đã gửi", 1500); check(Inbox.all(ctx).size == 1, "xác nhận rồi thì lưu: ${Inbox.all(ctx).map { it.code.length }}")
         }
+        // PadMap bị Android đóng trong lúc ở app email: mở lại từ Trang chủ vẫn hỏi
+        Inbox.setSending(ctx, Inbox.draft("Góp ý", "Thêm game Dream League đi")); home("h32_ask_home") { Thread.sleep(700); check(shown("Bạn đã bấm gửi"), "mở lại app vẫn hỏi đã gửi chưa"); tapExact("Chưa gửi", 900) }; check(Inbox.sending(ctx) == null && Inbox.all(ctx).size == 1, "chưa gửi thì bỏ, không lưu")
         val js = ctx.getSystemService(android.app.job.JobScheduler::class.java); check(js.allPendingJobs.any { it.id == ReplyJob.ID }, "có thư chờ thì hẹn giờ hỏi lại"); shot("h34_waiting", ThreadActivity::class.java, Inbox.all(ctx).first().id)
         for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); check(js.allPendingJobs.none { it.id == ReplyJob.ID }, "hết thư chờ thì thôi hỏi")
         fun ask() = Inbox.put(ctx, Inbox.Ticket("TESTPAD222", "2NBToWbZMcxKc-_NAspyFA", "Báo lỗi", mutableListOf(Inbox.Msg(true, 1_700_000_000_000L.coerceAtLeast(now - 26 * 3600_000L), "Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"))))
@@ -699,13 +711,14 @@ class ShotsTest {
         shot("h39_thread", ThreadActivity::class.java, "TESTPAD222") { Thread.sleep(500) }; check(Inbox.unread(ctx) == 0, "mở thư ra là đã đọc")
         theme(1); shot("h39_thread_light", ThreadActivity::class.java, "TESTPAD222"); theme(0)
         shot("h41_more", ThreadActivity::class.java, "TESTPAD222") { tapExact("Viết tiếp", 1500) }
-        shot("h42_done", ThreadActivity::class.java, "TESTPAD222") { tapExact("Đã ổn", 1200) }; check(Inbox.find(ctx, "TESTPAD222")?.closed == true, "Đã ổn thì đóng thư")
+        shot("h42_done", ThreadActivity::class.java, "TESTPAD222") { tapExact("Đã ổn", 1200) }; check(Inbox.find(ctx, "TESTPAD222")?.closed == true && js.allPendingJobs.none { it.id == ReplyJob.ID }, "Đã ổn thì đóng thư, thôi chạy nền")
+        Inbox.edit(ctx, "TESTPAD222") { t -> t.msgs.removeAt(t.msgs.size - 1) }; check(Inbox.poll(ctx, 0).size == 1 && Inbox.find(ctx, "TESTPAD222")?.closed == false, "thư đã đóng mà mình báo thêm thì vẫn nhận được, mở lại thư")
         // Chạy nền: hẹn giờ tới thì tự hỏi và hiện thông báo
         Inbox.delete(ctx, "TESTPAD222"); ask(); val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
         put2(cmd("cmd jobscheduler run -f com.padmap ${ReplyJob.ID}").trim()); val s0 = System.currentTimeMillis(); while (nm.activeNotifications.isEmpty() && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
         check(nm.activeNotifications.any { it.tag == "TESTPAD222" }, "chạy nền thì hiện thông báo sau ${System.currentTimeMillis() - s0} ms")
         cmd("am broadcast -a com.android.systemui.demo -e command exit"); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(800)
-        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS); Thread.sleep(1500); save("h43_notif")
+        cmd("cmd statusbar expand-notifications"); Thread.sleep(2500); save("h43_notif"); cmd("cmd statusbar collapse")
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(500); for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); nm.cancelAll()
     }
 

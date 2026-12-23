@@ -15,7 +15,8 @@ object Backup {
 
     private fun keep(k: String) = k == "games" || k == "activeGame" || k == "autoFit" || k == "aiDim" || k == "aiAlert" || k == "gameOrder" || k == "hideEfb" || k == "theme" || k == "padCal" || k == "padStyle" ||
         k == "labels" || k == "labelAlpha" || k == "layoutChip" || k == "layoutBuzz" ||
-        k.startsWith("config") || k.startsWith("cfgVersion") || k.startsWith("pkg_") || k.startsWith("autoMap_")
+        k.startsWith("config") || k.startsWith("cfgVersion") || k.startsWith("pkg_") || k.startsWith("autoMap_") ||
+        k.startsWith("ready_") || k.startsWith("auto_") || k.startsWith("quick_")
 
     fun export(c: Context): String {
         val p = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)

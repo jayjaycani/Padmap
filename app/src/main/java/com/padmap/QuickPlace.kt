@@ -135,7 +135,7 @@ class QuickPlace(private val ctx: Context, private val host: LayoutEditor) {
         init {
             setWillNotDraw(false); setBackgroundColor(Color.argb(64, 0, 0, 0))
             top.addView(keys, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = Ui.dp(ctx, 12f) })
-            top.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(sub) })
+            top.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(title, LinearLayout.LayoutParams(-2, -2)); addView(sub, LinearLayout.LayoutParams(-2, -2)) })
             addView(top, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 16f) })
             addView(foot, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Ui.dp(ctx, 14f) })
             addView(card, LayoutParams(minOf(Ui.dp(ctx, 360f), (sw * .8f).toInt()), -2, Gravity.CENTER))

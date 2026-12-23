@@ -52,7 +52,9 @@ object KeyChart {
             efb -> one += Item("rs:", "Gạt: skill, giữ: kéo Dash")
             ConfigStore.hasFlick(cfg) -> one += Item("rs:", "Kỹ thuật theo hướng gạt")
         }
-        for (a in acts) for (k in ConfigStore.combos(a)) (if ('+' in k) two else one) += Item(k, short(a) + (Press.summary(a).let { if (it.isEmpty()) "" else " (" + it.replaceFirstChar { ch -> ch.lowercase() } + ")" }), a.optString("id"))
+        // Chạm mấy lần là cách game nhận thao tác, người chơi vẫn chỉ bấm một lần nên không cần ghi ra
+        fun note(a: JSONObject) = if (a.optString("press") == "multi") "" else Press.summary(a).let { if (it.isEmpty()) "" else " (" + it.replaceFirstChar { ch -> ch.lowercase() } + ")" }
+        for (a in acts) for (k in ConfigStore.combos(a)) (if ('+' in k) two else one) += Item(k, short(a) + note(a), a.optString("id"))
         val lays = ConfigStore.layoutList(cfg)
         if (lays.size > 1) for (l in lays) l.optString("key").takeIf { it.isNotEmpty() }?.let { one += Item(it, "Sang " + l.optString("name")) }
         ConfigStore.mouseKey(cfg).takeIf { it.isNotEmpty() }?.let { one += Item(it, "Bật chuột ảo") }

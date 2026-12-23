@@ -42,10 +42,10 @@ object Risky {
 
     /** Trò PadMap tự thêm (xem [Ready]) thì chưa ai được hỏi: hỏi một lần trước khi chơi lần đầu. */
     fun gate(a: Activity, id: String, pkg: String?, name: String?, onOk: () -> Unit) {
-        val p = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE)
-        if (!p.getBoolean("auto_$id", false) || !isRisky(pkg, name)) { onOk(); return }
-        ask(a, pkg, name, "Vẫn chơi", "Thôi") { p.edit().remove("auto_$id").apply(); onOk() }
+        if (!mustAsk(a, id, pkg, name)) { onOk(); return }
+        ask(a, pkg, name, "Vẫn chơi", "Thôi") { a.getSharedPreferences("padmap", Activity.MODE_PRIVATE).edit().remove("auto_$id").apply(); onOk() }
     }
+    fun mustAsk(a: Activity, id: String, pkg: String?, name: String?) = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE).getBoolean("auto_$id", false) && isRisky(pkg, name)
 
     private fun ask(a: Activity, pkg: String?, name: String?, yes: String, no: String, onOk: () -> Unit) {
         val cb = Ui.check(a, "Tôi hiểu và tự chịu trách nhiệm")

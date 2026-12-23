@@ -73,7 +73,26 @@ object Inbox {
     @Synchronized fun edit(c: Context, id: String, f: (Ticket) -> Unit) { val l = all(c); l.firstOrNull { it.id == id }?.let(f); save(c, l); schedule(c) }
     @Synchronized fun delete(c: Context, id: String) { save(c, all(c).filter { it.id != id }); schedule(c) }
 
-    private fun waiting(c: Context) = all(c).filter { !it.closed && System.currentTimeMillis() - it.last < WAIT_DAYS * DAY }
+    /** Thư còn có thể có trả lời. Thư đã "Đã ổn" vẫn hỏi khi mở app, vì có khi sửa xong mình báo thêm một câu; chỉ không chạy nền nữa. */
+    private fun waiting(c: Context, all: Boolean) = all(c).filter { (all || !it.closed) && System.currentTimeMillis() - it.last < WAIT_DAYS * DAY }
+
+    /** Thư vừa chuyển sang app email, chưa biết đã gửi chưa. Ghi ra máy vì Android có thể đóng PadMap trong lúc người dùng ở app email. */
+    fun setSending(c: Context, t: Ticket?) { prefs(c).edit().apply { if (t == null) remove("mailSending") else putString("mailSending", t.json().toString()) }.apply() }
+    fun sending(c: Context): Ticket? = try { prefs(c).getString("mailSending", null)?.let { read(JSONObject(it)) } } catch (_: Exception) { null }
+
+    /** Quay lại từ app email: hỏi đã gửi chưa, gửi rồi mới lưu để không có thư chờ mãi mà không ai nhận. [then] nhận thư và câu trả lời. */
+    fun askSent(a: Activity, then: (Boolean) -> Unit): Boolean {
+        val t = sending(a) ?: return false
+        Dlg(a).setTitle("Bạn đã bấm gửi trong app email chưa?").setMessage("Thư phải gửi đi thì mình mới nhận được.").setCancelable(false)
+            .setPositiveButton("Đã gửi") { _, _ ->
+                setSending(a, null); t.closed = false; put(a, t)
+                if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    a.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 3) // để báo được khi có trả lời
+                android.widget.Toast.makeText(a, "Có trả lời là PadMap báo ngay trên máy này", android.widget.Toast.LENGTH_LONG).show()
+                then(true)
+            }.setNegativeButton("Chưa gửi") { _, _ -> setSending(a, null); then(false) }.show()
+        return true
+    }
 
     /** Tệp trả lời của một thư, null nếu chưa có. GitHub API trước, bị giới hạn lượt hỏi thì sang đường tải thẳng. */
     private fun fetch(id: String): String? {
@@ -97,14 +116,14 @@ object Inbox {
     fun poll(c: Context, gap: Long): List<Ticket> {
         val now = System.currentTimeMillis()
         if (now - prefs(c).getLong("mailAt", 0) < gap) return emptyList()
-        val wait = waiting(c); if (wait.isEmpty()) return emptyList()
+        val wait = waiting(c, all = true); if (wait.isEmpty()) return emptyList()
         prefs(c).edit().putLong("mailAt", now).apply()
         val fresh = ArrayList<Ticket>()
         for (w in wait) {
             val got = open(fetch(w.id) ?: continue, w.key) ?: continue
             edit(c, w.id) { t ->
                 val have = t.msgs.filter { !it.mine }.map { it.at }.toSet(); val add = got.filter { it.at !in have }
-                if (add.isNotEmpty()) { t.msgs += add; t.msgs.sortBy { it.at }; t.unread = true; fresh += t }
+                if (add.isNotEmpty()) { t.msgs += add; t.msgs.sortBy { it.at }; t.unread = true; t.closed = false; fresh += t }
             }
         }
         return fresh
@@ -126,7 +145,7 @@ object Inbox {
     fun schedule(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         try {
-            if (waiting(c).isEmpty()) { js.cancel(ReplyJob.ID); return }
+            if (waiting(c, all = false).isEmpty()) { js.cancel(ReplyJob.ID); return }
             if (js.allPendingJobs.any { it.id == ReplyJob.ID }) return
             js.schedule(JobInfo.Builder(ReplyJob.ID, ComponentName(c, ReplyJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(4 * 3600_000L).setPersisted(true).build())
         } catch (_: Throwable) {}
@@ -214,7 +233,7 @@ class ThreadActivity : Activity() {
         val gap = Ui.dp(context, 44f)
         if (m.mine) setPadding(gap, 0, 0, 0) else {
             setPadding(0, 0, Ui.dp(context, 20f), 0)
-            addView(FrameLayout(context).apply { background = Ui.bg(Ui.ACCENT_SOFT, 18f, null, context); addView(ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.HAPPY)) }, FrameLayout.LayoutParams(Ui.dp(context, 26f), Ui.dp(context, 26f), Gravity.CENTER)) },
+            addView(FrameLayout(context).apply { background = Ui.bg(Ui.ACCENT_SOFT, 18f, null, context); addView(ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.HAPPY, withBg = false)) }, FrameLayout.LayoutParams(Ui.dp(context, 28f), Ui.dp(context, 28f), Gravity.CENTER)) },
                 LinearLayout.LayoutParams(Ui.dp(context, 36f), Ui.dp(context, 36f)).apply { marginEnd = Ui.dp(context, 10f) })
         }
         addView(LinearLayout(context).apply {

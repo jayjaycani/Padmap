@@ -17,9 +17,9 @@ object Ready {
     private fun prefs(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)
 
     /** Thêm những trò máy vừa cài. Mỗi gói chỉ tự thêm một lần: người dùng xóa thì thôi. Trả tên các trò vừa thêm. */
-    fun sync(c: Context): List<String> {
+    fun sync(c: Context, list: List<Preset> = LIST): List<String> {
         val out = ArrayList<String>()
-        for (p in LIST) for ((pkg, name) in p.pkgs) {
+        for (p in list) for ((pkg, name) in p.pkgs) {
             if (prefs(c).getBoolean("ready_$pkg", false) || !GameApps.installed(c, pkg)) continue
             // Người dùng đã tự tạo trò cho game này rồi thì để yên; thêm sẵn từ lúc chưa cài game thì gắn game vào
             if (ConfigStore.games(c).none { GameApps.pkgOf(c, it.id) == pkg }) {

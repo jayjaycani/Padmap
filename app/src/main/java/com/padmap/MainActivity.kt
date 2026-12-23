@@ -306,7 +306,7 @@ class MainActivity : Activity() {
     private fun cover(g: ConfigStore.Game, iconDp: Float): GameCover {
         val pkg = GameApps.pkgOf(this, g.id)
         val can = pkg != null && GameApps.installed(this, pkg)
-        val tpl = if (g.id == ConfigStore.EFOOTBALL) "Bộ phím có sẵn" else ConfigStore.templateName(this, g.id) ?: "Tự đặt nút"
+        val tpl = if (g.id == ConfigStore.EFOOTBALL || Ready.LIST.any { it.template == ConfigStore.templateId(this, g.id) }) "Bộ phím có sẵn" else ConfigStore.templateName(this, g.id) ?: "Tự đặt nút"
         return GameCover(this, g.id, g.name, tpl, g.id == ConfigStore.activeId(this), iconDp,
             { startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id)) },
             if (can) ({ play(g.id, pkg!!) }) else null,
@@ -622,7 +622,7 @@ class MainActivity : Activity() {
         // Máy vừa cài game có bộ phím sẵn (vd FC Mobile): thêm luôn vào danh sách
         thread { val add = Ready.sync(this); if (add.isNotEmpty()) ui.post { if (!isFinishing) { renderGames(); Toast.makeText(this, "Đã thêm sẵn bộ phím ${add.joinToString(", ")}", Toast.LENGTH_LONG).show() } } }
         if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
-        else if (!Crash.ask(this) && !Inbox.popup(this)) News.auto(this)
+        else if (!Inbox.askSent(this) { mailDot() } && !Crash.ask(this) && !Inbox.popup(this)) News.auto(this)
         thread { if (Inbox.poll(this, 10 * 60_000L).isNotEmpty()) ui.post { if (!isFinishing && !isDestroyed) { Inbox.popup(this); mailDot() } } }
         mailDot()
         thread { Shortcuts.update(this) }
