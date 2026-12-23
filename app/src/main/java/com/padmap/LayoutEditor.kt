@@ -59,6 +59,8 @@ class LayoutEditor(private val ctx: Context) {
             else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         if (focusable) softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+        // Lớp phủ cả màn thì phủ luôn sau thanh điều hướng
+        if (Build.VERSION.SDK_INT >= 30 && w == WindowManager.LayoutParams.MATCH_PARENT && h == WindowManager.LayoutParams.MATCH_PARENT) fitInsetsTypes = 0
     }
 
     private fun realSize(): Pair<Int, Int> {
@@ -155,7 +157,7 @@ class LayoutEditor(private val ctx: Context) {
     private fun closeMenu() { menuWatch?.invoke(); menuWatch = null; menu?.let { runCatching { wm.removeView(it) } }; menu = null }
 
     private fun buildMenu(flp: WindowManager.LayoutParams, size: Int, aiOn: Boolean) {
-        val (sw, _) = realSize()
+        val (sw, sh) = realSize()
         val root = FrameLayout(ctx).apply { setBackgroundColor(Color.argb(90, 0, 0, 0)); setOnClickListener { closeMenu() } }
         val cardW = Ui.dp(ctx, 230f)
         val card = LinearLayout(ctx).apply {
@@ -174,8 +176,11 @@ class LayoutEditor(private val ctx: Context) {
             setOnClickListener { closeMenu(); act() }
         }
         card.addView(item(R.drawable.ic_move, "Sửa vị trí nút") { openEditor() })
-        card.addView(item(R.drawable.ic_camera, "Chụp bố cục") { onCapture?.invoke() ?: toast("Mở từ trang trò chơi › Tự đặt nút") })
-        card.addView(item(if (aiOn) R.drawable.ic_stop else R.drawable.ic_ball, if (aiOn) "Dừng Đá AI" else "Bật Đá AI") {
+        val efb = ConfigStore.isEfootball(ctx)
+        // Chụp bố cục đọc màn Button Configuration của eFootball, game khác không có
+        if (efb) card.addView(item(R.drawable.ic_camera, "Chụp bố cục") { onCapture?.invoke() ?: toast("Mở từ trang trò chơi › Tự đặt nút") })
+        card.addView(item(if (aiOn) R.drawable.ic_stop else if (efb) R.drawable.ic_ball else R.drawable.ic_touch,
+            (if (aiOn) "Dừng " else "Bật ") + if (efb) "Đá AI" else "tự bấm") {
             val sv = Bridge.svc ?: run { toast("PadMap chưa kích hoạt"); return@item }
             if (aiOn) thread { val r = try { sv.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; ui.post { toast(r) } }
             else AutoStart.start(ctx, manual = false, launch = false) { _, r -> toast(r) }
@@ -200,7 +205,16 @@ class LayoutEditor(private val ctx: Context) {
         })
         val right = flp.x + size / 2 > sw / 2
         val x = if (right) flp.x - cardW - Ui.dp(ctx, 8f) else flp.x + size + Ui.dp(ctx, 8f)
-        root.addView(card, FrameLayout.LayoutParams(cardW, WRAP_CONTENT).apply { leftMargin = x.coerceAtLeast(0); topMargin = flp.y.coerceAtLeast(0) })
+        // Nút nổi nằm thấp thì menu tự nhích lên cho vừa màn
+        card.measure(View.MeasureSpec.makeMeasureSpec(cardW, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val top = flp.y.coerceIn(Ui.dp(ctx, 8f), (sh - card.measuredHeight - Ui.dp(ctx, 8f)).coerceAtLeast(Ui.dp(ctx, 8f)))
+        val scroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(card) }
+        root.addView(scroll, FrameLayout.LayoutParams(cardW, WRAP_CONTENT).apply { leftMargin = x.coerceAtLeast(0); topMargin = top })
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            card.pivotX = if (right) cardW.toFloat() else 0f; card.pivotY = (flp.y + size / 2 - top).toFloat()
+            card.scaleX = .82f; card.scaleY = .82f; card.alpha = 0f
+            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(150).start()
+        }
         val lp = overlayParams(MATCH_PARENT, MATCH_PARENT, true)
         runCatching { wm.addView(root, lp) }.onSuccess { menu = root; menuWatch = watchLeave { closeMenu() } }
     }
@@ -214,7 +228,7 @@ class LayoutEditor(private val ctx: Context) {
 
     /** Nút nổi "Chụp bố cục": người dùng mở màn Button Configuration rồi bấm. */
     fun armCapture(onTap: () -> Unit) {
-        armChip("◎  Chụp bố cục", "Chụp bố cục") { onTap() }
+        armChip(R.drawable.ic_camera, "Chụp bố cục") { onTap() }
         toast("Vào Cài đặt nút (Button Configuration) của game, tab Attacking, rồi bấm \"Chụp bố cục\". Không dùng nữa: bấm ✕ hoặc kéo nút xuống vòng ✕.")
     }
 
@@ -232,22 +246,16 @@ class LayoutEditor(private val ctx: Context) {
      * Tự tắt khi rời game (về PadMap, màn chính, app khác) hoặc sau 10 phút.
      */
     @SuppressLint("ClickableViewAccessibility")
-    private fun armChip(label: String, name: String, onTap: () -> Unit) {
+    private fun armChip(icon: Int, name: String, onTap: () -> Unit) {
         dismissChip()
         val chip = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = Ui.bg(Ui.ACCENT, 24f, null, ctx); elevation = Ui.dp(ctx, 6f).toFloat()
         }
-        val main = TextView(ctx).apply {
-            text = label; textSize = 15f; setTextColor(Ui.ON_ACCENT); typeface = Ui.font(ctx, 700)
-            setPadding(Ui.dp(ctx, 18f), Ui.dp(ctx, 12f), Ui.dp(ctx, 10f), Ui.dp(ctx, 12f))
+        val main = Ui.link(ctx, icon, name, 15.5f, Ui.ON_ACCENT) {}.apply {
+            minHeight = Ui.dp(ctx, 48f); setPadding(Ui.dp(ctx, 18f), 0, Ui.dp(ctx, 12f), 0)
         }
-        val close = TextView(ctx).apply {
-            text = "✕"; textSize = 15f; setTextColor(Ui.ON_ACCENT); gravity = Gravity.CENTER
-            background = Ui.bg(Color.argb(40, 0, 0, 0), 16f, null, ctx)
-            contentDescription = "Tắt nút $name"
-            setOnClickListener { dismissChip("Đã tắt nút $name") }
-        }
+        val close = Ui.iconButton(ctx, R.drawable.ic_x, "Tắt nút $name", Ui.ON_ACCENT, Color.argb(38, 0, 0, 0), 32f, 9f) { dismissChip("Đã tắt nút $name") }
         chip.addView(main)
         chip.addView(close, LinearLayout.LayoutParams(Ui.dp(ctx, 32f), Ui.dp(ctx, 32f)).apply { marginEnd = Ui.dp(ctx, 8f) })
         val (sw, _) = realSize()
@@ -323,7 +331,7 @@ class LayoutEditor(private val ctx: Context) {
             val p = Ui.dp(ctx, 16f); setPadding(p, p, p, p)
             background = Ui.bg(Ui.CARD, 26f, null, ctx)
         }
-        card.addView(Ui.text(ctx, if (err == null) "Đã nhận ${found.size} nút ✓" else "Chưa nhận đủ", 17f, Ui.TEXT, true))
+        card.addView(Ui.text(ctx, if (err == null) "Đã nhận ${found.size} nút" else "Chưa nhận đủ", 17f, Ui.TEXT, true))
         card.addView(Ui.text(ctx, err ?: "Vòng cam là chỗ PadMap sẽ chạm. Đúng rồi thì chọn nơi lưu:", 14f, Ui.TEXT)
             .apply { setPadding(0, Ui.dp(ctx, 6f), 0, Ui.dp(ctx, 10f)) })
         fun btn(t: String, primary: Boolean, code: Int) = card.addView(Ui.button(ctx, t, primary) {
@@ -343,9 +351,9 @@ class LayoutEditor(private val ctx: Context) {
 
     /** Hiện nút nổi "Khoanh vùng": người dùng mở tới đúng màn rồi bấm nó, sau đó kéo khung quanh thứ cần nhận ra. */
     fun armPicker(onPick: (Float, Float, Float, Float) -> Unit) {
-        armChip("⌖  Khoanh vùng", "Khoanh vùng") {
+        armChip(R.drawable.ic_crop, "Khoanh vùng") {
             val rect = android.graphics.RectF()
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 2f).toFloat(); color = Color.YELLOW }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 2f).toFloat(); color = Ui.ACCENT }
             var sx = 0f; var sy = 0f
             val catcher = object : FrameLayout(ctx) {
                 init { setWillNotDraw(false) }
@@ -380,7 +388,6 @@ class LayoutEditor(private val ctx: Context) {
         toast("Mở game tới màn cần nhận ra, rồi bấm \"Khoanh vùng\". Không dùng nữa: bấm ✕.")
     }
 
-    /** Chấm trạng thái trên nút ✎: xanh = đang map, vàng = mất tay cầm (đang chờ), xám = đang tắt. */
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun pollStatus(v: TextView) {
@@ -656,6 +663,18 @@ class LayoutEditor(private val ctx: Context) {
         return out
     }
 
+    /** Nút tay cầm chính của một chấm (ưu tiên thao tác chạm). null = chưa gán gì. */
+    private fun keyOf(p: Pt): String? {
+        when (p.key) { "joystick" -> return "L"; "aim", "pen" -> return "R" }
+        if (p.acts.isEmpty()) return if (pts.any { it.linkTo == p.key }) "B" else null
+        if (p.acts.any { it.optString("dir") == "look" }) return "R"
+        val a = p.acts.firstOrNull { it.optString("dir", "tap") in setOf("tap", "aim") && ConfigStore.combos(it).isNotEmpty() }
+            ?: p.acts.firstOrNull { ConfigStore.combos(it).isNotEmpty() } ?: return null
+        return shortKey(ConfigStore.combos(a).first())
+    }
+    /** Tên ngắn để ghi trong chấm: D-pad chỉ còn mũi tên. */
+    private fun shortKey(combo: String) = ConfigStore.pretty(combo).replace("D-pad ", "").replace(" + ", "+")
+
     /** Thứ co giãn được bằng 2 ngón ở điểm [k]: (đối tượng, khóa, giá trị gốc) + khoảng cho phép. */
     private fun pinchTargets(k: String): Pair<List<Triple<JSONObject, String, Double>>, Pair<Double, Double>> {
         fun c(key: String, def: Double) = Triple(cfg, key, cfg.optDouble(key, def))
@@ -710,12 +729,20 @@ class LayoutEditor(private val ctx: Context) {
         val dot = Ui.dp(ctx, 26f) * (shortDp / 400f).coerceIn(1f, 1.8f)
 
         canvasView = object : View(ctx) {
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 255, 154, 60) }
-            val fillSel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(210, 80, 170, 255) }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(178, 255, 122, 26) }
+            val fillSel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(225, 58, 142, 255) }
+            val fillNone = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(96, 20, 16, 14) }
             val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 2f).toFloat() }
             val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE; textSize = Ui.dp(ctx, 13f).toFloat(); textAlign = Paint.Align.CENTER
-                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                color = Color.WHITE; textSize = Ui.dp(ctx, 12.5f).toFloat(); textAlign = Paint.Align.CENTER; typeface = Ui.font(ctx, 600)
+                setShadowLayer(5f, 0f, 1f, Color.BLACK)
+            }
+            /** Tên nút tay cầm ghi trong chấm. */
+            val key = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Ui.font(ctx, 800); setShadowLayer(4f, 0f, 1f, Color.argb(150, 0, 0, 0)) }
+            fun drawKey(c: Canvas, s: String, x: Float, y: Float, room: Float, size: Float) {
+                key.textSize = size
+                val w = key.measureText(s); if (w > room) key.textSize = (size * room / w).coerceAtLeast(Ui.dp(ctx, 8.5f).toFloat())
+                c.drawText(s, x, y - (key.ascent() + key.descent()) / 2, key)
             }
             val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(230, 255, 214, 150); strokeWidth = Ui.dp(ctx, 3f).toFloat(); strokeCap = Paint.Cap.ROUND
@@ -750,6 +777,10 @@ class LayoutEditor(private val ctx: Context) {
                     val v = dirOf(a.optString("dir", "tap")); if (v[0] == 0f && v[1] == 0f) continue
                     val len = (a.optDouble("dist", gSwipe) * minOf(sw, sh)).toFloat()
                     drawArrow(c, sx(p.key) + v[0] * dot, sy(p.key) + v[1] * dot, sx(p.key) + v[0] * len, sy(p.key) + v[1] * len)
+                    // Đang chọn chấm này: ghi nút của từng hướng ở đầu mũi tên
+                    val k = ConfigStore.combos(a).firstOrNull()
+                    if (p.key == selected && k != null) { val o = len + Ui.dp(ctx, 15f)
+                        drawKey(c, shortKey(k), sx(p.key) + v[0] * o, sy(p.key) + v[1] * o, Ui.dp(ctx, 60f).toFloat(), Ui.dp(ctx, 13f).toFloat()) }
                 }
                 selected?.let { k ->
                     val (rx, ry) = when (k) {
@@ -766,7 +797,9 @@ class LayoutEditor(private val ctx: Context) {
                 for (p in pts.sortedBy { it.key == selected }) {
                     val x = sx(p.key); val y = sy(p.key)
                     val rr = dot * sizeOf(p.key)
-                    c.drawCircle(x, y, rr, if (p.key == selected) fillSel else fill); c.drawCircle(x, y, rr, ring)
+                    val k = keyOf(p)
+                    c.drawCircle(x, y, rr, if (p.key == selected) fillSel else if (k == null) fillNone else fill); c.drawCircle(x, y, rr, ring)
+                    if (k != null) drawKey(c, k, x, y, rr * 1.62f, minOf(rr * .78f, Ui.dp(ctx, 22f).toFloat()))
                     c.drawText(p.label, x, y + rr + label.textSize + 4, label)
                 }
             }
@@ -952,9 +985,9 @@ class LayoutEditor(private val ctx: Context) {
             android.graphics.RectF(fx(key) * sw - r, fy(key) * sh - r, fx(key) * sw + r, fy(key) * sh + r)
         } }
         return listOf(
-            Coach.Step(null, "Màn chỉnh nút trên game", "Mỗi chấm cam là một chỗ PadMap sẽ chạm thay bạn. Đặt chấm đúng lên nút của game là tay cầm điều khiển được nút đó."),
+            Coach.Step(null, "Màn chỉnh nút trên game", "Mỗi chấm cam là một chỗ PadMap sẽ chạm thay bạn, chữ trong chấm là nút trên tay cầm. Đặt chấm đúng lên nút của game là xong."),
             Coach.Step(null, "Kéo để đặt", "Giữ một chấm và kéo tới đúng nút trên màn game (vd chấm Chuyền lên nút Pass). Mũi tên quanh chấm là hướng vuốt.", ptRect),
-            Coach.Step(null, "Chạm để chỉnh", "Chạm vào chấm để mở bảng chỉnh:\n• Gán nút / tổ hợp, thêm hướng vuốt cho cùng chấm.\n• Độ nhạy riêng, cỡ vòng tròn, ↺ về mặc định.\n• Áp dụng thay đổi cho cả layout khác.\n• Giữ dòng tiêu đề ⠿ để kéo bảng đi chỗ khác. Đang kéo chấm thì bảng tự mờ.\n• 2 ngón chụm / kéo ra: co giãn biên độ của chấm đang chọn.", ptRect),
+            Coach.Step(null, "Chạm để chỉnh", "Chạm vào chấm để mở bảng chỉnh:\n• Gán nút / tổ hợp, thêm hướng vuốt cho cùng chấm.\n• Độ nhạy riêng, cỡ vòng tròn, về mặc định.\n• Sửa luôn cho layout khác.\n• Giữ dòng tiêu đề để kéo bảng đi chỗ khác. Đang kéo chấm thì bảng tự mờ.\n• 2 ngón chụm / kéo ra: co giãn biên độ của chấm đang chọn.", ptRect),
             Coach.Step("c:tabs", "Layout (D‑pad)", "Mỗi hướng D‑pad là một bộ nút riêng (vd Đá thường, Phạt góc, Penalty). Chạm để chuyển, chạm lại layout đang chọn để đổi tên / đổi nút D‑pad / xóa. \"+ Layout\" để tạo mới (sao chép hoặc mới tinh)."),
             Coach.Step("c:addpt", "+ Nút", "Thêm một điểm chạm mới, rồi gán nút cho nó."),
             Coach.Step("c:ereset", "Mặc định", "Đưa vị trí và thông số về mặc định, hoặc toàn bộ như mới cài. Chưa lưu cho tới khi bấm Lưu."),
@@ -1267,8 +1300,12 @@ class LayoutEditor(private val ctx: Context) {
 
     private fun header(bx: LinearLayout, title: String, onRename: (() -> Unit)? = null) {
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        // Giữ tiêu đề (có vạch ⠿) để kéo bảng đi chỗ khác
-        val grip = Ui.text(ctx, "⠿  $title", 16f, Ui.TEXT, true)
+        // Giữ tiêu đề (có vạch chấm) để kéo bảng đi chỗ khác
+        val grip = Ui.text(ctx, title, 17f, Ui.TEXT, true).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL; minHeight = Ui.dp(ctx, 42f)
+            val d = ctx.getDrawable(R.drawable.ic_grip)!!.mutate(); val w = Ui.dp(ctx, 20f); d.setBounds(0, 0, w, w); d.setTint(Ui.MUTED)
+            setCompoundDrawables(d, null, null, null); compoundDrawablePadding = Ui.dp(ctx, 7f)
+        }
         var gx = 0f; var gy = 0f; var tx0 = 0f; var ty0 = 0f
         grip.setOnTouchListener { _, e ->
             when (e.actionMasked) {
@@ -1284,10 +1321,7 @@ class LayoutEditor(private val ctx: Context) {
         if (onRename != null) head.addView(Ui.text(ctx, "Đổi tên", 13f, Ui.ACCENT_TEXT, true).apply {
             setPadding(Ui.dp(ctx, 10f), Ui.dp(ctx, 6f), Ui.dp(ctx, 6f), Ui.dp(ctx, 6f)); setOnClickListener { onRename() }
         })
-        head.addView(Ui.text(ctx, "✕", 18f, Ui.MUTED, true).apply {
-            setPadding(Ui.dp(ctx, 12f), 0, Ui.dp(ctx, 4f), 0)
-            setOnClickListener { hidePanel(); canvasView.invalidate() }
-        })
+        head.addView(Ui.iconButton(ctx, R.drawable.ic_x, "Đóng bảng", Ui.MUTED, sizeDp = 42f, pad = 11.5f) { hidePanel(); canvasView.invalidate() })
         bx.addView(head)
     }
 
@@ -1301,14 +1335,12 @@ class LayoutEditor(private val ctx: Context) {
         orientation = LinearLayout.VERTICAL
         setPadding(0, Ui.dp(ctx, 6f), 0, 0)
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        // Nút ↺ bên trái: đưa riêng thông số này về mặc định
-        if (onReset != null) top.addView(Ui.text(ctx, "↺", 17f, Ui.ACCENT_TEXT, true).apply {
-            setPadding(0, 0, Ui.dp(ctx, 10f), 0); contentDescription = "Về mặc định"
-            setOnClickListener { onReset() }
-        })
-        top.addView(Ui.text(ctx, name, 13f), Ui.lp(w = 0, weight = 1f))
-        val v = Ui.text(ctx, fmt(value, unit) + if (own) "" else " (chung)", 13f, Ui.ACCENT_TEXT, true)
+        // Nút tròn bên phải: đưa riêng thông số này về mặc định
+        top.addView(Ui.text(ctx, name, 13.5f), Ui.lp(w = 0, weight = 1f))
+        val v = Ui.text(ctx, fmt(value, unit) + if (own) "" else " (chung)", 13.5f, Ui.ACCENT_TEXT, true)
         top.addView(v, Ui.lp(w = WRAP_CONTENT))
+        if (onReset != null) top.addView(Ui.iconButton(ctx, R.drawable.ic_reset, "$name về mặc định", Ui.MUTED, sizeDp = 32f, pad = 8f) { onReset() },
+            LinearLayout.LayoutParams(Ui.dp(ctx, 32f), Ui.dp(ctx, 32f)).apply { marginEnd = -Ui.dp(ctx, 6f) })
         addView(top)
         addView(SeekBar(ctx).apply {
             Ui.styleSeek(this)
@@ -1323,7 +1355,7 @@ class LayoutEditor(private val ctx: Context) {
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) {}
             })
-        })
+        }, Ui.lp().apply { val m = -Ui.dp(ctx, 12f); marginStart = m; marginEnd = m })
     }
 
     private fun smallBtn(t: String, color: Int = Ui.ACCENT_TEXT, f: () -> Unit) = Ui.text(ctx, t, 13f, color, true).apply {
@@ -1336,10 +1368,6 @@ class LayoutEditor(private val ctx: Context) {
         bx.removeAllViews()
         val editable = p.key !in fixedKeys && p.acts.isNotEmpty()
         header(bx, p.label, if (editable) ({ renamePoint(p) }) else null)
-        bx.addView(Ui.text(ctx, "↺ Mặc định cho điểm này", 13f, Ui.ACCENT_TEXT, true).apply {
-            setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 4f)); setOnClickListener { resetPoint(p) }
-        })
-
         // Áp dụng thay đổi cho cả các layout khác có nút này (bản sao từ cùng một nút)
         if (applyFor != p.key) { applyTo.clear(); applyFor = p.key }
         val sibLayouts = LinkedHashMap<String, Boolean>() // layout -> nút ở đó đang khác
@@ -1352,23 +1380,22 @@ class LayoutEditor(private val ctx: Context) {
             sibLayouts[m] = (sibLayouts[m] ?: false) || differs
         }
         if (sibLayouts.isNotEmpty()) {
-            bx.addView(Ui.text(ctx, "Áp dụng thay đổi cho cả:", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 8f), 0, Ui.dp(ctx, 4f)) })
+            bx.addView(Ui.text(ctx, "Sửa luôn cho layout khác", 13f, Ui.MUTED, true).apply { setPadding(0, Ui.dp(ctx, 4f), 0, Ui.dp(ctx, 7f)) })
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             for ((m, diff) in sibLayouts) {
                 val on = m in applyTo
                 val name = ConfigStore.layoutName(cfg, m)
-                row.addView(TextView(ctx).apply {
-                    text = (if (on) "☑ " else "☐ ") + name + if (diff) " (đang khác)" else ""
-                    textSize = 13f; gravity = Gravity.CENTER
-                    setTextColor(if (on) Ui.ON_ACCENT else Ui.TEXT)
+                row.addView(Ui.text(ctx, name + if (diff) " (đang khác)" else "", 13.5f, if (on) Ui.ON_ACCENT else Ui.TEXT, true).apply {
+                    includeFontPadding = false; gravity = Gravity.CENTER; minHeight = Ui.dp(ctx, 36f)
                     background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD2, 100f, null, ctx)
-                    setPadding(Ui.dp(ctx, 10f), Ui.dp(ctx, 6f), Ui.dp(ctx, 10f), Ui.dp(ctx, 6f))
+                    if (on) { val d = ctx.getDrawable(R.drawable.ic_check)!!.mutate(); val w = Ui.dp(ctx, 15f); d.setBounds(0, 0, w, w); d.setTint(Ui.ON_ACCENT); setCompoundDrawables(d, null, null, null); compoundDrawablePadding = Ui.dp(ctx, 6f) }
+                    setPadding(Ui.dp(ctx, 14f), 0, Ui.dp(ctx, 14f), 0)
                     setOnClickListener { if (on) applyTo.remove(m) else applyTo.add(m); showPanel(p) }
                 }, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
             }
             bx.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) })
-            bx.addView(Ui.text(ctx, "Không tick: chỉ sửa layout đang mở. Tick: chỉ cái bạn sửa sau đó (vị trí, nút, độ nhạy…) được áp sang, phần khác giữ nguyên.",
-                11f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 4f), 0, 0) })
+            if (applyTo.isNotEmpty()) bx.addView(Ui.text(ctx, "Từ giờ sửa gì ở nút này thì layout đã chọn đổi theo, phần khác giữ nguyên.",
+                12.5f, Ui.MUTED).apply { setPadding(0, Ui.dp(ctx, 7f), 0, 0) })
         }
 
         // Thông số riêng của điểm (joystick, phạt góc, pen, flick)
@@ -1445,7 +1472,7 @@ class LayoutEditor(private val ctx: Context) {
                     0.03, 0.40, 0.01, "%") { x -> a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
                 card.addView(slider("Thời gian vuốt hết", a.optDouble("timeMs", gTime), a.has("timeMs"),
                     30.0, 800.0, 10.0, "ms") { x -> a.put("timeMs", x.toLong()); propagate(a) { o -> o.put("timeMs", x.toLong()) } })
-                if (a.has("dist") || a.has("timeMs")) card.addView(smallBtn("↺ Về độ nhạy chung") {
+                if (a.has("dist") || a.has("timeMs")) card.addView(smallBtn("Về độ nhạy chung") {
                     a.remove("dist"); a.remove("timeMs"); propagate(a) { o -> o.remove("dist"); o.remove("timeMs") }; showPanel(p); canvasView.invalidate()
                 })
             }
@@ -1479,6 +1506,7 @@ class LayoutEditor(private val ctx: Context) {
                 }
             }
         })
+        bx.addView(Ui.link(ctx, R.drawable.ic_reset, "Đưa nút này về mặc định", color = Ui.MUTED) { resetPoint(p) }, Ui.lp(w = WRAP_CONTENT, top = Ui.dp(ctx, 10f)))
         if (params[p.key] == null && p.acts.isEmpty())
             bx.addView(Ui.text(ctx, "Điểm B của một thao tác vuốt A → B: chỉ cần kéo đặt vị trí.", 13f, Ui.MUTED)
                 .apply { setPadding(0, Ui.dp(ctx, 8f), 0, 0) })

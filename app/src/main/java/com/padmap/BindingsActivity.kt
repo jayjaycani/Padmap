@@ -377,7 +377,7 @@ class BindingsActivity : Activity() {
                     override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
                     override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
                 })
-            })
+            }, Ui.lp().apply { val m = -Ui.dp(context, 12f); marginStart = m; marginEnd = m })
         }
 
     /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
@@ -460,7 +460,7 @@ class BindingsActivity : Activity() {
             background = Ui.bg(Ui.CARD, 28f, null, context)
             addView(android.widget.ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.READY, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(context, 104f), Ui.dp(context, 78f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Ui.dp(context, 14f) })
             addView(Ui.text(context, "Bấm trên tay cầm", 21f, Ui.TEXT, true).apply { gravity = Gravity.CENTER })
-            addView(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 15f, Ui.MUTED)
+            addView(Ui.even(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 15f, Ui.MUTED))
                 .apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 18f)) })
             addView(Ui.button(context, "Hủy") { d.dismiss() })
         }
@@ -469,6 +469,7 @@ class BindingsActivity : Activity() {
         d.setOnDismissListener { pad.onCombo = null; waitDialog = null }
         waitDialog = d
         d.show()
+        d.window?.setLayout(minOf(resources.displayMetrics.widthPixels - Ui.dp(this, 56f), Ui.dp(this, 340f)), -2)
     }
 
     private fun handleKey(e: KeyEvent) = pad.handleKey(e)

@@ -293,7 +293,7 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.ic_plus); imageTintList = ColorStateList.valueOf(Ui.ACCENT_TEXT)
             val p = Ui.dp(context, 13f); setPadding(p, p, p, p); background = Ui.bg(Ui.CARD2, 25f, null, context)
         }, LinearLayout.LayoutParams(Ui.dp(context, 50f), Ui.dp(context, 50f)))
-        addView(Ui.text(context, "Thêm game", 14f, Ui.TEXT, true).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
+        addView(Ui.text(context, "Thêm game", 14f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 10f), 0, 0) })
         isClickable = true; isFocusable = true; foreground = Ui.ripple(context, 24f); setOnClickListener { onClick() }
         Ui.press(this)
     }
@@ -690,7 +690,7 @@ class AiCard(c: android.content.Context, onToggle: () -> Unit, onOpen: (() -> Un
         private val clip = android.graphics.Path()
         override fun draw(c: android.graphics.Canvas) {
             r.set(bounds); val w = r.width(); val h = r.height()
-            p.style = android.graphics.Paint.Style.FILL
+            p.style = android.graphics.Paint.Style.FILL; p.alpha = 255
             p.shader = android.graphics.LinearGradient(0f, 0f, w, h, Color.rgb(13, 74, 48), Color.rgb(27, 122, 78), android.graphics.Shader.TileMode.CLAMP)
             c.drawRoundRect(r, rad, rad, p); p.shader = null
             c.save(); clip.reset(); clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW); c.clipPath(clip)

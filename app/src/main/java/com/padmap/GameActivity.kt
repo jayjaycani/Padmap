@@ -86,7 +86,7 @@ class GameActivity : Activity() {
         more.addView(Ui.row(this, R.drawable.ic_image, "Game, ảnh và màn hình", "Đổi game, ảnh thẻ, canh theo màn, " + if (id == ConfigStore.EFOOTBALL) "tablet" else "xóa") { gameSheet() })
         more.addView(Ui.row(this, R.drawable.ic_share, "Chia sẻ bộ phím", "Gửi bạn bè hoặc chuyển sang máy khác", divider = false) { shareSheet() })
         body.addView(more, inset(14f))
-        body.addView(Ui.text(this, "Nút Bắt đầu ở Trang chủ dùng bộ phím của trò bạn mở gần nhất.", 13f, Ui.MUTED).apply {
+        body.addView(Ui.even(Ui.text(this, "Nút Bắt đầu ở Trang chủ dùng bộ phím của trò bạn mở gần nhất.", 13f, Ui.MUTED)).apply {
             gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 18f), 0, Ui.dp(context, 26f))
         }, inset(0f))
 
@@ -154,16 +154,16 @@ class GameActivity : Activity() {
         if (efb) card.addView(Ui.row(this, R.drawable.ic_camera, "Tự đặt nút từ ảnh game", "Mở màn chỉnh nút của game rồi bấm chụp. Dễ nhất khi đổi máy") { startCapture() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
         card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần trái, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
-        card.addView(Ui.switchRow(this, R.drawable.ic_bolt, "Tự bật khi mở game", if (pkg == null) "Chọn game trước để dùng" else "Vào game là chạy map phím, thoát thì tắt", AutoMap.isOn(this, id), divider = !efb) { on ->
+        card.addView(Ui.switchRow(this, R.drawable.ic_bolt, "Tự bật khi mở game", if (pkg == null) "Chọn game trước để dùng" else "Vào game là chạy, thoát thì tắt", AutoMap.isOn(this, id), divider = !efb) { on ->
             if (pkg == null) { pickGame(); false } else { AutoMap.set(this, id, on); true }
         }.apply { tag = "c:automap" })
         if (!efb) {
             val mk = ConfigStore.mouseKey(cfg)
             card.addView(Ui.row(this, R.drawable.ic_mouse, "Chuột ảo", if (mk.isEmpty()) "Con trỏ để bấm menu bằng tay cầm" else "Cần phải di chuyển, A bấm, B tắt",
                 value = if (mk.isEmpty()) "Tắt" else ConfigStore.prettyKey(mk)) { pickMouseKey() })
-            card.addView(Ui.switchRow(this, R.drawable.ic_stick, "D‑pad thay cần trái", "Khi cần trái hỏng hoặc thích đi bằng phím", cfg.optBoolean("dpadJoy", false)) { on -> dpadJoy(on) })
+            card.addView(Ui.switchRow(this, R.drawable.ic_stick, "D‑pad thay cần trái", "Khi cần trái hỏng hoặc thích bấm phím", cfg.optBoolean("dpadJoy", false)) { on -> dpadJoy(on) })
             val tpl = Templates.byId(cfg.optString("template"))
-            card.addView(Ui.row(this, R.drawable.ic_layout, "Bố cục mẫu", "Thay toàn bộ nút bằng bố cục có sẵn", value = tpl?.name ?: "Trống", divider = false) { template(tpl?.id) })
+            card.addView(Ui.row(this, R.drawable.ic_layout, "Bố cục mẫu", "Thay hết nút bằng bố cục có sẵn", value = tpl?.name ?: "Trống", divider = false) { template(tpl?.id) })
         }
         return card
     }

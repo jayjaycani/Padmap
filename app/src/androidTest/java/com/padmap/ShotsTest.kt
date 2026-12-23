@@ -39,7 +39,7 @@ class ShotsTest {
         override fun setCallback(cb: ICursorCallback?) {}
         override fun status() = if (Bridge.running) "running" else "stopped"
         override fun trace() = ""
-        override fun auto(cmd: String?) = if (cmd == "fg") GAME else "Đang tắt"
+        override fun auto(cmd: String?) = when (cmd) { "fg" -> GAME; "state" -> STATE; else -> "Đang tắt" }
     }
 
     @Before fun seed() {
@@ -154,7 +154,7 @@ class ShotsTest {
     @Test fun a_noPad() {
         asleep {
             home("01_home_sleep_dark"); theme(1); home("04_home_sleep_light"); theme(0)
-            home("06_home_busy_dark") { tap("Kích hoạt") }
+            home("06_home_busy_dark") { ins.runOnMainSync { byTag("c:mainbtn")?.performClick() }; Thread.sleep(700) }
             shot("50_setup", SetupActivity::class.java); theme(1); shot("50_setup_light", SetupActivity::class.java) { scroll(it, 5000) }; theme(0)
         }
         Bridge.svc = Fake()
@@ -211,42 +211,80 @@ class ShotsTest {
         shot("66_dlg_share", GameActivity::class.java, pubg) { tap("Chia sẻ"); tap("Nhập bộ phím", 1200) }
         home("67_coach") { ins.runOnMainSync { Coach.show(it.window.decorView as ViewGroup, "x", listOf(Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (có hướng dẫn từng bước, làm 1 lần).\nTừ lần sau: bấm để bật hoặc tắt map phím."), Coach.Step(null, "", ""))) }; Thread.sleep(500) }
         home("68_warn", 1) { tap("Game có chống") ; ins.runOnMainSync { roots().asReversed().firstNotNullOfOrNull { byDesc(it, "Game có chống gian lận") }?.performClick() }; Thread.sleep(700) }
-        // Giữ thẻ rồi kéo, và giữ yên rồi thả
-        home("69_drag", 1) {
+        // Giữ thẻ rồi kéo (chưa tới ô khác, tới ô khác), và giữ yên rồi thả
+        home("69_drag_done", 1) {
             val v = byTag("game:$pubg") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis()
-            touch(0, x, y, t); Thread.sleep(420); for (k in 1..12) { touch(2, x - k * 14f, y + k * 9f, t); Thread.sleep(16) }
-            Thread.sleep(250); save("69_drag"); touch(1, x - 168f, y + 108f, t); Thread.sleep(300); save("69_drag_done")
+            touch(0, x, y, t); Thread.sleep(500); save("69_drag_a")
+            for (k in 1..12) { touch(2, x - k * 12f, y + k * 11f, t); Thread.sleep(16) }
+            Thread.sleep(250); save("69_drag_b")
+            for (k in 1..12) { touch(2, x - 144f - k * 24f, y + 132f + k * 32f, t); Thread.sleep(16) }
+            Thread.sleep(350); save("69_drag_c"); touch(1, x - 432f, y + 516f, t); Thread.sleep(500)
         }
         home("69_hold", 1) { val v = byTag("game:$pubg") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis(); touch(0, x, y, t); Thread.sleep(420); touch(1, x, y, t); Thread.sleep(700) }
+    }
+
+    private fun tapAt(x: Float, y: Float, wait: Long = 900) { val d = android.os.SystemClock.uptimeMillis(); touch(0, x, y, d); Thread.sleep(60); touch(1, x, y, d); Thread.sleep(wait) }
+
+    /** Thay nội dung màn bằng cảnh trận bóng tràn viền, giống đang ở trong game. */
+    private fun match(a: Activity) {
+        val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx))
+        val pts = listOf("joystick", "pass", "through", "shoot", "dash").mapNotNull { k -> pos.optJSONArray(k)?.let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() } }
+        ins.runOnMainSync { a.setContentView(FakeMatch(a, pts)); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
+        Thread.sleep(700)
     }
 
     /** Nút nổi và màn chỉnh trên game (màn ngang). */
     @Test fun c_overlay() {
         Bridge.svc = Fake(); GAME = GameApps.pkgOf(ctx, "efootball")!!
-        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(800)
+        home("80_home_land_dark"); theme(1); home("80_home_land_light"); theme(0)
+        home("80_games_land_dark", 1)
         for (t in 0..1) {
             theme(t); val m = if (t == 0) "dark" else "light"
-            home("80_home_land_$m") {
-                Bridge.running = true
+            home("86_after_$m") {
+                Bridge.running = true; match(it)
                 ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(2600)
                 save("81_floater_$m")
                 val f = roots().firstNotNullOfOrNull { byDesc(it, "Menu PadMap") } ?: return@home
-                val (x, y) = center(f); val d = android.os.SystemClock.uptimeMillis(); touch(0, x, y, d); Thread.sleep(60); touch(1, x, y, d); Thread.sleep(900)
+                val (x, y) = center(f); tapAt(x, y)
                 save("82_floater_menu_$m")
                 tap("Sửa vị trí nút", 1200); save("83_editor_$m")
                 // chạm vào một chấm để mở bảng
-                val dm = ctx.resources.displayMetrics; val p = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass")
-                val px = p.getDouble(0).toFloat() * maxOf(dm.widthPixels, dm.heightPixels).toFloat().coerceAtLeast(2340f); val py = p.getDouble(1).toFloat() * 1080f
-                val e = android.os.SystemClock.uptimeMillis(); touch(0, px, py, e); Thread.sleep(60); touch(1, px, py, e); Thread.sleep(900)
+                val p = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass")
+                tapAt(p.getDouble(0).toFloat() * 2340f, p.getDouble(1).toFloat() * 1080f)
                 save("84_editor_panel_$m")
+                tap("Phạt góc", 500); save("84_editor_panel2_$m")
                 tap("+ Nút", 700); save("85_editor_add_$m")
                 ctx.startService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_CLOSE_EDITOR)); Thread.sleep(700)
             }
             ctx.stopService(Intent(ctx, OverlayService::class.java)); Thread.sleep(500)
         }
+        theme(0)
+        // Nút AI nổi: đang chạy, tạm dừng, menu
+        home("89_ai_end") {
+            match(it); STATE = """{"st":"run","done":3,"target":0,"secs":900}"""
+            ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE)); Thread.sleep(2500)
+            val b = roots().firstOrNull { v -> v.javaClass.name.contains("AutoBubble") } ?: return@home
+            save("87_ai_run"); val (x, y) = center(b); tapAt(x, y); save("87_ai_run_menu")
+            tapAt(1500f, 500f); STATE = """{"st":"pause","done":12,"target":20,"secs":900}"""; Thread.sleep(1200); tapAt(x, y); save("88_ai_pause_menu")
+            STATE = """{"st":"off"}"""; Thread.sleep(3000)
+        }
+        ctx.stopService(Intent(ctx, OverlayService::class.java))
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(800)
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
     }
 
-    companion object { @Volatile var GAME = "" }
+    /** Vài màn chính ở cỡ màn / cỡ chữ khác; tiền tố tên lấy từ tham số "tag". */
+    @Test fun d_sizes() {
+        val g = InstrumentationRegistry.getArguments().getString("tag") ?: "x"
+        Bridge.svc = Fake(); moreGames(); val pubg = ConfigStore.games(ctx)[1].id
+        home("9${g}_1home"); home("9${g}_2games", 1); home("9${g}_3settings", 2)
+        shot("9${g}_4hub", GameActivity::class.java, pubg)
+        shot("9${g}_5bindings", BindingsActivity::class.java)
+        home("9${g}_6template", 1) { tap("Thêm"); tap("Tự đặt tên"); tap("Tiếp", 1200) }
+        shot("9${g}_7intro", IntroActivity::class.java)
+        Bridge.svc = null; asleep { home("9${g}_0sleep") }
+    }
+
+    companion object { @Volatile var GAME = ""; @Volatile var STATE = "{}" }
 }

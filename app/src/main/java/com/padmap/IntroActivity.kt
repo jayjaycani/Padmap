@@ -43,10 +43,10 @@ class IntroActivity : Activity() {
         val top = FrameLayout(this)
         scene = SceneView(this); over = FrameLayout(this)
         top.addView(scene, FrameLayout.LayoutParams(-1, -1)); top.addView(over, FrameLayout.LayoutParams(-1, -1))
-        root.addView(top, LinearLayout.LayoutParams(-1, 0, 1.15f))
+        root.addView(top, LinearLayout.LayoutParams(-1, 0, 1.55f))
         val low = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        title = Ui.text(this, "", 26f, Ui.TEXT, true).apply { gravity = Gravity.CENTER }
-        text = Ui.text(this, "", 16f, Ui.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(0, Ui.dp(context, 10f), 0, 0) }
+        title = Ui.even(Ui.text(this, "", 26f, Ui.TEXT, true)).apply { gravity = Gravity.CENTER }
+        text = Ui.even(Ui.text(this, "", 16f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(0, Ui.dp(context, 10f), 0, 0) }
         low.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f)); low.addView(title); low.addView(text); low.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         root.addView(low, LinearLayout.LayoutParams(-1, 0, 1f))
         dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -80,8 +80,9 @@ class IntroActivity : Activity() {
         Ui.barIcons(this, dark = p.look == Stage.Look.DAY || Ui.light)
         over.removeAllViews()
         when (p.art) {
-            1 -> over.addView(LayoutPreview(this, Templates.build("shooter"), Color.rgb(38, 46, 22) to Color.rgb(140, 120, 44)),
-                FrameLayout.LayoutParams(Ui.dp(this, 300f), Ui.dp(this, 138f), Gravity.CENTER).apply { topMargin = Ui.dp(this@IntroActivity, 14f) })
+            1 -> over.addView(LayoutPreview(this, Templates.build("football"), Templates.COLORS["football"], keys = true).apply { elevation = Ui.dp(context, 10f).toFloat(); outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, Ui.dp(context, 13f).toFloat()) } } },
+                FrameLayout.LayoutParams(Ui.dp(this, 324f), Ui.dp(this, 152f), Gravity.CENTER).apply { topMargin = Ui.dp(this@IntroActivity, 14f) })
             2 -> over.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
                 addView(key("RB", 96f)); addView(Ui.text(context, "+", 34f, scene.textColor, true).apply { setPadding(Ui.dp(context, 16f), 0, Ui.dp(context, 16f), Ui.dp(context, 6f)) }); addView(key("A", 78f))

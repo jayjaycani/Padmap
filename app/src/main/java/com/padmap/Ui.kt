@@ -12,7 +12,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
@@ -122,6 +121,16 @@ object Ui {
         typeface = font(c, if (!bold) 400 else when { size >= 24f -> 800; size >= 17f -> 700; else -> 600 })
         if (size >= 24f) letterSpacing = -0.02f else if (size >= 17f) letterSpacing = -0.012f
         if (size <= 16f && !bold) setLineSpacing(0f, 1.06f)
+    }
+
+    /** Chia dòng đều nhau, không để một chữ lẻ rơi xuống dòng cuối. */
+    fun even(v: TextView) = v.apply { breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED }
+
+    /** Chữ có biểu tượng nhỏ đi trước, bấm được. */
+    fun link(c: Context, icon: Int, s: String, size: Float = 13.5f, color: Int = ACCENT_TEXT, onClick: () -> Unit) = text(c, s, size, color, true).apply {
+        val d = c.getDrawable(icon)!!.mutate(); val w = dp(c, size + 3.5f); d.setBounds(0, 0, w, w); d.setTint(color)
+        setCompoundDrawables(d, null, null, null); compoundDrawablePadding = dp(c, 7f); gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(c, 8f), dp(c, 12f), dp(c, 8f)); setOnClickListener { onClick() }
     }
 
     /** Tên nhóm phía trên một danh sách. */
@@ -239,11 +248,26 @@ object Ui {
 
     fun toggle(c: Context, on: Boolean) = Switch(c).also { styleSwitch(it) }.apply { isChecked = on }
 
+    /** Núm công tắc: hình tròn thụt vào trong rãnh (InsetDrawable làm rãnh bị co theo nên phải tự vẽ). */
+    private class Knob(col: Int, private val size: Int, private val inset: Float) : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+        private val sh = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(34, 0, 0, 0) }
+        override fun draw(cv: Canvas) {
+            val b = bounds; val r = b.height() / 2f - inset; val x = b.exactCenterX(); val y = b.exactCenterY()
+            cv.drawCircle(x, y + inset * .35f, r, sh); cv.drawCircle(x, y, r, p)
+        }
+        override fun getIntrinsicWidth() = size
+        override fun getIntrinsicHeight() = size
+        override fun setAlpha(a: Int) { p.alpha = a }
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
     /** Công tắc cam 52×32 (giữ widget gốc để trình đọc màn hình vẫn đọc đúng bật / tắt). */
     fun styleSwitch(s: Switch) {
         val c = s.context
         fun track(col: Int) = GradientDrawable().apply { setColor(col); cornerRadius = dp(c, 16f).toFloat(); setSize(dp(c, 52f), dp(c, 32f)) }
-        fun thumb(col: Int) = InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col); setSize(dp(c, 24f), dp(c, 24f)) }, dp(c, 4f))
+        fun thumb(col: Int) = Knob(col, dp(c, 32f), dp(c, 4f).toFloat())
         s.trackDrawable = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), track(ACCENT))
             addState(intArrayOf(), track(if (light) Color.rgb(221, 213, 208) else Color.rgb(66, 60, 58)))
@@ -284,7 +308,7 @@ object Ui {
         }, LinearLayout.LayoutParams(dp(c, 23f), dp(c, 23f)).apply { marginEnd = dp(c, 16f) })
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         col.addView(text(c, title, 15.5f, fg, true))
-        if (!sub.isNullOrEmpty()) col.addView(text(c, sub, 13f, MUTED).apply { setPadding(0, dp(c, 3f), 0, 0) })
+        if (!sub.isNullOrEmpty()) col.addView(even(text(c, sub, 13f, MUTED)).apply { setPadding(0, dp(c, 3f), 0, 0) })
         addView(col, lp(w = 0, weight = 1f))
         if (value != null) addView(text(c, value, 14f, ACCENT_TEXT, true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(c, 12f) })
         if (trailing != null) addView(trailing, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(c, 12f) })

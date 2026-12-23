@@ -110,11 +110,20 @@ object GameArt {
         b = Bitmap.createScaledBitmap(b, S, S, true)
         val px = IntArray(S * S); b.getPixels(px, 0, S, 0, 0, S, S)
         val ch = Array(4) { FloatArray(S * S) }
+        // Điểm ảnh nhiều màu nặng hơn điểm trắng / xám / đen, nên chữ trắng trong icon không làm nền bị đục
+        val w = FloatArray(S * S); val main = FloatArray(3); var sum = 0f; var alphas = 0f
         for (i in px.indices) {
-            val a = Color.alpha(px[i]) / 255f
-            ch[0][i] = Color.red(px[i]) * a; ch[1][i] = Color.green(px[i]) * a; ch[2][i] = Color.blue(px[i]) * a; ch[3][i] = a + .0005f
-            // chỗ trong suốt mang chút màu trung tính để không chia cho 0
-            if (a == 0f) { ch[0][i] = .02f; ch[1][i] = .02f; ch[2][i] = .02f }
+            val a = Color.alpha(px[i]) / 255f; val r = Color.red(px[i]); val g = Color.green(px[i]); val bl = Color.blue(px[i])
+            val sat = (maxOf(r, g, bl) - minOf(r, g, bl)) / 255f * a
+            w[i] = a * .07f + sat * 1.6f + .0005f
+            main[0] += r * sat; main[1] += g * sat; main[2] += bl * sat; sum += sat; alphas += a
+        }
+        // Màu chủ đạo ngấm vào chỗ không có màu
+        for (k in 0..2) main[k] = if (sum > .5f) main[k] / sum else 40f
+        val tint = .13f * minOf(1f, sum / maxOf(alphas, 1f) * 4f) + .0005f
+        for (i in px.indices) {
+            ch[0][i] = Color.red(px[i]) * w[i] + main[0] * tint; ch[1][i] = Color.green(px[i]) * w[i] + main[1] * tint
+            ch[2][i] = Color.blue(px[i]) * w[i] + main[2] * tint; ch[3][i] = w[i] + tint
         }
         val tmp = FloatArray(S * S)
         for (c in ch) repeat(3) { box(c, tmp, 5, true); box(tmp, c, 5, false) }
@@ -124,12 +133,17 @@ object GameArt {
             val a = ch[3][i]
             var r = ch[0][i] / a; var g = ch[1][i] / a; var bl = ch[2][i] / a
             val m = (r + g + bl) / 3
-            r = m + (r - m) * 1.3f; g = m + (g - m) * 1.3f; bl = m + (bl - m) * 1.3f
+            r = m + (r - m) * 1.18f; g = m + (g - m) * 1.18f; bl = m + (bl - m) * 1.18f
             rgb[0][i] = r; rgb[1][i] = g; rgb[2][i] = bl
             lum += (.3f * r + .59f * g + .11f * bl) / (S * S)
         }
-        val k = if (lum > 118f) 118f / lum else 1f
-        for (i in px.indices) px[i] = Color.rgb((rgb[0][i] * k).toInt().coerceIn(0, 255), (rgb[1][i] * k).toInt().coerceIn(0, 255), (rgb[2][i] * k).toInt().coerceIn(0, 255))
+        val all = if (lum > 112f) 112f / lum else 1f
+        for (i in px.indices) {
+            // Chỗ nào sáng quá thì ghìm riêng chỗ đó
+            val l = (.3f * rgb[0][i] + .59f * rgb[1][i] + .11f * rgb[2][i]) * all
+            val k = if (l > 135f) all * (135f + (l - 135f) * .35f) / l else all
+            px[i] = Color.rgb((rgb[0][i] * k).toInt().coerceIn(0, 255), (rgb[1][i] * k).toInt().coerceIn(0, 255), (rgb[2][i] * k).toInt().coerceIn(0, 255))
+        }
         return Bitmap.createBitmap(px, S, S, Bitmap.Config.ARGB_8888)
     }
 
@@ -217,7 +231,7 @@ class GameCover(c: Context, val id: String, name: String, sub: String, active: B
             contentDescription = "Game có chống gian lận"; setOnClickListener { onWarn() }
         }, LayoutParams(Ui.dp(c, 34f), Ui.dp(c, 34f), Gravity.TOP or Gravity.END).apply { topMargin = Ui.dp(c, 12f); marginEnd = Ui.dp(c, 12f) })
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(c, name, 16f, Color.WHITE, true).apply { typeface = Ui.font(c, 700); one() })
+        col.addView(Ui.text(c, name, 16f, Color.WHITE, true).apply { typeface = Ui.font(c, 700); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(0f, 1.02f) })
         col.addView(Ui.text(c, "", 12.5f, Color.argb(225, 255, 255, 255)).apply {
             text = if (active) dot("Đang dùng") else sub; typeface = Ui.font(c, 600); one(); setPadding(0, Ui.dp(c, 2f), 0, 0)
         })

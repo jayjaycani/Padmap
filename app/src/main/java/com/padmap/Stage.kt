@@ -116,21 +116,28 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         }
         bar.addView(word, Ui.lp(w = 0, weight = 1f))
         col.addView(bar, Ui.lp(h = Ui.dp(c, 52f)))
-        val hdp = resources.configuration.screenHeightDp
+        val cf = resources.configuration; val hdp = cf.screenHeightDp
         slot.setOnClickListener { poke() }
         slot.isSoundEffectsEnabled = false; slot.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        col.addView(slot, Ui.lp(h = Ui.dp(c, if (hdp < 520) 112f else if (hdp < 700) 142f else 172f)))
-        col.addView(title, Ui.lp(top = Ui.dp(c, 6f)))
-        col.addView(note)
+        // Điện thoại xoay ngang: linh vật bên trái, chữ và nút bên phải, để nút chính luôn nằm trong màn
+        val wide = cf.screenWidthDp > cf.screenHeightDp && hdp < 520
+        val info = if (!wide) col else LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        if (wide) col.addView(LinearLayout(c).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(slot, LinearLayout.LayoutParams(0, Ui.dp(c, 164f), .8f))
+            addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        }) else col.addView(slot, Ui.lp(h = Ui.dp(c, if (hdp < 700) 142f else 172f)))
+        info.addView(title, Ui.lp(top = Ui.dp(c, 6f)))
+        info.addView(note)
         chips.addView(actChip); chips.addView(padChip)
-        col.addView(chips, Ui.lp(top = Ui.dp(c, 11f)))
-        col.addView(links)
+        info.addView(chips, Ui.lp(top = Ui.dp(c, 11f)))
+        info.addView(links)
         cta.addView(ctaSpin, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 10f) })
         cta.addView(ctaIcon, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 9f) })
         cta.addView(ctaText)
         cta.setOnClickListener { tapAt = SystemClock.uptimeMillis(); onMain() }
         Ui.press(cta)
-        col.addView(cta, Ui.lp(top = Ui.dp(c, 17f)))
+        info.addView(cta, Ui.lp(top = Ui.dp(c, 17f)))
         addView(col, LayoutParams(-1, -2))
         applyColors(to)
     }
@@ -192,7 +199,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
             // Vừa bấm nút: màu mới tràn ra từ nút. Tự đổi: tràn ra từ sau lưng linh vật.
             val tapped = SystemClock.uptimeMillis() - tapAt < 2500
             val v: View = if (tapped) cta else slot
-            ox = col.left + v.left + v.width / 2f; oy = col.top + v.top + v.height / 2f
+            center(v); ox = rc.exactCenterX(); oy = rc.exactCenterY()
             ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 560; interpolator = DecelerateInterpolator(1.4f)
                 var done = false
@@ -213,6 +220,10 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
 
     // ---------- Vẽ ----------
 
+    private val rc = android.graphics.Rect()
+    /** Khung của một mảnh con tính theo sân khấu, để vào [rc]. */
+    private fun center(v: View) { rc.set(0, 0, v.width, v.height); offsetDescendantRectToMyCoords(v, rc) }
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val stars = floatArrayOf(.10f, .24f, 1.6f, .22f, .13f, 1.1f, .81f, .20f, 1.7f, .92f, .33f, 1.1f, .14f, .43f, 1.2f, .87f, .47f, 1.5f, .72f, .12f, 1f, .05f, .36f, 1f, .29f, .30f, .9f)
@@ -221,7 +232,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         val now = SystemClock.uptimeMillis()
         val live = ValueAnimator.areAnimatorsEnabled()
         val w = width.toFloat(); val h = height.toFloat()
-        val cx = w / 2; val cy = col.top + slot.top + slot.height * .5f
+        center(slot); val cx = rc.exactCenterX(); val cy = rc.exactCenterY()
         val r = slot.height * .6f
         paint(c, from, w, h, cx, cy, r, now, live)
         if (reveal < 1f) {
@@ -230,7 +241,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
             paint(c, to, w, h, cx, cy, r, now, live); c.restore()
         } else if (from !== to) { from = to; paint(c, to, w, h, cx, cy, r, now, live) }
         actor.seeking = ctaSpin.visibility == VISIBLE
-        actor.draw(c, cx, cy, slot.height / 172f * dp(214f) / 400f, now, live, to.text)
+        actor.draw(c, cx, cy, slot.height / dp(172f) * dp(214f) / 400f, now, live, to.text)
         if (live && isShown && hasWindowFocus()) { if (reveal < 1f || actor.quick(now)) postInvalidateOnAnimation() else postInvalidateDelayed(16) }
     }
 

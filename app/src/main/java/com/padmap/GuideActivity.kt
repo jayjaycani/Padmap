@@ -15,7 +15,7 @@ class GuideActivity : Activity() {
     private class Part(val icon: Int, val title: String, val short: String, val detail: String)
 
     private val parts = listOf(
-        Part(R.drawable.ic_play, "Bắt đầu nhanh", "Kích hoạt, kết nối tay cầm, đặt nút, chơi",
+        Part(R.drawable.ic_intro, "Bắt đầu nhanh", "Kích hoạt, kết nối tay cầm, đặt nút, chơi",
             "1. Kích hoạt (làm 1 lần): ở Trang chủ bấm nút cam lớn, làm theo 4 bước.\n" +
             "2. Kết nối tay cầm bằng Bluetooth như bình thường. Vào Cài đặt › Bấm thử tay cầm xem nút có sáng không.\n" +
             "3. Chạm thẻ trò chơi, bấm Đặt nút, mở game, bấm nút tay cầm nổi › Sửa vị trí nút, kéo từng chấm tới đúng nút trên game rồi Lưu.\n" +

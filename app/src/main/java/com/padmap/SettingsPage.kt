@@ -22,7 +22,7 @@ object SettingsPage {
         val k = Ui.card(a)
         k.addView(Ui.row(a, R.drawable.ic_bolt, "Kích hoạt", "Gỡ lỗi không dây, ghép nối lần đầu", value = if (Bridge.svc != null) "Đã bật" else "Chưa bật") { go(SetupActivity::class.java) })
         k.addView(Ui.row(a, R.drawable.ic_pad, "Bấm thử tay cầm", "Kiểm tra từng nút, cần và thiết bị") { go(PadTestActivity::class.java) })
-        k.addView(Ui.row(a, R.drawable.ic_shield, "Kích hoạt bằng Shizuku", "Cho Android 10 trở xuống", divider = false) { main("shizuku") })
+        k.addView(Ui.row(a, R.drawable.ic_tool, "Kích hoạt bằng Shizuku", "Cho Android 10 trở xuống", divider = false) { main("shizuku") })
         body.addView(k)
 
         body.addView(Ui.header(a, "Ứng dụng"))
@@ -42,10 +42,10 @@ object SettingsPage {
 
         body.addView(Ui.header(a, "Trợ giúp"))
         val h = Ui.card(a)
-        h.addView(Ui.row(a, R.drawable.ic_play, "Xem nhanh trong 1 phút") { go(IntroActivity::class.java) })
+        h.addView(Ui.row(a, R.drawable.ic_intro, "Xem nhanh trong 1 phút") { go(IntroActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_book, "Hướng dẫn sử dụng") { go(GuideActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_chat, "Hỗ trợ và góp ý", "Báo lỗi, góp ý, yêu cầu hoàn tiền") { go(SupportActivity::class.java) })
-        h.addView(Ui.row(a, R.drawable.ic_list, "Điều khoản sử dụng", divider = false) { Terms.show(a, needAgree = false) })
+        h.addView(Ui.row(a, R.drawable.ic_shield, "Điều khoản sử dụng", divider = false) { Terms.show(a, needAgree = false) })
         body.addView(h)
 
         body.addView(Ui.text(a, "PadMap ${BuildConfig.VERSION_NAME}", 13f, Ui.MUTED).apply {

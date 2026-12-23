@@ -25,7 +25,7 @@ object Templates {
     fun byId(id: String?) = list.firstOrNull { it.id == id }
 
     /** Màu của từng thể loại, dùng cho hình xem trước. */
-    private val COLORS = mapOf(
+    val COLORS = mapOf(
         "shooter" to (0xFF3F4C22.toInt() to 0xFF9A8431.toInt()), "moba" to (0xFF1D3488.toInt() to 0xFF6E43D8.toInt()),
         "football" to (0xFF0D4A30.toInt() to 0xFF1F8E5A.toInt()), "action" to (0xFF5B3FB6.toInt() to 0xFFCF76B0.toInt()))
 
@@ -194,8 +194,9 @@ object Templates {
 
 /** Hình thu nhỏ của một bố cục: màn game nằm ngang với cần trái, vùng xoay camera và các nút. */
 @android.annotation.SuppressLint("ViewConstructor")
-class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, Int>?) : android.view.View(c) {
-    private class Dot(val x: Float, val y: Float, val kind: String)
+class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, Int>?, private val keys: Boolean = false) : android.view.View(c) {
+    private class Dot(val x: Float, val y: Float, val kind: String, val key: String)
+    private var scene = ""
     private val dots = ArrayList<Dot>()
     private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val col = colors
@@ -204,13 +205,14 @@ class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, 
     init {
         if (cfg != null) try {
             val j = JSONObject(cfg); val pos = j.getJSONObject("pos")
-            fun at(k: String, kind: String) { pos.optJSONArray(k)?.let { dots += Dot(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), kind) } }
+            fun at(k: String, kind: String, key: String = "") { pos.optJSONArray(k)?.let { dots += Dot(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), kind, key) } }
+            scene = j.optString("template")
             at("joystick", "joy")
             val first = j.optJSONArray("layouts")?.optJSONObject(0)?.optString("id")
             val acts = j.getJSONArray("actions")
             for (i in 0 until acts.length()) acts.getJSONObject(i).let { a ->
                 val m = a.optString("mode", "all")
-                if (m == "all" || m == first) at(a.optString("at"), a.optString("dir", "tap"))
+                if (m == "all" || m == first) at(a.optString("at"), a.optString("dir", "tap"), a.optJSONArray("combos")?.optString(0).orEmpty())
             }
         } catch (_: Throwable) {}
     }
@@ -231,9 +233,20 @@ class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, 
         p.shader = android.graphics.LinearGradient(0f, 0f, w, h, col.first, col.second, android.graphics.Shader.TileMode.CLAMP)
         c.drawRoundRect(r, rad, rad, p); p.shader = null
         val u = h / 62f
+        c.save(); clip.reset(); clip.addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW); c.clipPath(clip)
+        backdrop(c, w, h, u); c.restore()
         for (d in dots) {
-            val x = d.x * w; val y = d.y * h
+            var x = d.x * w; var y = d.y * h
             p.color = android.graphics.Color.WHITE
+            if (keys && d.kind != "joy" && d.kind != "look") {
+                // Bản lớn: ghi tên nút tay cầm trong từng chấm
+                val q = 5.6f * u; x = x.coerceIn(q * 1.3f, w - q * 1.3f); y = y.coerceIn(q * 1.3f, h - q * 1.3f)
+                p.alpha = 245; c.drawCircle(x, y, q, p)
+                p.color = col.first; p.textAlign = android.graphics.Paint.Align.CENTER; p.typeface = Ui.font(context, 800)
+                val s = when (d.key) { "start" -> "≡"; else -> d.key.uppercase() }
+                p.textSize = q * if (s.length > 1) .86f else 1.12f
+                c.drawText(s, x, y - (p.ascent() + p.descent()) / 2, p); continue
+            }
             when (d.kind) {
                 "joy" -> { p.alpha = 60; c.drawCircle(x, y, 11f * u, p); p.alpha = 240; c.drawCircle(x, y, 5f * u, p) }
                 "look" -> { p.alpha = 34; c.drawCircle(x, y, 16f * u, p) }
@@ -242,5 +255,36 @@ class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, 
             }
         }
         p.alpha = 255
+    }
+
+    private val clip = android.graphics.Path()
+
+    /** Nét gợi cảnh của từng thể loại, vẽ mờ phía sau các nút. */
+    private fun backdrop(c: android.graphics.Canvas, w: Float, h: Float, u: Float) {
+        p.color = android.graphics.Color.WHITE; p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 1.1f * u; p.strokeCap = android.graphics.Paint.Cap.ROUND
+        val cx = w * .47f; val cy = h * .46f
+        when (scene) {
+            "football" -> {
+                p.alpha = 46
+                c.drawLine(cx, 0f, cx, h, p); c.drawCircle(cx, h / 2, 13f * u, p)
+                c.drawRect(-u, h * .18f, 17f * u, h * .82f, p); c.drawRect(w - 17f * u, h * .18f, w + u, h * .82f, p)
+            }
+            "shooter" -> {
+                p.alpha = 74; c.drawCircle(cx, cy, 8f * u, p)
+                for ((dx, dy) in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) c.drawLine(cx + dx * 5f * u, cy + dy * 5f * u, cx + dx * 12f * u, cy + dy * 12f * u, p)
+            }
+            "moba" -> {
+                p.alpha = 40; p.strokeWidth = 2.6f * u
+                c.drawLine(w * .22f, h * .94f, w * .74f, h * .08f, p)
+                clip.reset(); clip.moveTo(w * .22f, h * .94f); clip.lineTo(w * .22f, h * .08f); clip.lineTo(w * .74f, h * .08f); clip.lineTo(w * .74f, h * .94f); clip.close(); c.drawPath(clip, p)
+            }
+            "action" -> {
+                p.style = android.graphics.Paint.Style.FILL; p.alpha = 40
+                c.drawCircle(w * .38f, h * .30f, 8f * u, p); p.alpha = 30
+                clip.reset(); clip.moveTo(0f, h); clip.lineTo(w * .18f, h * .52f); clip.lineTo(w * .33f, h * .80f); clip.lineTo(w * .52f, h * .38f); clip.lineTo(w * .74f, h * .84f); clip.lineTo(w * .88f, h * .62f); clip.lineTo(w, h * .8f); clip.lineTo(w, h); clip.close()
+                c.drawPath(clip, p)
+            }
+        }
+        p.style = android.graphics.Paint.Style.FILL; p.alpha = 255
     }
 }

@@ -40,7 +40,7 @@ class AutoRulesActivity : Activity() {
         val limit = ConfigStore.load(this).optInt("autoLimit", 0)
         val efb = ConfigStore.isEfootball(this)
         more.addView(Ui.row(this, R.drawable.ic_plus, "Thêm bước", "Khoanh một hình trên màn game, chọn việc làm khi thấy nó") { add() })
-        more.addView(Ui.row(this, R.drawable.ic_stop, "Giới hạn số trận", if (efb) "Mặc định đá tới khi xong hết sự kiện" else "Tự dừng khi đủ số lần", value = if (limit > 0) "$limit trận" else "Không", divider = efb) {
+        more.addView(Ui.row(this, R.drawable.ic_flag, "Giới hạn số trận", if (efb) "Mặc định đá tới khi xong hết sự kiện" else "Tự dừng khi đủ số lần", value = if (limit > 0) "$limit trận" else "Không", divider = efb) {
             val f = Ui.field(this, "Để trống là không giới hạn", if (limit > 0) "$limit" else "").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER; typeface = Ui.font(context, 400) }
             Dlg(this).setTitle("Đá tối đa bao nhiêu trận?").setView(f)
                 .setPositiveButton("Lưu") { _, _ ->
@@ -48,7 +48,7 @@ class AutoRulesActivity : Activity() {
                     ConfigStore.save(this, c); build()
                 }.setNegativeButton("Hủy", null).show()
         })
-        if (efb) more.addView(Ui.row(this, R.drawable.ic_backup, "Về mặc định", "Xóa các bước tự thêm, dùng lại bộ có sẵn", divider = false) {
+        if (efb) more.addView(Ui.row(this, R.drawable.ic_reset, "Về mặc định", "Xóa các bước tự thêm, dùng lại bộ có sẵn", divider = false) {
             Dlg(this).setTitle("Về mặc định?").setMessage("Các bước bạn tự thêm sẽ bị xóa.")
                 .setPositiveButton("Về mặc định") { _, _ -> AutoRules.reset(this); build() }
                 .setNegativeButton("Hủy", null).show()
