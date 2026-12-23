@@ -10,6 +10,8 @@
     <!-- Tự kích hoạt qua Gỡ lỗi không dây (thay Shizuku) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Cập nhật ngay trong app -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Liệt kê game đã cài để chọn icon và mở thẳng game -->
     <queries>
@@ -30,7 +32,8 @@
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/extract_rules"
-        android:label="PadMap"
+        android:label="${ten}"
+        android:usesCleartextTraffic="${http}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/PadMap">
@@ -50,7 +53,7 @@
         <activity android:name=".KeyChartActivity" android:exported="false" />
         <activity android:name=".SensitivityActivity" android:exported="false" />
         <!-- Ô bật nhanh trên thanh cài đặt nhanh -->
-        <service android:name=".PadTile" android:exported="true" android:label="PadMap" android:icon="@drawable/ic_stat"
+        <service android:name=".PadTile" android:exported="true" android:label="${ten}" android:icon="@drawable/ic_stat"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
@@ -73,6 +76,9 @@
         <activity android:name=".PadTestActivity" android:exported="false" />
         <activity android:name=".SupportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ThreadActivity" android:exported="false" android:launchMode="singleTop" />
+        <activity android:name=".ChatActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AccountActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".BuyActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <service android:name=".ReplyJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".GuideActivity" android:exported="false" />
         <activity android:name=".AutoRulesActivity" android:exported="false" />

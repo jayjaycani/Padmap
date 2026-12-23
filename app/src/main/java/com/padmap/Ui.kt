@@ -356,14 +356,15 @@ object Ui {
 
     /**
      * Khung chung của màn phụ: thanh đầu đứng yên (quay lại, tên màn, ?), nội dung cuộn bên dưới,
-     * [footer] dính đáy nếu có. Tự chừa thanh hệ thống và bàn phím, gom vào giữa trên màn rộng.
+     * [footer] dính đáy nếu có, [more] là nút riêng ở góc phải. Tự chừa thanh hệ thống và bàn phím, gom vào giữa trên màn rộng.
      */
-    fun screen(a: Activity, name: String, body: View, footer: View? = null, help: (() -> Unit)? = null): android.widget.ScrollView {
+    fun screen(a: Activity, name: String, body: View, footer: View? = null, more: View? = null, help: (() -> Unit)? = null): android.widget.ScrollView {
         val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(a, 60f) }
         bar.addView(iconButton(a, R.drawable.ic_back, "Quay lại") { @Suppress("DEPRECATION") a.onBackPressed() })
         bar.addView(text(a, name, 21f, TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(a, 6f), 0, dp(a, 6f), 0) }, lp(w = 0, weight = 1f))
         if (help != null) bar.addView(iconButton(a, R.drawable.ic_help, "Xem hướng dẫn màn này") { help() })
+        if (more != null) bar.addView(more)
         root.addView(bar)
         val hair = View(a).apply { setBackgroundColor(LINE); alpha = 0f }
         root.addView(hair, LinearLayout.LayoutParams(-1, max(1, dp(a, .75f))))

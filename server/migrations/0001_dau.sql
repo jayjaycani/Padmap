@@ -1,7 +1,7 @@
 -- Máy chủ PadMap: thiết bị, dùng thử, tài khoản, đơn hàng, tin nhắn, bản phát hành.
 CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE devices(
-  id TEXT PRIMARY KEY, key TEXT NOT NULL, aid TEXT NOT NULL UNIQUE, sn TEXT, model TEXT, android TEXT, build INTEGER, channel TEXT, cert TEXT,
+  id TEXT PRIMARY KEY, key TEXT NOT NULL, aid TEXT NOT NULL UNIQUE, tag TEXT NOT NULL, sn TEXT, model TEXT, android TEXT, build INTEGER, channel TEXT, cert TEXT,
   account_id INTEGER, created INTEGER, seen INTEGER, playing INTEGER DEFAULT 0, blocked INTEGER DEFAULT 0, note TEXT);
 CREATE INDEX dev_acc ON devices(account_id);
 -- Mạng từng dùng của mỗi máy (đã băm): hai máy cùng Wi-Fi nhà thì chuyển qua lại không tính lượt

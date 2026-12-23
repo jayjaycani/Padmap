@@ -14,7 +14,7 @@ class GuideActivity : Activity() {
 
     private class Part(val icon: Int, val title: String, val short: String, val detail: String)
 
-    private val parts = listOf(
+    private val parts = listOfNotNull(
         Part(R.drawable.ic_intro, "Bắt đầu nhanh", "Kích hoạt, kết nối tay cầm, đặt nút, chơi",
             "1. Kích hoạt (làm 1 lần): ở Trang chủ bấm nút cam lớn, làm theo 4 bước.\n" +
             "2. Kết nối tay cầm bằng Bluetooth như bình thường. Vào Cài đặt › Bấm thử tay cầm xem nút có sáng không.\n" +
@@ -104,14 +104,21 @@ class GuideActivity : Activity() {
             "• Một trò: trang trò chơi › Chia sẻ bộ phím › gửi mã qua Zalo, Messenger. Người nhận dán mã ở mục Nhập bộ phím.\n" +
             "• Tất cả: Cài đặt › Sao lưu và khôi phục, lưu ra 1 file rồi mở ở máy mới.\n" +
             "• Tự canh theo màn hình: vị trí nút tự đổi khi dùng trên máy khác cỡ."),
+        if (Cloud.on) Part(R.drawable.ic_user, "Tài khoản và đổi máy", "Dùng thử, mở khóa, chuyển sang máy khác",
+            "• Dùng thử tính từ lần chơi đầu tiên, đủ mọi tính năng, không cần đăng nhập.\n" +
+            "• Mở khóa: Cài đặt › Mua PadMap. Đăng nhập bằng email, lưu ảnh QR, chuyển khoản đúng nội dung. Tiền về là mở khóa.\n" +
+            "• Đổi điện thoại: cài PadMap ở máy mới, đăng nhập cùng email, bấm Bắt đầu rồi chọn Chuyển và chơi.\n" +
+            "• Mỗi lúc chỉ chơi trên một máy. Số lượt chuyển máy trong 30 ngày xem ở Cài đặt › Tài khoản. Hai máy chung Wi‑Fi thì chuyển qua lại không tính lượt.\n" +
+            "• Đăng xuất rồi đăng nhập lại trên cùng một máy không mất lượt.\n" +
+            "• Mất mạng vài ngày vẫn chơi được bản đã mua.") else null,
         Part(R.drawable.ic_tool, "Gặp lỗi", "Thử theo thứ tự từ trên xuống",
             "• Tay cầm không nhận: Bấm thử tay cầm xem nút có sáng không. Không sáng thì chuyển sang chế độ Android hoặc X‑input.\n" +
             "• Nút sáng sai chỗ: ở màn Bấm thử, bấm \"Nút sáng sai chỗ?\", chạm nút đó trên hình rồi bấm nút thật. PadMap nhớ cho riêng tay cầm này.\n" +
             "• Không thấy nút nổi trong game: trang trò chơi › Đặt nút để hiện lại.\n" +
             "• Màn chỉnh bị kẹt: kéo thanh thông báo, bấm \"Đóng màn chỉnh\".\n" +
             "• Cần trái bị trôi: Bấm thử tay cầm › Gửi dữ liệu cần trái.\n" +
-            "• Đá AI đứng im: Bấm thử tay cầm › Nhật ký phần chạy nền, chụp lại rồi gửi ở Hỗ trợ và góp ý.\n" +
-            "• Còn vướng: Cài đặt › Hỗ trợ và góp ý. Câu trả lời hiện ngay trong PadMap."),
+            "• Đá AI đứng im: Bấm thử tay cầm › Nhật ký phần chạy nền, chụp lại rồi gửi cho PadMap.\n" +
+            (if (Cloud.on) "• Còn vướng: Cài đặt › Nhắn cho PadMap. Gửi được cả ảnh, câu trả lời hiện ngay ở đó." else "• Còn vướng: Cài đặt › Hỗ trợ và góp ý. Câu trả lời hiện ngay trong PadMap.")),
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {

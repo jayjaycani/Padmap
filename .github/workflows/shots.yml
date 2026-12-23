@@ -1,7 +1,7 @@
 name: UI shots
 
-# Chụp mọi màn của app trên máy ảo để soi giao diện trước khi phát hành.
-# Chạy khi đẩy lên nhánh ui2 hoặc bấm tay. Ảnh nằm ở nhánh ui-shots.
+# Chạy app thật trên máy ảo cùng máy chủ thật chạy tại chỗ: chụp mọi màn, thử từ đầu tới cuối trước khi phát hành.
+# Chạy khi đẩy lên nhánh ui2 hoặc bấm tay. Ảnh và kết quả nằm ở nhánh ui-shots, ui-shots-28.
 on:
   push:
     branches: [ui2]
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -27,18 +27,38 @@ jobs:
           - { api: 28, target: default, branch: ui-shots-28 }
     env:
       SHOTS: "1"
+      PADMAP_MAY_CHU: http://10.0.2.2:8787
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
           cache-read-only: false
+      - name: Khóa thử cho máy chủ tại chỗ
+        run: |
+          cd server && npm ci --no-audit --no-fund && bash dev.sh khoa && mkdir -p public/apk
+          echo "PADMAP_KHOA_VE=$(cat khoa-thu.txt)" >> "$GITHUB_ENV"
       - name: Build
-        run: gradle assembleDebug assembleDebugAndroidTest --stacktrace
+        run: gradle assembleKhachDebug assembleKhachDebugAndroidTest --stacktrace
+      - name: Bản rút gọn, bản kế tiếp và app cũ giả
+        if: matrix.api == 35
+        run: |
+          if [ -s .github/only ] && ! grep -qw e2e .github/only; then exit 0; fi
+          PADMAP_SO=201 gradle assembleThuRelease --stacktrace && cp app/build/outputs/apk/thu/release/app-thu-release.apk /tmp/thu1.apk
+          PADMAP_SO=202 gradle assembleThuRelease && cp app/build/outputs/apk/thu/release/app-thu-release.apk server/public/apk/thu2.apk
+          PADMAP_ID_THU=com.padmap PADMAP_SO=1 gradle assembleThuDebug && cp app/build/outputs/apk/thu/debug/app-thu-debug.apk /tmp/cu.apk
+          ls -la /tmp/*.apk server/public/apk
+      - name: Máy chủ tại chỗ
+        run: |
+          (cd server && nohup bash dev.sh > /tmp/may-chu.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/thong-tin && break; sleep 1; done; echo; tail -5 /tmp/may-chu.log
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

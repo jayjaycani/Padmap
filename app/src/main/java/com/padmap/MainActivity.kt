@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var diagBtn: TextView
     private lateinit var wifiBtn: TextView
     private lateinit var updateBox: LinearLayout
+    private lateinit var noticeBox: LinearLayout
     private lateinit var shelf: LinearLayout
     private lateinit var aiCard: AiCard
     private lateinit var gamesBox: GameGrid
@@ -202,13 +203,14 @@ class MainActivity : Activity() {
 
     /** Có thư trả lời chưa đọc: chấm ở tab Cài đặt. */
     private fun mailDot() {
-        val n = Inbox.unread(this)
+        val c = Cloud.state(this); val n = Inbox.unread(this) + (c?.unread ?: 0)
         navItems.lastOrNull()?.dot?.visibility = if (n > 0) View.VISIBLE else View.GONE
-        if (n == mailCount) return
-        mailCount = n
+        val sig = "$n/${c?.plan}/${c?.email}/${c?.canLogin}/${c?.end?.let { (it - Cloud.now(this)) / 3600 }}"
+        if (sig == settingsSig) return
+        settingsSig = sig
         settingsBox.removeAllViews(); settingsBox.addView(pageTitle("Cài đặt")); settingsBox.addView(SettingsPage.build(this))
     }
-    private var mailCount = -1
+    private var settingsSig = ""
     private lateinit var settingsBox: LinearLayout
 
     private fun showTab(i: Int, anim: Boolean) {
@@ -247,7 +249,8 @@ class MainActivity : Activity() {
 
     private fun homePage(): LinearLayout {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, Ui.dp(context, 18f)) }
-        stage = Stage(this, { onMain() }, { startActivity(Intent(this, SetupActivity::class.java)) }, { startActivity(Intent(this, PadTestActivity::class.java)) })
+        stage = Stage(this, { onMain() }, { startActivity(Intent(this, SetupActivity::class.java)) }, { startActivity(Intent(this, PadTestActivity::class.java)) },
+            { startActivity(Intent(this, if (Cloud.state(this)?.account != null) AccountActivity::class.java else BuyActivity::class.java)) })
         stage.addBarButton(if (Ui.light) R.drawable.ic_moon else R.drawable.ic_sun, if (Ui.light) "Chuyển nền tối" else "Chuyển nền sáng",
             { prefs.edit().putInt("theme", if (Ui.light) 0 else 1).apply(); recreate() },
             { prefs.edit().putInt("theme", 2).apply(); Toast.makeText(this, "Giao diện: theo máy", Toast.LENGTH_SHORT).show(); recreate() })
@@ -266,7 +269,9 @@ class MainActivity : Activity() {
         val side = Ui.sidePad(this, Ui.dp(this, 20f))
         insetViews.clear()
         fun put(v: View, top: Float) { body.addView(v, Ui.lp(top = Ui.dp(this, top)).apply { marginStart = side; marginEnd = side }); insetViews.add(v) }
-        updateBox = Ui.card(this).apply { visibility = View.GONE }
+        noticeBox = Ui.card(this).apply { visibility = View.GONE; tag = "c:notice" }
+        put(noticeBox, 14f)
+        updateBox = Ui.card(this).apply { visibility = View.GONE; tag = "c:update" }
         put(updateBox, 14f)
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -496,26 +501,43 @@ class MainActivity : Activity() {
         val pad = pad(); val has = pad != null
         PadLabel.refresh(this)
         val run = s != null && Bridge.running
+        val cs = Cloud.state(this); val over = s != null && !run && !busy && locked()
+        planText(cs).let { stage.plan(it?.first, it?.second ?: true) }
         diagBtn.visibility = if (s == null && !busy && Starter.lastDiag != null) View.VISIBLE else View.GONE
         wifiBtn.visibility = if (s == null && !busy && lastResult == Starter.NEED_WIRELESS) View.VISIBLE else View.GONE
         stage.update(
-            when { run -> Stage.Look.DAY; s != null -> Stage.Look.DAWN; else -> Stage.Look.NIGHT },
-            when { s == null || busy -> Mascot.Mood.SLEEP; !has -> Mascot.Mood.SAD; run -> Mascot.Mood.HAPPY; else -> Mascot.Mood.READY },
-            when { busy -> "Đang kích hoạt…"; s == null -> "Chưa kích hoạt"; run && !has -> "Đang chờ tay cầm"; run -> "Đang chạy"; else -> "Sẵn sàng" },
-            friendly(msg),
+            when { run -> Stage.Look.DAY; s != null && !over -> Stage.Look.DAWN; else -> Stage.Look.NIGHT },
+            when { s == null || busy || over -> Mascot.Mood.SLEEP; !has -> Mascot.Mood.SAD; run -> Mascot.Mood.HAPPY; else -> Mascot.Mood.READY },
+            when { busy -> "Đang kích hoạt…"; s == null -> "Chưa kích hoạt"; run && !has -> "Đang chờ tay cầm"; run -> "Đang chạy"; over -> "Hết dùng thử"; else -> "Sẵn sàng" },
+            friendly(msg) ?: if (over) "Bộ phím và cài đặt của bạn vẫn còn nguyên" else null,
             if (s != null) "Đã kích hoạt" else "Chưa kích hoạt", s != null,
             pad?.let { it.name + (PadLabel.battery(it)?.let { b -> "  $b%" } ?: "") } ?: "Chưa có tay cầm", has,
-            when { busy -> "Chờ vài giây"; s == null -> "Kích hoạt"; run -> "Dừng"; else -> "Bắt đầu" },
-            when { s == null -> R.drawable.ic_bolt; run -> R.drawable.ic_stop; else -> R.drawable.ic_play }, busy)
+            when { busy -> "Chờ vài giây"; checking -> "Đang kiểm tra…"; s == null -> "Kích hoạt"; run -> "Dừng"; over -> "Mở khóa để chơi"; else -> "Bắt đầu" },
+            when { s == null -> R.drawable.ic_bolt; run -> R.drawable.ic_stop; over -> R.drawable.ic_unlock; else -> R.drawable.ic_play }, busy || checking)
     }
 
     /** Thông báo từ phần chạy nền: bỏ câu đã có trên sân khấu, giữ câu cần đọc. */
     private fun friendly(msg: String?): String? {
         if (msg == null) return null
         if (msg.startsWith("PadMap ") && msg.contains("đang chạy")) return null
+        if (msg.startsWith("HET")) return Gate.reason(this)
         if (msg.trim() in setOf("Đã kích hoạt.", "Đã dừng.", "Đã kết nối qua Shizuku.", "Đang khởi động…")) return null
         if (msg.startsWith("Không tìm thấy tay cầm")) return "Bật tay cầm lên, PadMap sẽ tự nhận và chạy"
         return msg
+    }
+
+    /** Hết dùng thử và chưa mua: nút chính đổi thành mở khóa. */
+    private fun locked() = Cloud.on && Cloud.state(this)?.plan == "over" && !Cloud.allowed(this)
+
+    /** Chữ ở ô thứ ba trên sân khấu, và nó có ổn không. Đã mua hoặc đang miễn phí thì không cần nói gì. */
+    private fun planText(s: Cloud.State?): Pair<String, Boolean>? = when {
+        s == null -> null
+        s.plan == "new" -> "Dùng thử ${s.trialDays} ngày" to true
+        s.plan == "trial" -> { val left = s.end - Cloud.now(this); if (left <= 0) "Hết dùng thử" to false else "Còn ${Gate.left(left)} dùng thử" to (left > 86_400) }
+        s.plan == "over" -> "Hết dùng thử" to false
+        s.plan == "blocked" -> "Tài khoản đang bị khóa" to false
+        s.plan == "full" && !s.seat -> "Đang chơi ở máy khác" to false
+        else -> null
     }
 
     private var mainAt = 0L
@@ -524,6 +546,7 @@ class MainActivity : Activity() {
         val now = android.os.SystemClock.uptimeMillis(); if (now - mainAt < 900) return
         mainAt = now
         if (svc != null && Bridge.running) { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." }; return }
+        if (svc != null && locked()) { startActivity(Intent(this, BuyActivity::class.java)); return }
         val g = ConfigStore.activeGame(this)
         Risky.gate(this, g.id, GameApps.pkgOf(this, g.id), g.name) { if (svc == null) activate(thenStart = true) else run() }
     }
@@ -539,6 +562,7 @@ class MainActivity : Activity() {
             when {
                 r == null -> {
                     refresh(if (thenStart) null else "Đã kích hoạt.")
+                    if (!thenStart) ui.post { if (!isFinishing && !isDestroyed && hasWindowFocus() && prefs.getBoolean("introSeen", false)) OldApp.ask(this) { recreate() } }
                     // Phần nền vẫn đang map từ trước (app vừa bị hệ thống tắt): dựng lại nút nổi
                     if (Bridge.running && OverlayService.instance == null && Settings.canDrawOverlays(this)) try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
                     ui.post { if (thenStart) run() else if (aiAfter) { aiAfter = false; toggleAi() } else aiState() }
@@ -577,7 +601,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun run() {
+    /** Đang hỏi máy chủ xem có được chơi không (chỉ khi chưa có vé trên máy). */
+    private var checking = false
+
+    private fun run() = Gate.pass(this, { checking = it; refresh(null) }) { run0() }
+
+    private fun run0() {
         val prepared = ConfigStore.prepared(this, ConfigStore.loadText(this))
         // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
         if (!Settings.canDrawOverlays(this)) {
@@ -591,7 +620,7 @@ class MainActivity : Activity() {
         try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
         Bridge.running = true
         refresh("Đang khởi động…")
-        call { it.setCallback(OverlayService.callback); it.start(prepared) }
+        call { it.setCallback(OverlayService.callback); it.start(prepared).also { r -> if (r.startsWith("HET")) Bridge.running = false } }
         firstPlacementHint()
         launchPending()
     }
@@ -622,11 +651,16 @@ class MainActivity : Activity() {
         // Máy vừa cài game có bộ phím sẵn (vd FC Mobile): thêm luôn vào danh sách
         thread { val add = Ready.sync(this); if (add.isNotEmpty()) ui.post { if (!isFinishing) { renderGames(); Toast.makeText(this, "Đã thêm sẵn bộ phím ${add.joinToString(", ")}", Toast.LENGTH_LONG).show() } } }
         if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
-        else if (!Inbox.askSent(this) { mailDot() } && !Crash.ask(this) && !Inbox.popup(this)) News.auto(this)
-        thread { if (Inbox.poll(this, 10 * 60_000L).isNotEmpty()) ui.post { if (!isFinishing && !isDestroyed) { Inbox.popup(this); mailDot() } } }
+        else if (!mustUpdate() && !Inbox.askSent(this) { mailDot() } && !Crash.ask(this) && !Inbox.popup(this) && !Chat.popup(this) && !OldApp.ask(this) { recreate() }) News.auto(this)
+        if (Cloud.on) {
+            Cloud.watchers.add(cloudWatch); cloudWatch()
+            // Lần đầu mở (đang xem giới thiệu) thì chưa hỏi máy chủ
+            if (prefs.getBoolean("introSeen", false)) thread { try { if (Cloud.age(this) > 30) Cloud.ping(applicationContext, Bridge.running); Gate.after(applicationContext); ui.post { if (!isFinishing && !isDestroyed && !mustUpdate()) Chat.popup(this) } } catch (_: Throwable) {} }
+        } else thread { if (Inbox.poll(this, 10 * 60_000L).isNotEmpty()) ui.post { if (!isFinishing && !isDestroyed) { Inbox.popup(this); mailDot() } } }
         mailDot()
         thread { Shortcuts.update(this) }
-        Updater.check(this) { tag, url -> showUpdate(tag, url) }
+        Updater.check(this) { showUpdate() }
+        showUpdate()
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(padWatch, ui)
         aiState()
         refresh(null)
@@ -634,6 +668,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         (getSystemService(INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(padWatch)
+        Cloud.watchers.remove(cloudWatch)
         super.onPause()
     }
 
@@ -690,13 +725,52 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showUpdate(tag: String, url: String) {
-        if (!::updateBox.isInitialized) return
-        updateBox.removeAllViews()
-        updateBox.addView(Ui.row(this, R.drawable.ic_download, "Có bản mới ${tag.removePrefix("build-")}", "Tải về rồi cài đè, giữ nguyên cài đặt", value = "Tải", divider = false) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    /** Tình trạng từ máy chủ vừa đổi: sân khấu, chấm báo, bản mới, thông báo chung. */
+    private val cloudWatch: () -> Unit = { if (!isDestroyed) { refresh(null); mailDot(); showUpdate(); showNotice() } }
+
+    /** Thông báo chung của PadMap (vd game vừa cập nhật), ẩn rồi thì thôi. */
+    private fun showNotice() {
+        val n = Cloud.state(this)?.notice; val id = n?.optInt("id") ?: 0
+        if (id == 0 || prefs.getInt("noticeSeen", 0) >= id) { noticeBox.visibility = View.GONE; return }
+        if (noticeBox.tag == id && noticeBox.visibility == View.VISIBLE) return
+        noticeBox.removeAllViews(); noticeBox.tag = id
+        noticeBox.addView(Ui.row(this, R.drawable.ic_news, n!!.optString("title"), n.optString("text").ifEmpty { null }, divider = false,
+            trailing = Ui.iconButton(this, R.drawable.ic_x, "Ẩn thông báo", Ui.MUTED, pad = 13f) { prefs.edit().putInt("noticeSeen", id).apply(); showNotice() }) {
+            Dlg(this).setTitle(n.optString("title")).setMessage(n.optString("text")).setPositiveButton("Đã hiểu", null).show()
         })
+        noticeBox.visibility = View.VISIBLE
+    }
+
+    private var updMsg: String? = null
+    private fun showUpdate() {
+        if (!::updateBox.isInitialized) return
+        val n = Updater.known(this)
+        if (n == null) { updateBox.visibility = View.GONE; return }
+        updateBox.removeAllViews()
+        updateBox.addView(Ui.row(this, R.drawable.ic_download, "Có bản mới ${n.name}", updMsg ?: n.notes.ifEmpty { "Giữ nguyên bộ phím và cài đặt" }, value = if (Updater.working) null else "Cập nhật", divider = false, chevron = false) { update(n) })
         updateBox.visibility = View.VISIBLE
+    }
+
+    private fun update(n: Updater.New) {
+        if (Updater.working) return
+        if (Bridge.running) { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." } }
+        fun say(m: String?) = ui.post { if (!isDestroyed) { updMsg = m; showUpdate(); mustText?.text = m ?: "" } }
+        say("Đang tải…")
+        Updater.run(applicationContext, n, { pc -> if (pc % 4 == 0 || pc == 100) say(if (pc >= 100) "Đang cài, PadMap sẽ tự mở lại" else "Đang tải $pc%") }) { e -> say(e) }
+        showUpdate()
+    }
+
+    private var mustText: android.widget.TextView? = null
+    private var mustDlg: Dlg? = null
+    /** Bản đang dùng quá cũ (máy chủ không còn nhận): phải cập nhật mới dùng tiếp. */
+    private fun mustUpdate(): Boolean {
+        val n = Updater.known(this)?.takeIf { it.must } ?: return false
+        if (mustDlg != null) return true
+        val t = Dlg.note(this, "").also { mustText = it }
+        mustDlg = Dlg(this).setTitle("Cần cập nhật để chơi tiếp").setMessage("Bản ${BuildConfig.VERSION_NAME} đã cũ, một số thứ không còn chạy đúng. Cập nhật mất khoảng một phút, bộ phím và cài đặt giữ nguyên.").setView(t).setCancelable(false)
+            .setPositiveButton("Cập nhật") { _, _ -> mustDlg = null; update(n); ui.postDelayed({ if (!isDestroyed && !isFinishing && !Updater.working) mustUpdate() }, 4000) }
+            .setNegativeButton("Tải bằng trình duyệt") { _, _ -> mustDlg = null; Updater.browser(this, n) }.show()
+        return true
     }
 
     companion object {

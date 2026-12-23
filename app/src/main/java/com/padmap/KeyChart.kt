@@ -209,7 +209,7 @@ class KeyChartActivity : Activity(), NeedsPad {
 class ShareProvider : ContentProvider() {
     private fun file(u: Uri) = File(File(context!!.cacheDir, "share"), File(u.lastPathSegment ?: "").name)
     override fun onCreate() = true
-    override fun getType(uri: Uri) = if (uri.path.orEmpty().endsWith(".png")) "image/png" else "text/plain"
+    override fun getType(uri: Uri) = uri.path.orEmpty().let { if (it.endsWith(".png")) "image/png" else if (it.endsWith(".apk")) "application/vnd.android.package-archive" else "text/plain" }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor {
         val cols = p ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE); val f = file(uri)

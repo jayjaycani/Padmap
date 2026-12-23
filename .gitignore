@@ -6,3 +6,7 @@ app/.cxx/
 local.properties
 *.iml
 .idea/
+
+# Khóa đã mở, không bao giờ đưa lên kho
+khoa/mo/
+*.keystore.tmp

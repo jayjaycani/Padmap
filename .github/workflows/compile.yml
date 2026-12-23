@@ -1,0 +1,35 @@
+name: Compile
+
+# Biên dịch nhanh để bắt lỗi khi đang viết (không chạy máy ảo). Lệnh gradle lấy từ .github/compile nếu có.
+on:
+  push:
+    branches: [bd]
+
+concurrency:
+  group: compile
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          cache-read-only: false
+      - name: Build
+        run: gradle $(cat .github/compile 2>/dev/null || echo compileKhachDebugKotlin compileKhachDebugAndroidTestKotlin) --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/mapping/**/*.txt
+          if-no-files-found: ignore

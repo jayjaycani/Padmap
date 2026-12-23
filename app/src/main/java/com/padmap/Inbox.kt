@@ -150,6 +150,7 @@ object Inbox {
 
     /** Còn thư chờ trả lời thì cứ vài giờ hỏi một lần, kể cả khi không mở app. Hết thư chờ thì thôi, không tốn pin. */
     fun schedule(c: Context) {
+        if (Cloud.on) return // có máy chủ thì [Chat] lo việc này
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         try {
             if (waiting(c, all = false).isEmpty()) { js.cancel(ReplyJob.ID); return }
@@ -179,7 +180,13 @@ object Inbox {
 /** Chạy nền vài giờ một lần khi còn thư chờ: có trả lời thì hiện thông báo. */
 class ReplyJob : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
-        thread { try { for (t in Inbox.poll(this, 0)) Inbox.notify(this, t); Inbox.schedule(this) } catch (_: Throwable) {}; jobFinished(p, false) }
+        thread {
+            try {
+                if (Cloud.on) { Chat.notify(this, Cloud.ping(this)); Chat.schedule(this) }
+                else { for (t in Inbox.poll(this, 0)) Inbox.notify(this, t); Inbox.schedule(this) }
+            } catch (_: Throwable) {}
+            jobFinished(p, false)
+        }
         return true
     }
     override fun onStopJob(p: JobParameters) = false

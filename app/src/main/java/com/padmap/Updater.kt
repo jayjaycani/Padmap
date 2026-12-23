@@ -1,35 +1,87 @@
 package com.padmap
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 
-/** Báo có bản mới (đọc bản phát hành mới nhất trên GitHub). Khi chuyển repo sang Private thì đổi URL này. */
+/**
+ * Bản mới. Khách nhận bản chủ app đã duyệt, PadMap Test nhận mọi bản vừa dựng (máy chủ quyết định theo kênh).
+ * Bản dựng không có máy chủ thì PadMap Test tự xem bản mới nhất ở GitHub.
+ */
 object Updater {
-    private const val API = "https://api.github.com/repos/jayjaycani/Padmap/releases/latest"
+    class New(val build: Int, val name: String, val notes: String, val url: String, val sha: String, val size: Long, val must: Boolean)
+    private const val TEST = "https://api.github.com/repos/jayjaycani/Padmap/releases/tags/test"
 
-    fun check(a: Activity, onNew: (tag: String, url: String) -> Unit) {
-        val p = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        // Có kết quả cũ thì hiện ngay; hỏi lại GitHub tối đa 6 giờ một lần
-        val cachedTag = p.getString("updTag", null)
-        val cachedUrl = p.getString("updUrl", null)
-        fun newer(tag: String) = tag.removePrefix("build-").toIntOrNull()?.let { it + 100 > BuildConfig.VERSION_CODE } == true
-        if (cachedTag != null && cachedUrl != null && newer(cachedTag)) onNew(cachedTag, cachedUrl)
-        if (now - p.getLong("updAt", 0) < 6 * 3600_000L) return
+    /** Bản mới đã biết, null nếu đang là bản mới nhất. */
+    fun known(c: Context): New? {
+        val u = if (Cloud.on) Cloud.state(c)?.update else c.getSharedPreferences("padmap", Context.MODE_PRIVATE).getString("updJson", null)?.let { try { JSONObject(it) } catch (_: Exception) { null } }
+        val n = u?.let { New(it.optInt("build"), it.optString("name"), it.optString("notes"), it.optString("url"), it.optString("sha"), it.optLong("size"), it.optBoolean("must")) }
+        return n?.takeIf { it.build > BuildConfig.VERSION_CODE && it.url.isNotEmpty() }
+    }
+
+    /** Không có máy chủ: hỏi GitHub, tối đa 2 giờ một lần. Có máy chủ thì tin bản mới đi kèm mỗi lần hỏi tình trạng. */
+    fun check(a: Activity, onNew: () -> Unit) {
+        val p = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE); val now = System.currentTimeMillis()
+        if (Cloud.on || BuildConfig.KENH != "test" || now - p.getLong("updAt", 0) < 2 * 3600_000L) return
         thread {
             try {
-                val c = URL(API).openConnection() as HttpURLConnection
-                c.connectTimeout = 8000; c.readTimeout = 8000
-                c.setRequestProperty("Accept", "application/vnd.github+json")
-                val j = JSONObject(c.inputStream.bufferedReader().readText())
-                val tag = j.getString("tag_name")
-                val url = j.optJSONArray("assets")?.optJSONObject(0)?.optString("browser_download_url") ?: j.getString("html_url")
-                p.edit().putLong("updAt", now).putString("updTag", tag).putString("updUrl", url).apply()
-                if (newer(tag)) a.runOnUiThread { if (!a.isFinishing) onNew(tag, url) }
+                val c = URL(TEST).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000; c.readTimeout = 8000; c.setRequestProperty("Accept", "application/vnd.github+json")
+                val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val f = j.getJSONArray("assets").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.first { it.getString("name").endsWith(".apk") }
+                // Tên bản phát hành: "PadMap Test 0.80 (180)"
+                val m = Regex("(0\\.\\d+) \\((\\d+)\\)").find(j.optString("name")) ?: return@thread
+                p.edit().putLong("updAt", now).putString("updJson", JSONObject().put("build", m.groupValues[2].toInt()).put("name", m.groupValues[1]).put("notes", j.optString("body").take(400))
+                    .put("url", f.getString("browser_download_url")).put("size", f.optLong("size")).put("sha", f.optString("digest").removePrefix("sha256:")).toString()).apply()
+                a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) onNew() }
             } catch (_: Throwable) {}
         }
     }
+
+    @Volatile var working = false; private set
+
+    /** Tải về, kiểm tra rồi cài. [step] = phần trăm đã tải (100 = đang cài). [done] = lỗi, null nếu đã chuyển sang bước cài. Chạy ngoài luồng giao diện. */
+    fun run(c: Context, n: New, step: (Int) -> Unit, done: (String?) -> Unit) {
+        if (working) return; working = true
+        thread {
+            val err = try { get(c, n, step) } catch (e: Throwable) { android.util.Log.w("padmap", "cập nhật: $e"); "Tải chưa xong. Kiểm tra mạng rồi thử lại." } finally { working = false }
+            done(err)
+        }
+    }
+
+    private fun get(c: Context, n: New, step: (Int) -> Unit): String? {
+        // Nằm trong thư mục riêng của app trên bộ nhớ chung, để phần chạy nền đọc được mà cài
+        val f = File(c.getExternalFilesDir(null) ?: c.cacheDir, "capnhat.apk"); f.delete()
+        val h = URL(if (Cloud.on) Cloud.link(c, n.url) else n.url).openConnection() as HttpURLConnection
+        h.connectTimeout = 10_000; h.readTimeout = 20_000
+        if (h.responseCode != 200) return "Chưa tải được bản mới. Thử lại sau ít phút."
+        val total = h.contentLengthLong.takeIf { it > 0 } ?: n.size; val md = MessageDigest.getInstance("SHA-256")
+        h.inputStream.use { i -> f.outputStream().use { o ->
+            val b = ByteArray(64 * 1024); var sum = 0L; var last = -1
+            while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); md.update(b, 0, k); sum += k; val pc = if (total > 0) (sum * 99 / total).toInt().coerceAtMost(99) else 0; if (pc != last) { last = pc; step(pc) } }
+        } }
+        val sha = md.digest().joinToString("") { "%02x".format(it) }
+        if (n.sha.isNotEmpty() && !n.sha.equals(sha, true)) { f.delete(); return "Tệp tải về bị hỏng. Bấm cập nhật lần nữa." }
+        step(100)
+        // Đang kích hoạt thì tự cài đè, khỏi bấm gì thêm: cài xong PadMap tự mở lại
+        val s = Bridge.svc as? SocketMapper
+        if (s != null) {
+            c.getSharedPreferences("padmap", Context.MODE_PRIVATE).edit().putInt("updFrom", BuildConfig.VERSION_CODE).commit()
+            val r = try { s.autoWait("cai ${f.path}", 120_000) } catch (e: Throwable) { "$e" }
+            android.util.Log.w("padmap", "tự cài không được: $r") // cài được thì app đã bị thay, không chạy tới đây
+        }
+        val share = File(File(c.cacheDir, "share").apply { mkdirs() }, "PadMap.apk"); f.copyTo(share, overwrite = true); f.delete()
+        c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(ShareProvider.uri(c, share.name), "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        return null
+    }
+
+    /** Mở trang tải bằng trình duyệt, khi cập nhật trong app không được. */
+    fun browser(a: Activity, n: New) = try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (Cloud.on) Cloud.link(a, "/") else n.url))) } catch (_: Throwable) {}
 }

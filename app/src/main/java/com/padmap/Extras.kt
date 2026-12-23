@@ -59,7 +59,7 @@ object Crash {
         val t = try { f.readText() } catch (_: Throwable) { "" }
         f.delete(); if (t.isEmpty()) return false
         Dlg(a).setTitle("Lần trước PadMap bị thoát đột ngột").setMessage("Gửi báo lỗi để sửa nhanh hơn. Nội dung chỉ gồm tên máy, phiên bản và chỗ bị lỗi.")
-            .setPositiveButton("Gửi báo lỗi") { _, _ -> a.startActivity(Intent(a, SupportActivity::class.java).putExtra("crash", t)) }
+            .setPositiveButton("Gửi báo lỗi") { _, _ -> a.startActivity(Intent(a, if (Cloud.on) ChatActivity::class.java else SupportActivity::class.java).putExtra("crash", t)) }
             .setNegativeButton("Bỏ qua", null).show()
         return true
     }
@@ -68,14 +68,14 @@ object Crash {
 /** "Có gì mới": hiện một lần sau khi cập nhật, xem lại trong Cài đặt. */
 object News {
     /** Tăng khi danh sách dưới đây đổi. */
-    private const val ID = 3
-    private val LINES = listOf(
+    private const val ID = 4
+    private val LINES = listOfNotNull(
+        if (Cloud.on) Triple(R.drawable.ic_chat, "Nhắn thẳng trong app", "Báo lỗi, góp ý, gửi ảnh ngay trong PadMap. Có trả lời là máy báo.") else null,
+        Triple(R.drawable.ic_download, "Cập nhật một chạm", "Bấm Cập nhật là tự tải, tự cài rồi mở lại. Bộ phím giữ nguyên."),
+        if (Cloud.on) Triple(R.drawable.ic_swap, "Đổi điện thoại không mất gì", "Đăng nhập bằng email, bản quyền đi theo bạn.") else null,
         Triple(R.drawable.ic_ball, "FC Mobile có sẵn bộ phím", "Máy cài FC Mobile là trò tự hiện, đủ cứa lòng, sút lốp, giả sút, kỹ thuật."),
         Triple(R.drawable.ic_target, "Đặt nút nhanh", "Vào trận, PadMap hỏi nút nào thì chạm vào nút đó. Khỏi phải kéo."),
-        Triple(R.drawable.ic_chat, "Trả lời ngay trong app", "Gửi góp ý xong, câu trả lời hiện thẳng trên máy bạn."),
         Triple(R.drawable.ic_macro, "Macro và turbo", "Bấm một nút ra cả chuỗi, ghi thẳng bằng tay cầm. Giữ nút là chạm liên tục."),
-        Triple(R.drawable.ic_pad, "Nhận mọi loại tay cầm", "PlayStation, Xbox, Nintendo, 8BitDo… đúng nút, đúng ký hiệu."),
-        Triple(R.drawable.ic_tile, "Bật nhanh", "Nút PadMap trên thanh cài đặt nhanh, lối tắt từng game ra màn hình chính."),
     )
 
     fun auto(a: Activity): Boolean {
@@ -138,9 +138,10 @@ object MapSwitch {
     fun on(c: Context): String? {
         Starter.ensure(c)?.let { return it }
         val s = Bridge.svc ?: return "PadMap chưa kích hoạt"
+        Gate.quiet(c)?.let { return it }
         try { if (Settings.canDrawOverlays(c)) c.startForegroundService(Intent(c, OverlayService::class.java)) } catch (_: Throwable) {}
         Bridge.running = true
-        return try { s.setCallback(OverlayService.callback); s.start(ConfigStore.prepared(c)); null } catch (e: Throwable) { Bridge.running = false; "Lỗi: ${e.message ?: e}" }
+        return try { s.setCallback(OverlayService.callback); s.start(ConfigStore.prepared(c)).let { if (it.startsWith("HET")) { Bridge.running = false; Gate.reason(c) } else null } } catch (e: Throwable) { Bridge.running = false; "Lỗi: ${e.message ?: e}" }
     }
     fun off() {
         Bridge.running = false; AutoMap.activeId = null

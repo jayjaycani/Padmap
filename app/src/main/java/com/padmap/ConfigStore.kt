@@ -224,7 +224,7 @@ object ConfigStore {
         j.put("screenW", w); j.put("screenH", h)
         j.put("pos", fitPos(c, j))
         j.put("padCal", PadCal.all(c))
-        return j.toString()
+        return Cloud.stamp(c, j).toString()
     }
 
     // ----- Tự canh vị trí theo màn hình (điện thoại dài / màn rộng / tablet) -----
@@ -363,11 +363,14 @@ object Bridge {
     /** Đang map phím (người dùng đã bấm Chạy và chưa Dừng). */
     @Volatile var running = false
 
+    /** Tên gói của các bản PadMap (bản khách, bản Test, bản cũ): không tính là game. */
+    fun ours(pkg: String) = pkg.startsWith("vn.padmap") || pkg.startsWith("com.padmap")
+
     /** Nạp lại cấu hình mới nếu đang chạy. Gọi ngoài luồng giao diện. */
     fun reload(c: Context): String? {
         val s = svc ?: return null
         if (!running) return null
-        return try { s.start(ConfigStore.prepared(c)) } catch (e: Throwable) { "Lỗi: $e" }
+        return try { s.start(ConfigStore.prepared(c)).also { if (it.startsWith("HET")) running = false } } catch (e: Throwable) { "Lỗi: $e" }
     }
 
     /** Nối lại với phần chạy nền: nó có thể vẫn đang map từ trước khi app bị hệ thống tắt. */

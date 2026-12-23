@@ -19,15 +19,16 @@ demo battery -e level 82 -e plugged false
 demo network -e wifi show -e level 4 -e fully true
 demo network -e mobile hide
 demo notifications -e visible false
-adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
-adb shell appops set com.padmap SYSTEM_ALERT_WINDOW allow
+PKG=vn.padmap.app
+adb install -r -g app/build/outputs/apk/khach/debug/app-khach-debug.apk || exit 1
+adb install -r app/build/outputs/apk/androidTest/khach/debug/app-khach-debug-androidTest.apk || exit 1
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb logcat -c
-pull() { timeout 60 adb pull /data/data/com.padmap/files/shots/. shots/ > /dev/null; }
+pull() { timeout 60 adb pull /data/data/$PKG/files/shots/. shots/ > /dev/null; }
 # File .github/only (nếu có) ghi tên các bài cần chạy, để lặp nhanh khi sửa một chỗ
 want() { [ ! -s .github/only ] || grep -qw "$1" .github/only; }
 run() { want $1 || return 0; timeout 20 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; date | tee -a shots/run.txt
-  timeout ${3:-420} adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; pull; }
+  timeout ${3:-420} adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" $PKG.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; pull; }
 # Trả cỡ màn và chiều xoay về như máy thật (bài trước có thể đã ép màn nằm ngang)
 natural() { adb shell wm size 1080x2340; adb shell cmd window user-rotation free; sleep 3; }
 # Lấy nhật ký; máy ảo đã sập thì giữ bản lấy lần trước
@@ -51,6 +52,14 @@ run f_new x 400
 run h_ready x 300
 run h_quick x 200
 run h_mail x 300
+# Có máy chủ chạy tại chỗ: dùng thử, mua, chuyển máy, nhắn tin, bản mới
+run k_chat x 400
+run k_update x 200
+adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
+sleep 4
+run k_buy x 500
+run k_seat x 400
+timeout 20 adb shell "pkill -f 'commands.[u]input'"
 if want h_engine; then
 natural; adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
 run h_engine x 200
@@ -84,7 +93,10 @@ adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 fi
 fi
+if [ "$API" -lt 31 ]; then run k_chat x 400; run k_update x 200; fi
 pull
 logs
+# Bản rút gọn như khách dùng, bấm từ ngoài vào
+if want e2e && [ -f /tmp/thu1.apk ]; then natural; timeout 900 python3 -I .github/e2e.py 2>&1 | tee shots/e2e.txt; cp /tmp/may-chu.log shots/may-chu.txt; timeout 60 adb logcat -d -b crash | tail -80 > shots/crash_e2e.txt; fi
 ls -la shots
 exit 0

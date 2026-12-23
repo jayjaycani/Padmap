@@ -20,12 +20,13 @@ object AutoStart {
         val pkg = if (manual) null else GameApps.pkgOf(ctx, ConfigStore.activeId(ctx))?.takeIf { GameApps.installed(ctx, it) }
         val limit = ConfigStore.load(ctx).optInt("autoLimit", 0)
         val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual)
-            .put("dim", ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiDim", false)).toString()
+            .put("dim", ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiDim", false))
         if (manual) Toast.makeText(ctx, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()
         else if (pkg == null) Toast.makeText(ctx, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
         val ui = Handler(Looper.getMainLooper())
         thread {
-            val r = try { s.auto("start $json") } catch (e: Throwable) { "Lỗi: $e" }
+            val no = Gate.quiet(ctx)
+            val r = no ?: try { s.auto("start " + Cloud.stamp(ctx, json)) } catch (e: Throwable) { "Lỗi: $e" }
             ui.post {
                 val ok = r.startsWith("Đang")
                 if (ok) {

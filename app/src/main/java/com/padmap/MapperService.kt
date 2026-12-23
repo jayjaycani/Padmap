@@ -56,10 +56,52 @@ class MapperService() : IMapperService.Stub() {
     override fun auto(cmd: String): String = try {
         when {
             cmd == "pad" -> padInfo()
+            cmd == "sn" -> serial()
+            cmd.startsWith("start ") -> denied(org.json.JSONObject(cmd.substring(6))) ?: autoPlay.handle(cmd)
+            cmd.startsWith("cai ") -> install(cmd.substring(4).trim())
+            cmd == "cu" -> sh("run-as com.padmap cat shared_prefs/padmap.xml")
+            cmd == "cuanh" -> sh("run-as com.padmap sh -c 'cd files && for f in icon_*.png; do echo \"#\$f\"; base64 -w 0 \"\$f\"; echo; done'")
             cmd.startsWith("padwait") -> padWait(cmd.substringAfter(' ', "6000").toLongOrNull() ?: 6000)
             else -> autoPlay.handle(cmd)
         }
     } catch (e: Throwable) { "Lỗi: $e" }
+
+    /** Chạy một lệnh, trả mọi thứ nó in ra. */
+    private fun sh(cmd: String): String {
+        val p = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start(); p.outputStream.close()
+        return p.inputStream.bufferedReader().use { it.readText() }.also { p.waitFor() }
+    }
+
+    /** Số máy đã băm (không đưa số thật ra ngoài). Trống nếu máy không có số riêng. */
+    private fun serial(): String {
+        val s = sh("getprop ro.serialno").trim()
+        return if (s.length < 5 || s.all { it == s[0] } || s.equals("unknown", true) || s.startsWith("0123456789", true)) "" else Ve.sha("padmap-sn:${Build.MANUFACTURER}:$s")
+    }
+
+    /** Không có vé dùng được thì trả lý do. [j] là cấu hình app gửi sang, có kèm vé (xem Cloud.stamp). */
+    private fun denied(j: org.json.JSONObject): String? {
+        if (BuildConfig.MAY_CHU.isEmpty()) return null
+        val t = System.currentTimeMillis() / 1000
+        val v = Ve.read(j.optString("ve"))
+        if (v != null && v.tag == j.optString("may") && t + j.optLong("lech") < v.exp + Ve.SLACK) return null
+        return if (j.optBoolean("tam") && spare(t)) null else Ve.DENIED
+    }
+
+    /** Chưa nối được máy chủ lần nào: cho dùng tạm một ngày. Ghi ở chỗ gỡ app ra cũng không mất, để không cài lại xin thêm ngày. */
+    private fun spare(t: Long): Boolean {
+        val f = java.io.File("/data/local/tmp/.padmap_tam")
+        val t0 = try { f.readText().trim().toLong() } catch (_: Throwable) { 0L }
+        if (t0 == 0L) { try { f.writeText("$t") } catch (_: Throwable) {}; return true }
+        return t - t0 in -600..86_400
+    }
+
+    /** Cài đè bản mới app vừa tải về rồi mở lại PadMap. Gói cả chuỗi vào một lệnh, vì lúc cài xong thì mã cũ của phần chạy nền không còn trên máy. */
+    private fun install(path: String): String {
+        val pkg = path.substringAfter("/Android/data/", "").substringBefore('/')
+        if (!pkg.startsWith("vn.padmap.") || !Regex("^/[\\w./-]+\\.apk$").matches(path)) return "Lỗi: sai đường dẫn"
+        val t = "/data/local/tmp/padmap_moi.apk"
+        return sh("cp $path $t && pm install -r $t && (sleep 1; am start -n $pkg/com.padmap.MainActivity >/dev/null 2>&1); rm -f $t")
+    }
 
     private fun findPad(want: String): List<String>? {
         val pads = Evdev.listDevices().lines().map { it.split("|") }.filter { it.size >= 3 && it[2] == "1" }
@@ -126,6 +168,8 @@ class MapperService() : IMapperService.Stub() {
 
     @Synchronized
     override fun start(configJson: String): String {
+        val no = try { denied(org.json.JSONObject(configJson)) } catch (e: Exception) { "Lỗi config: ${e.message}" }
+        if (no != null) { wanted = false; stopInternal(); return no }
         wanted = true; lastCfg = configJson
         val r = startInner(configJson)
         if (!running) watchReconnect()

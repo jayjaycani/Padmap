@@ -591,7 +591,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         if (manual) {
             // thủ công: game nào đang mở lúc bấm Tiếp tục thì theo dõi game đó (hỗ trợ bản nhân bản)
             val t = focus().app
-            if (t != null && !t.startsWith("com.padmap") && t != "com.android.systemui") { pkg = t; log("Tự đá: theo dõi $t") }
+            if (t != null && !Bridge.ours(t) && t != "com.android.systemui") { pkg = t; log("Tự đá: theo dõi $t") }
             lastId = ""; lastT = 0L
         }
         paused = false

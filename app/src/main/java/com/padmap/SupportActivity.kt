@@ -1,6 +1,7 @@
 package com.padmap
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,9 +11,28 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import kotlin.concurrent.thread
 
+object Support {
+    /** Thông tin máy gửi kèm báo lỗi: không có mật khẩu hay dữ liệu cá nhân. */
+    fun info(c: Context): String {
+        val dm = c.resources.displayMetrics
+        val pads = android.view.InputDevice.getDeviceIds().toList().mapNotNull { android.view.InputDevice.getDevice(it) }
+            .filter { it.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD }.joinToString { "${it.name} (%04x:%04x)".format(it.vendorId, it.productId) }
+        val log = try { Bridge.svc?.log?.takeLast(3000) } catch (_: Throwable) { null }
+        val games = ConfigStore.games(c).joinToString { it.name + (GameApps.pkgOf(c, it.id)?.let { p -> " [$p]" } ?: "") }
+        return "PadMap ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+            "Máy: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+            "Màn hình: ${dm.widthPixels}x${dm.heightPixels}\nTay cầm: ${pads.ifEmpty { "chưa thấy" }}\n" +
+            "Trò: $games. Đang dùng: ${ConfigStore.activeGame(c).name}\n" +
+            "Kích hoạt: ${if (Bridge.svc != null) "có" else "chưa"} · Map: ${if (Bridge.running) "đang chạy" else "tắt"}\nĐọc chữ: ${OcrWatch.selfTest()}\n" +
+            (Starter.lastDiag?.let { "Lỗi kích hoạt gần nhất:\n$it\n" } ?: "") +
+            (log?.let { "\nNhật ký:\n$it" } ?: "")
+    }
+}
+
 /**
  * Hỗ trợ và góp ý: các thư đã gửi ở trên, viết thư mới ở dưới. Gửi qua app email (soạn sẵn tới địa chỉ hỗ trợ),
  * cuối thư có mã để câu trả lời hiện thẳng trong PadMap (xem [Inbox]).
+ * Đây là đường dự phòng khi bản dựng không có máy chủ; có máy chủ thì nhắn thẳng trong [ChatActivity].
  */
 class SupportActivity : Activity() {
     companion object { const val SUPPORT_EMAIL = "padmap.hotro@gmail.com" }
@@ -63,7 +83,7 @@ class SupportActivity : Activity() {
             val t = old ?: Inbox.draft(kind, text)
             if (old != null) t.msgs += Inbox.Msg(true, System.currentTimeMillis(), text)
             thread {
-                val extra = (if (crash != null) "\n\n----- Lỗi -----\n$crash" else "") + if (info) "\n\n----- Thông tin tự gửi kèm -----\n" + deviceInfo() else ""
+                val extra = (if (crash != null) "\n\n----- Lỗi -----\n$crash" else "") + if (info) "\n\n----- Thông tin tự gửi kèm -----\n" + Support.info(this) else ""
                 val before = if (old != null) "\n\n(Viết tiếp thư trước)" else ""
                 val full = "Loại: $kind\nEmail liên hệ: ${email.ifEmpty { "(không ghi)" }}\n\n$text$before$extra" +
                     "\n\n----- Giữ lại dòng dưới, nhờ nó câu trả lời mới hiện được trong PadMap -----\nMã thư: ${t.code}"
@@ -112,20 +132,5 @@ class SupportActivity : Activity() {
                 type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, subject); putExtra(Intent.EXTRA_TEXT, "Gửi tới $SUPPORT_EMAIL\n\n$text")
             }, "Gửi báo lỗi qua"))
         }
-    }
-
-    private fun deviceInfo(): String {
-        val dm = resources.displayMetrics
-        val pads = android.view.InputDevice.getDeviceIds().toList().mapNotNull { android.view.InputDevice.getDevice(it) }
-            .filter { it.sources and android.view.InputDevice.SOURCE_GAMEPAD == android.view.InputDevice.SOURCE_GAMEPAD }.joinToString { "${it.name} (%04x:%04x)".format(it.vendorId, it.productId) }
-        val log = try { Bridge.svc?.log?.takeLast(3000) } catch (_: Throwable) { null }
-        val games = ConfigStore.games(this).joinToString { it.name + (GameApps.pkgOf(this, it.id)?.let { p -> " [$p]" } ?: "") }
-        return "PadMap ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
-            "Máy: ${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-            "Màn hình: ${dm.widthPixels}x${dm.heightPixels}\nTay cầm: ${pads.ifEmpty { "chưa thấy" }}\n" +
-            "Trò: $games. Đang dùng: ${ConfigStore.activeGame(this).name}\n" +
-            "Kích hoạt: ${if (Bridge.svc != null) "có" else "chưa"} · Map: ${if (Bridge.running) "đang chạy" else "tắt"}\n" +
-            (Starter.lastDiag?.let { "Lỗi kích hoạt gần nhất:\n$it\n" } ?: "") +
-            (log?.let { "\nNhật ký:\n$it" } ?: "")
     }
 }

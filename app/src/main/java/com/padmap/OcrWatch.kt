@@ -55,6 +55,14 @@ object OcrWatch {
         Target("rescue_back") { t, r, w, h, _ -> norm(t) == "back" && r.centerX() < w * 0.45 && r.centerY() > h * 0.75 },
     )
 
+    /** Tự kiểm tra: đọc thử một dòng chữ vẽ ra, ghi vào thông tin máy để biết Đá AI đứng im có phải do bộ đọc chữ không. */
+    fun selfTest(): String = try {
+        val b = Bitmap.createBitmap(640, 160, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); c.drawColor(android.graphics.Color.WHITE)
+        c.drawText("Continue 2027", 40f, 105f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 76f; color = android.graphics.Color.BLACK })
+        val t = Tasks.await(recognizer.process(InputImage.fromBitmap(b, 0)), 10, TimeUnit.SECONDS).text
+        if (t.contains("Continue", true)) "chạy tốt" else "đọc sai ($t)"
+    } catch (e: Throwable) { "lỗi ${e.javaClass.simpleName}" }
+
     /** Một lượt: lấy ảnh màn, đọc chữ, thấy bước nào thì báo bấm. Trả về id bước đã báo (hoặc null). */
     fun cycle(): String? {
         val svc = Bridge.svc ?: return null

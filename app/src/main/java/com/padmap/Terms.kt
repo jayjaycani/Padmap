@@ -18,10 +18,12 @@ object Terms {
         "1. PadMap là gì\nPadMap chuyển nút tay cầm thành thao tác chạm trên màn hình, và có tính năng tự bấm theo hình. PadMap không sửa file game, không can thiệp máy chủ game, không đọc hay thay đổi dữ liệu tài khoản game.\n\n" +
         "2. Thiết bị\nChỉ dùng cho Android. Một số máy cần bật Gỡ lỗi không dây để kích hoạt; PadMap hướng dẫn từng bước trong app.\n\n" +
         "3. Rủi ro tài khoản game\nMỗi game có điều khoản riêng. Nhiều game cấm phần mềm bên thứ ba hoặc tự động chơi. Game có thể cập nhật bất cứ lúc nào để chặn tay cầm, chặn tính năng tự động hoặc khóa tài khoản. Bạn tự quyết định và tự chịu trách nhiệm khi dùng PadMap với tài khoản của mình.\n\n" +
-        "4. Hoàn tiền\nNếu PadMap lỗi do chính app (không kích hoạt được, không nhận tay cầm, chạy sai) trong 7 ngày đầu kể từ khi mua và chưa sửa được, bạn được hoàn tiền. " +
+        "4. Dùng thử, mua và đổi máy\nDùng thử tính theo máy, gỡ ra cài lại không được tính lại từ đầu. Bản quyền gắn với email. Mỗi tài khoản chơi trên một máy tại một thời điểm; chuyển sang máy khác có giới hạn số lần trong 30 ngày, xem ở mục Tài khoản. Không cho mượn, bán lại hay chia sẻ tài khoản.\n\n" +
+        "5. Hoàn tiền\nNếu PadMap lỗi do chính app (không kích hoạt được, không nhận tay cầm, chạy sai) trong 7 ngày đầu kể từ khi mua và chưa sửa được, bạn được hoàn tiền. " +
         "Không hoàn tiền với: tài khoản game bị khóa, game cập nhật làm tính năng không còn dùng được, máy không phải Android.\n\n" +
-        "5. Hỗ trợ\nGửi báo lỗi trong app: Cài đặt › Hỗ trợ và góp ý.\n\n" +
-        "6. Thay đổi\nĐiều khoản có thể được cập nhật; bản mới hiện trong app."
+        "6. Dữ liệu PadMap lưu\nMã máy đã băm một chiều (để tính dùng thử), đời máy, bản Android, email khi bạn đăng nhập, đơn hàng và tin nhắn bạn gửi. Bộ phím, macro và ảnh màn hình chỉ nằm trên máy bạn. Không bán dữ liệu, không gắn quảng cáo theo dõi. Muốn xóa thì nhắn trong app.\n\n" +
+        "7. Hỗ trợ\nNhắn ngay trong app: Cài đặt, mục Trợ giúp.\n\n" +
+        "8. Thay đổi\nĐiều khoản có thể được cập nhật; bản mới hiện trong app."
 
     /** needAgree = true: phải tích đủ 3 ý mới bấm được Đồng ý. */
     fun show(a: Activity, needAgree: Boolean, onAgree: () -> Unit = {}) {

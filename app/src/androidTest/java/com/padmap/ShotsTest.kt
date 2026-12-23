@@ -691,6 +691,7 @@ class ShotsTest {
 
     /** Hộp thư: gửi góp ý, lấy câu trả lời thật trên GitHub (thư thử TESTPAD222, tạo bằng tools/tra_loi.py), báo và đọc. */
     @Test fun h_mail() {
+        if (Cloud.on) return // có máy chủ thì nhắn tin đi đường khác, xem k_chat
         put2("== h_mail")
         Bridge.svc = Fake(); val now = System.currentTimeMillis()
         fun type(t: String) = ins.runOnMainSync { fun go(v: View): android.widget.EditText? { if (v is android.widget.EditText && v.isShown) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }
@@ -717,11 +718,142 @@ class ShotsTest {
         Inbox.edit(ctx, "TESTPAD222") { t -> t.msgs.removeAt(t.msgs.size - 1) }; check(Inbox.poll(ctx, 0).size == 1 && Inbox.find(ctx, "TESTPAD222")?.closed == false, "thư đã đóng mà mình báo thêm thì vẫn nhận được, mở lại thư")
         // Chạy nền: hẹn giờ tới thì tự hỏi và hiện thông báo
         Inbox.delete(ctx, "TESTPAD222"); ask(); val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
-        put2(cmd("cmd jobscheduler run -f com.padmap ${ReplyJob.ID}").trim()); val s0 = System.currentTimeMillis(); while (nm.activeNotifications.isEmpty() && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
+        put2(cmd("cmd jobscheduler run -f ${ctx.packageName} ${ReplyJob.ID}").trim()); val s0 = System.currentTimeMillis(); while (nm.activeNotifications.isEmpty() && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
         check(nm.activeNotifications.any { it.tag == "TESTPAD222" }, "chạy nền thì hiện thông báo sau ${System.currentTimeMillis() - s0} ms")
         cmd("am broadcast -a com.android.systemui.demo -e command exit"); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(800)
         cmd("cmd statusbar expand-notifications"); Thread.sleep(2500); save("h43_notif"); cmd("cmd statusbar collapse")
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(500); for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); nm.cancelAll()
+    }
+
+    // ---------- Máy chủ: chạy thật với máy chủ tại chỗ (server/dev.sh, máy ảo gọi qua 10.0.2.2) ----------
+
+    private val host = BuildConfig.MAY_CHU
+    private fun web(path: String, body: org.json.JSONObject? = null, auth: String? = null, ip: String? = null): org.json.JSONObject {
+        val h = java.net.URL(host + path).openConnection() as java.net.HttpURLConnection; h.connectTimeout = 8000; h.readTimeout = 15000
+        if (auth != null) h.setRequestProperty("Authorization", auth); if (ip != null) h.setRequestProperty("cf-connecting-ip", ip)
+        if (body != null) { h.requestMethod = "POST"; h.doOutput = true; h.setRequestProperty("Content-Type", "application/json"); h.outputStream.use { it.write(body.toString().toByteArray()) } }
+        val t = (if (h.responseCode < 400) h.inputStream else h.errorStream).use { it.readBytes().toString(Charsets.UTF_8) }
+        return if (t.startsWith("[")) org.json.JSONObject().put("list", org.json.JSONArray(t)) else org.json.JSONObject(t)
+    }
+    private fun ql(path: String, vararg kv: Pair<String, Any?>) = web("/api/ql/$path", if (kv.isEmpty()) null else org.json.JSONObject(kv.toMap()), "Bearer quan-ly-thu")
+    private fun obj(vararg kv: Pair<String, Any?>) = org.json.JSONObject(kv.toMap())
+    private fun typeIn(tag: String, t: String, wait: Long = 500) { ins.runOnMainSync { (byTag(tag) as? android.widget.EditText)?.setText(t) ?: put2("không thấy ô $tag") }; Thread.sleep(wait) }
+    private fun until(ms: Long, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(200) }; return f() }
+    private fun fresh(selling: Boolean) {
+        web("/dev/xoa"); Cloud.forget(ctx); File(ctx.filesDir, "chat.json").delete()
+        ql("cai-dat", "selling" to selling, "bank_bin" to "970422", "bank_name" to "MB Bank", "bank_no" to "0123456789", "bank_owner" to "NGUYEN VAN A", "sepay_key" to "khoa")
+    }
+    private fun ready(a: Activity? = null) { until(20000) { Bridge.svc != null }; check(Bridge.svc is SocketMapper, "kích hoạt thật qua ADB máy ảo: ${Bridge.svc?.javaClass?.simpleName}"); if (a != null) Thread.sleep(900) }
+    private fun main() { ins.runOnMainSync { byTag("c:mainbtn")?.performClick() } }
+
+    /** Dùng miễn phí → bật bán → dùng thử → hết thử → đăng nhập → mua bằng QR → tiền về → mở khóa, trên giao diện thật và phần chạy nền thật. */
+    @Test fun k_buy() {
+        put2("== k_buy"); fresh(selling = false)
+        home("k01_free") { a -> ready(a); check(until(8000) { Cloud.state(ctx)?.plan == "free" } && Cloud.allowed(ctx), "chưa bán: miễn phí, có vé"); Thread.sleep(400)
+            check(byTag("c:plan")?.visibility == View.GONE, "miễn phí thì không nói gì về dùng thử")
+            main(); check(until(6000) { Bridge.running && Bridge.svc?.status() != "stopped" }, "miễn phí thì bấm Bắt đầu là chạy: ${Bridge.svc?.status()}"); Thread.sleep(600); if (shown("Đã hiểu")) tap("Đã hiểu"); main(); Thread.sleep(900) }
+        // Phần chạy nền tự chặn khi không có vé, dù app có bị sửa để bỏ qua cửa
+        val s = Bridge.svc!!; val good = ConfigStore.prepared(ctx); fun with(f: (org.json.JSONObject) -> Unit) = org.json.JSONObject(good).also(f).toString()
+        check(!s.start(good).startsWith("HET"), "vé thật: phần chạy nền nhận"); s.stop()
+        check(s.start(with { it.remove("ve") }).startsWith("HET"), "không vé: phần chạy nền từ chối"); check(s.start(with { it.put("ve", it.getString("ve").dropLast(4) + "AAAA") }).startsWith("HET"), "vé sửa chữ ký: từ chối")
+        check(s.start(with { it.put("may", "0123456789abcdef") }).startsWith("HET"), "vé của máy khác: từ chối"); check(s.auto("start " + org.json.JSONObject().put("rules", org.json.JSONArray())).startsWith("HET"), "Đá AI cũng cần vé"); check(s.status() == "stopped", "từ chối thì không chạy gì")
+        cmd("rm -f /data/local/tmp/.padmap_tam"); check(!s.start(with { it.remove("ve"); it.put("tam", true) }).startsWith("HET"), "chưa nối được máy chủ lần nào: cho dùng tạm"); s.stop()
+        ins.uiAutomation.executeShellCommandRwe("sh")[1].use { o -> android.os.ParcelFileDescriptor.AutoCloseOutputStream(o).use { it.write("echo 1000000000 > /data/local/tmp/.padmap_tam\n".toByteArray()) } }; Thread.sleep(500)
+        check(s.start(with { it.remove("ve"); it.put("tam", true) }).startsWith("HET"), "quá một ngày vẫn chưa nối được thì thôi: ${cmd("cat /data/local/tmp/.padmap_tam").trim()}")
+        // Bật bán
+        ql("cai-dat", "selling" to true); Cloud.ping(ctx); check(Cloud.state(ctx)?.plan == "new" && !Cloud.allowed(ctx), "bật bán: máy này được dùng thử, vé miễn phí bị thu")
+        home("k02_new") { Thread.sleep(500); check(shown("Dùng thử 3 ngày"), "Trang chủ ghi có 3 ngày dùng thử") }
+        home("k03_trial") { main(); check(until(9000) { Bridge.running }, "bấm Bắt đầu: tính dùng thử rồi chạy"); if (shown("Đã hiểu")) tap("Đã hiểu"); check(Cloud.state(ctx)?.plan == "trial" && Cloud.allowed(ctx), "đang dùng thử"); Thread.sleep(700); save("k03_trial_run"); main(); Thread.sleep(1200); check(shown("dùng thử"), "ô nhỏ ghi còn bao lâu") }
+        theme(1); home("k04_trial_light"); home("k05_settings_light", 2); theme(0); home("k05_settings", 2) { check(shown("Mua PadMap") && shown("Đăng nhập"), "Cài đặt có nhóm Tài khoản") }
+        shot("k06_offer_trial", BuyActivity::class.java)
+        // Cài lại app vẫn là máy cũ
+        Cloud.forget(ctx); val again = Cloud.ping(ctx); check(again.plan == "trial" && again.end - again.j.getLong("now") > 0, "gỡ ra cài lại: vẫn tính tiếp, không được thử lại từ đầu")
+        // Hết hạn
+        home("k07_over_run") { main(); until(9000) { Bridge.running }; web("/dev/lui?ngay=4"); Cloud.ping(ctx); Gate.after(ctx); check(Bridge.running && Bridge.svc?.status() != "stopped", "hết thử giữa trận: không cắt ngang"); check(Bridge.reload(ctx)?.startsWith("HET") == false, "giữa trận vẫn chỉnh nút được"); Thread.sleep(500); main(); Thread.sleep(900) }
+        check(ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any { it.id == 8 }, "có thông báo hết dùng thử")
+        home("k08_over") { Thread.sleep(400); check(shown("Mở khóa để chơi") && shown("Hết dùng thử"), "Trang chủ: hết dùng thử, nút thành mở khóa") }; theme(1); home("k08_over_light"); theme(0)
+        check(MapSwitch.on(ctx)?.contains("Hết dùng thử") == true && !Bridge.running, "ô bật nhanh cũng không bật được"); check(Gate.quiet(ctx) != null, "tự bật và Đá AI cũng bị chặn")
+        // Mua
+        home("k09_pay") { main(); Thread.sleep(1500); save("k09_offer"); check(shown("Hết 3 ngày dùng thử") && shown("49.000đ"), "bấm mở khóa ra trang giá"); theme(1) }
+        shot("k09_offer_light", BuyActivity::class.java); theme(0)
+        shot("k14_paid", BuyActivity::class.java) {
+            tap("Mở khóa 49.000đ", 1500); save("k10_login"); typeIn("acc:mail", "sai"); tapExact("Gửi mã", 600); check(shown("Email chưa đúng"), "email sai thì nhắc")
+            typeIn("acc:mail", "khach.thu@gmail.com"); tapExact("Gửi mã", 200); check(until(8000) { shown("Nhập mã 6 số") }, "gửi mã xong qua bước nhập mã"); Thread.sleep(900); save("k11_code")
+            typeIn("acc:code", "000000", 1500); check(shown("Mã chưa đúng"), "mã sai thì báo"); typeIn("acc:code", web("/dev/ma?email=khach.thu@gmail.com").getString("code"), 400)
+            check(until(9000) { shown("Điều khoản sử dụng") }, "đủ 6 số là tự đăng nhập, quay về mua tiếp"); Thread.sleep(500); save("k12_terms")
+            ins.runOnMainSync { for (r in roots()) { fun go(v: View) { if (v is android.widget.CheckBox) v.isChecked = true else if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }; go(r) } }; tapExact("Đồng ý", 400)
+            check(until(9000) { byTag("buy:qr") != null }, "ra màn chuyển khoản"); Thread.sleep(700); save("k13_qr")
+            val order = ql("don").getJSONArray("list").getJSONObject(0); val shotB = ins.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false); val px = IntArray(shotB.width * shotB.height); shotB.getPixels(px, 0, shotB.width, 0, 0, shotB.width, shotB.height)
+            val qr = try { com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(shotB.width, shotB.height, px)))).text } catch (e: Throwable) { "$e" }
+            check(qr.contains(order.getString("id")) && qr.contains("970422") && qr.contains("0123456789") && qr.contains("540549000"), "chụp màn hình rồi đọc QR ra đúng đơn: $qr")
+            tapExact("Lưu ảnh QR", 2500); val saved = ctx.contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, null, "_display_name LIKE 'PadMap-PM%'", null, null)?.use { it.count } ?: 0; check(saved == 1, "đã lưu ảnh QR vào thư viện: $saved")
+            Qr.poster(ctx, Cloud.order(ctx, order.getString("id"))).let { b -> File(out, "k13_poster.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            tapExact("Đã chuyển", 1800); save("k13_told"); check(ql("don").getJSONArray("list").getJSONObject(0).optInt("told") == 1, "chủ app thấy khách báo đã chuyển"); tap("Đã hiểu", 600)
+            val pay = web("/sepay", obj("id" to 991, "transferType" to "in", "transferAmount" to 49000, "content" to "NGUYEN B CK ${order.getString("id")}", "gateway" to "MB"), "Apikey khoa"); check(pay.optBoolean("success"), "ngân hàng báo tiền về")
+            check(until(12000) { shown("Mở khóa rồi") }, "màn hình tự chuyển sang đã mở khóa"); Thread.sleep(700)
+        }
+        check(Cloud.state(ctx)?.plan == "full" && Cloud.state(ctx)?.account?.optString("plan") == "life", "tài khoản đã là trọn đời")
+        home("k15_full") { main(); check(until(9000) { Bridge.running && Bridge.svc?.status() != "stopped" }, "mua xong chơi được ngay"); check(Cloud.state(ctx)?.seat == true && Cloud.allowed(ctx), "đang giữ chỗ chơi"); check(byTag("c:plan")?.visibility == View.GONE, "đã mua thì không còn nhắc dùng thử"); main(); Thread.sleep(800) }
+        home("k16_settings_full", 2)
+    }
+
+    /** Một tài khoản một máy: máy thứ hai giành chỗ, máy này dừng, chuyển lại, hết lượt; mã kích hoạt; đăng xuất. */
+    @Test fun k_seat() {
+        put2("== k_seat"); fresh(selling = true); val mail = "hai.may@gmail.com"
+        fun login(auth: String?, ip: String?) { if (auth == null) { Cloud.sendCode(ctx, mail); Cloud.login(ctx, mail, web("/dev/ma?email=$mail").getString("code")) } else { web("/api/login/code", obj("email" to mail), auth, ip); web("/api/login", obj("email" to mail, "code" to web("/dev/ma?email=$mail").getString("code")), auth, ip) } }
+        home("k20_home") { ready(it) }
+        shot("k21_nofull", AccountActivity::class.java); login(null, null); shot("k22_account_trial", AccountActivity::class.java)
+        val code = ql("ma", "n" to 1, "plan" to "life", "max" to 1).getJSONArray("codes").getString(0)
+        shot("k23_gift", AccountActivity::class.java) { tap("Nhập mã kích hoạt", 900); typeIn("acc:gift", "SAI-MA"); save("k23_gift_dlg"); tapExact("Kích hoạt", 1800); check(shown("không đúng"), "mã sai thì báo"); tapExact("Thử lại", 800); typeIn("acc:gift", code.lowercase()); tapExact("Kích hoạt", 400); check(until(8000) { Cloud.state(ctx)?.plan == "full" }, "mã đúng thì mở khóa"); Thread.sleep(900) }
+        home("k24_play") { main(); check(until(9000) { Bridge.running }, "máy này chơi"); if (shown("Đã hiểu")) tap("Đã hiểu") }
+        // Máy thứ hai, ở mạng khác
+        val r = web("/api/may", obj("aid" to Ve.sha("may-hai"), "model" to "Redmi Note 13", "android" to "14", "build" to BuildConfig.VERSION_CODE), ip = "2.2.2.2"); val b = "Bearer ${r.getString("id")}.${r.getString("key")}"; login(b, "2.2.2.2")
+        val no = web("/api/start", obj(), b, "2.2.2.2"); check(no.optString("error") == "may_khac" && no.optBoolean("busy") && !no.optBoolean("free"), "máy hai hỏi chơi: được báo máy này đang chơi ($no)")
+        check(web("/api/start", obj("take" to true), b, "2.2.2.2").optBoolean("seat"), "máy hai chuyển sang"); Cloud.ping(ctx, true); Gate.after(ctx); Thread.sleep(500)
+        check(!Bridge.running && Bridge.svc?.status() == "stopped", "máy này dừng khi mất chỗ"); val nm = ctx.getSystemService(android.app.NotificationManager::class.java); check(nm.activeNotifications.any { it.id == 8 && it.notification.extras.getString("android.text").orEmpty().contains("Redmi Note 13") }, "có thông báo máy nào vừa vào chơi")
+        home("k25_lost") { Thread.sleep(500); check(shown("Đang chơi ở máy khác"), "Trang chủ ghi đang chơi ở máy khác"); main(); check(until(9000) { shown("Chuyển sang máy này?") }, "bấm Bắt đầu thì hỏi chuyển máy"); Thread.sleep(500); save("k26_move"); tapExact("Chuyển và chơi", 400); check(until(9000) { Bridge.running }, "chuyển về máy này rồi chạy"); check(Cloud.state(ctx)?.movesLeft == 3, "đã dùng 2 lượt: còn ${Cloud.state(ctx)?.movesLeft}"); main(); Thread.sleep(700) }
+        shot("k27_account", AccountActivity::class.java) { check(shown("Redmi Note 13") && shown("Còn 3 trên 5 lượt"), "màn Tài khoản thấy đủ hai máy và số lượt") }; theme(1); shot("k27_account_light", AccountActivity::class.java); theme(0)
+        web("/api/start", obj("take" to true), b, "2.2.2.2"); Cloud.start(ctx, take = true); web("/api/start", obj("take" to true), b, "2.2.2.2"); try { Cloud.ping(ctx) } catch (_: Throwable) {}
+        home("k28_out") { main(); check(until(9000) { shown("Hết lượt chuyển máy") }, "quá 5 lượt thì báo ngày có lượt mới"); Thread.sleep(500); check(!Bridge.running, "không chạy") }
+        val o = web("/api/start", obj("take" to true), b, "2.2.2.2"); check(o.optBoolean("seat"), "máy đang giữ chỗ thì vẫn chơi bình thường")
+        // Đăng xuất rồi vào lại cùng máy không mất lượt; đuổi máy kia
+        shot("k29_kick", AccountActivity::class.java) { tapExact("Đăng xuất", 900); save("k29_kick_dlg") }
+        val left = Cloud.state(ctx)?.movesLeft; Cloud.logout(ctx); check(Cloud.state(ctx)?.account == null && !Cloud.allowed(ctx), "đăng xuất: hết quyền"); login(null, null); check(Cloud.state(ctx)?.movesLeft == left, "đăng nhập lại không mất lượt")
+    }
+
+    /** Nhắn tin trong app: gửi chữ, gửi ảnh, mất mạng gửi lại, chủ app trả lời, thông báo khi không mở app. */
+    @Test fun k_chat() {
+        put2("== k_chat"); fresh(selling = true); Bridge.svc = Fake(); Cloud.ping(ctx)
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
+        shot("k30_chat_empty", ChatActivity::class.java); theme(1); shot("k30_chat_empty_light", ChatActivity::class.java); theme(0)
+        shot("k31_fix", ChatActivity::class.java) { tap("Bấm nút mà game nhận sai chỗ", 900); save("k31_fix_dlg"); tapExact("Vẫn không được", 1300) }
+        shot("k32_sent", ChatActivity::class.java) { typeIn("chat:field", "Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"); desc("Gửi", 300); check(until(15000) { Chat.outbox(ctx).isEmpty() && Chat.all(ctx).size == 1 }, "gửi xong: ${Chat.outbox(ctx).firstOrNull()?.err}"); Thread.sleep(900) }
+        val t = ql("tin").getJSONArray("list").getJSONObject(0); val id = t.getInt("id"); val m = ql("tin/$id").getJSONArray("messages").getJSONObject(0)
+        check(t.optInt("todo") == 1 && m.getString("text").contains("chọc khe"), "chủ app nhận được tin"); check(m.optString("info").let { "GameSir" in it || "Tay cầm" in it } && "Đọc chữ: chạy tốt" in m.optString("info"), "kèm thông tin máy: ${m.optString("info").lines().firstOrNull { "Đọc chữ" in it }}")
+        check(ctx.getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs.any { it.id == ReplyJob.ID && it.intervalMillis == 30 * 60_000L }, "đang đợi trả lời: nửa tiếng hỏi một lần")
+        shot("k33_reply", ChatActivity::class.java) { ql("tin/$id", "text" to "Chào bạn! Máy này màn dài hơn nên nút bị lệch. Bạn vào trận, bấm nút tay cầm nổi › Đặt nút nhanh rồi chạm lần lượt vào từng nút nhé."); check(until(12000) { shown("màn dài hơn") }, "đang mở màn chat thì thấy trả lời ngay"); Thread.sleep(700) }
+        check(Cloud.ping(ctx).unread == 0, "mở ra là đã đọc"); check(ql("tin/$id").getJSONArray("messages").let { it.getJSONObject(it.length() - 1).optInt("read") } == 1, "chủ app biết khách đã xem")
+        val jpg = File(ctx.filesDir, "tin_thu.jpg"); ins.uiAutomation.takeScreenshot().let { b -> jpg.outputStream().use { o -> b.compress(Bitmap.CompressFormat.JPEG, 60, o) } }
+        Chat.put(ctx, Chat.Out(77, "", jpg.path)); Chat.send(ctx, Chat.outbox(ctx).first()); check(!jpg.exists() && Chat.all(ctx).last().image != null, "gửi ảnh"); shot("k34_photo", ChatActivity::class.java, wait = 2500); theme(1); shot("k34_photo_light", ChatActivity::class.java, wait = 1800); theme(0)
+        // Mất mạng
+        cmd("svc wifi disable"); cmd("svc data disable"); Thread.sleep(3000)
+        shot("k35_offline", ChatActivity::class.java) { typeIn("chat:field", "Tin lúc mất mạng"); desc("Gửi", 300); check(until(25000) { Chat.outbox(ctx).firstOrNull()?.err != null }, "mất mạng: tin nằm chờ, có báo"); Thread.sleep(600); save("k35_offline_msg"); cmd("svc wifi enable"); cmd("svc data enable"); Thread.sleep(9000); tap("Chạm để gửi lại", 300); check(until(20000) { Chat.outbox(ctx).isEmpty() }, "có mạng lại, chạm là gửi được: ${Chat.outbox(ctx).firstOrNull()?.err}") }
+        // Không mở app: thông báo
+        ql("tin/$id", "text" to "Bản 0.81 sửa rồi, bạn cập nhật giúp mình nhé"); nm.cancelAll(); cmd("cmd jobscheduler run -f ${ctx.packageName} ${ReplyJob.ID}"); check(until(20000) { nm.activeNotifications.any { it.id == 9 } }, "chạy nền: hiện thông báo có trả lời")
+        cmd("am broadcast -a com.android.systemui.demo -e command exit"); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(800); cmd("cmd statusbar expand-notifications"); Thread.sleep(2500); save("k36_notif"); cmd("cmd statusbar collapse"); Thread.sleep(700)
+        ql("tin/$id", "text" to "Cần gì cứ nhắn nhé"); home("k37_popup") { check(until(8000) { shown("PadMap trả lời bạn") }, "mở app thì mời xem trả lời"); Thread.sleep(500) }; home("k38_dot"); home("k39_settings", 2) { check(shown("tin mới"), "Cài đặt ghi số tin mới") }
+        // Thông báo chung và lỗi văng app
+        ql("cai-dat", "notice_title" to "eFootball vừa cập nhật", "notice_text" to "Nút Sút đổi chỗ. Vào trận bấm Đặt nút nhanh một lần là khớp lại."); Cloud.ping(ctx); home("k40_notice") { check(shown("eFootball vừa cập nhật"), "thông báo chung hiện ở Trang chủ"); desc("Ẩn thông báo", 600); check(!shown("eFootball vừa cập nhật"), "ẩn được") }
+        shot("k41_crash", ChatActivity::class.java, wait = 100) {}; Chat.reset(ctx)
+    }
+
+    /** Có bản mới: thẻ ở Trang chủ, bắt buộc cập nhật. Tự cài thật thì thử ở .github/e2e.sh vì app bị thay giữa chừng. */
+    @Test fun k_update() {
+        put2("== k_update"); fresh(selling = false); Bridge.svc = Fake()
+        ql("ban", "build" to 9001, "name" to "0.99", "notes" to "Sửa chọc khe ra sút trên màn 20:9.", "main" to obj("url" to "/apk/khong-co.apk", "size" to 14_000_000, "sha" to "00"), "test" to obj("url" to "/apk/t.apk", "size" to 1, "sha" to "00"))
+        check(Cloud.ping(ctx).update == null, "chưa duyệt thì khách không thấy"); ql("ban/9001/phat-hanh", "percent" to 100); Cloud.ping(ctx); check(Updater.known(ctx)?.build == 9001, "duyệt rồi thì khách thấy bản mới")
+        home("k50_update") { check(shown("Có bản mới 0.99"), "thẻ bản mới ở Trang chủ"); tapExact("Cập nhật", 300); check(until(15000) { shown("Chưa tải được bản mới") }, "tải lỗi thì báo, bấm lại được") }; theme(1); home("k50_update_light"); theme(0)
+        ql("cai-dat", "min_build" to 9001); Cloud.ping(ctx); home("k51_must") { check(until(5000) { shown("Cần cập nhật để chơi tiếp") }, "bản quá cũ thì bắt cập nhật"); Thread.sleep(500) }
     }
 
     private fun android.view.MotionEvent.getRawXCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawX(i) else getX(i)

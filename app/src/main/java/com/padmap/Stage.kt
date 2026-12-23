@@ -64,7 +64,7 @@ class Flow(c: Context, private val gap: Int, private val center: Boolean = true)
  * Linh vật thở, chớp mắt; có tay cầm thì mắt nhìn theo cần analog thật.
  */
 @SuppressLint("ViewConstructor")
-class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () -> Unit, private val onPad: () -> Unit) : FrameLayout(c) {
+class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () -> Unit, private val onPad: () -> Unit, private val onPlan: () -> Unit) : FrameLayout(c) {
     class Scene(val top: Int, val bottom: Int, val disc1: Int, val disc2: Int, val text: Int, val chip: Int, val ok: Int, val bad: Int, val ctaBg: Int, val ctaFg: Int)
     enum class Look { NIGHT, DAWN, DAY }
 
@@ -92,6 +92,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     private val chips = Flow(c, Ui.dp(c, 8f))
     private val actChip = chip { onAct() }
     private val padChip = chip { onPad() }
+    private val planChip = chip { onPlan() }.apply { visibility = GONE; tag = "c:plan" }
     private val cta = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; minimumHeight = Ui.dp(c, 58f); isClickable = true; isFocusable = true }
     private val ctaIcon = ImageView(c)
     private val ctaSpin = ProgressBar(c, null, android.R.attr.progressBarStyleSmall).apply { visibility = GONE }
@@ -129,7 +130,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         }) else col.addView(slot, Ui.lp(h = Ui.dp(c, if (hdp < 700) 142f else 172f)))
         info.addView(title, Ui.lp(top = Ui.dp(c, 6f)))
         info.addView(note)
-        chips.addView(actChip); chips.addView(padChip)
+        chips.addView(actChip); chips.addView(padChip); chips.addView(planChip)
         info.addView(chips, Ui.lp(top = Ui.dp(c, 11f)))
         info.addView(links, Ui.lp(top = Ui.dp(c, 6f)))
         cta.addView(ctaSpin, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 10f) })
@@ -165,6 +166,9 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     }
 
     private var actOk = false
+    private var planOk = true
+    /** Ô thứ ba: còn bao lâu dùng thử. null = ẩn. Gọi trước [update]. */
+    fun plan(t: String?, ok: Boolean) { planOk = ok; planChip.visibility = if (t == null) GONE else VISIBLE; (planChip.getChildAt(1) as TextView).text = t ?: "" }
     private fun paintChip(v: LinearLayout, s: Scene, ok: Boolean) {
         v.background = Ui.bg(s.chip, 100f, null, context)
         v.foreground = Ui.ripple(context, 100f, onDark = Color.luminance(s.text) > .5f)
@@ -179,7 +183,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
             it.setTextColor(s.text); it.compoundDrawableTintList = ColorStateList.valueOf(s.text)
             it.background = Ui.bg(s.chip, 100f, null, context); it.foreground = Ui.ripple(context, 100f, onDark = Color.luminance(s.text) > .5f)
         }
-        paintChip(actChip, s, actOk); paintChip(padChip, s, hasPad)
+        paintChip(actChip, s, actOk); paintChip(padChip, s, hasPad); paintChip(planChip, s, planOk)
         cta.background = Ui.bg(s.ctaBg, 100f, null, context)
         cta.foreground = Ui.ripple(context, 100f, onDark = s.ctaFg == Color.WHITE, ring = if (s.ctaFg == Color.WHITE) Color.WHITE else s.text)
         ctaText.setTextColor(s.ctaFg); ctaIcon.imageTintList = ColorStateList.valueOf(s.ctaFg); ctaSpin.indeterminateTintList = ColorStateList.valueOf(s.ctaFg)

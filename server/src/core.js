@@ -14,12 +14,13 @@ const HEX = /^[0-9a-f]{64}$/
 export async function register(env, b, ip) {
   if (!HEX.test(b.aid || '')) throw new Err(400, 'sai_dang', 'Thiếu mã máy.')
   await limit(env, 'reg:' + ip, 300, 3600)
-  const aid = await hmac(env.SALT, 'a:' + b.aid), key = rand(32), kh = await sha(key), t = now()
+  // tag: dấu của máy ghi vào vé, app tự tính lại được để biết vé có phải của chính máy này không
+  const aid = await hmac(env.SALT, 'a:' + b.aid), tag = (await sha('ve:' + b.aid)).slice(0, 16), key = rand(32), kh = await sha(key), t = now()
   const f = [clip(b.model, 60), clip(b.android, 12), b.build | 0, b.channel === 'test' ? 'test' : 'main', clip(b.cert, 64)]
   const d = await one(env, 'SELECT id FROM devices WHERE aid=?', aid)
   if (d) { await run(env, 'UPDATE devices SET key=?,model=?,android=?,build=?,channel=?,cert=?,seen=? WHERE id=?', kh, ...f, t, d.id); return { id: d.id, key } }
   const id = 'm' + rand(11)
-  await run(env, 'INSERT INTO devices(id,key,aid,model,android,build,channel,cert,created,seen) VALUES(?,?,?,?,?,?,?,?,?,?)', id, kh, aid, ...f, t, t)
+  await run(env, 'INSERT INTO devices(id,key,aid,tag,model,android,build,channel,cert,created,seen) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, kh, aid, tag, ...f, t, t)
   await count(env, 'cai_dat')
   return { id, key }
 }
@@ -157,10 +158,12 @@ export async function state(env, s, d, { withPrice = true } = {}) {
   const ok = plan === 'free' || plan === 'trial' || plan === 'full' && seat
   // Vé sống đủ lâu để máy chủ có trục trặc vài ngày thì khách vẫn chơi được
   const exp = plan === 'trial' ? end : plan === 'full' ? Math.min(end || Infinity, t + 7 * DAY) : t + 30 * DAY
-  const ticket = ok ? await sign(env, { d: d.id, h: d.aid.slice(0, 16), g: plan, e: exp, x: end }) : null
+  const ticket = ok ? await sign(env, { d: d.id, h: d.tag, g: plan, e: exp, x: end }) : null
   const thr = await threadOf(env, d)
   const unread = thr ? (await one(env, 'SELECT COUNT(*) n FROM messages WHERE thread_id=? AND mine=0 AND read=0', thr.id)).n : 0
+  const reply = unread ? await one(env, 'SELECT id,text,at FROM messages WHERE thread_id=? AND mine=0 AND read=0 ORDER BY id DESC LIMIT 1', thr.id) : null
   const o = { now: t, plan, end, seat, ticket, unread, login: canLogin(s, env), selling: s.selling, trial: { days: s.trial_days, end: tr?.end || 0 }, min_build: s.min_build }
+  if (reply) o.reply = { id: reply.id, text: reply.text.slice(0, 400), at: reply.at }
   if (s.google_client_id) o.google = s.google_client_id
   if (s.notice_id && s.notice_title) o.notice = { id: s.notice_id, title: s.notice_title, text: s.notice_text }
   if (withPrice && s.selling && plan !== 'full') o.price = await price(env, s)

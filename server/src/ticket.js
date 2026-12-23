@@ -6,7 +6,7 @@ async function priv(env) {
   if (!key) key = await crypto.subtle.importKey('pkcs8', unb64u(env.TICKET_KEY), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
   return key
 }
-/** p = { d: mã máy, h: mã Android đã băm, g: trial | full | free, e: hết hạn, x: ngày hết gói } */
+/** p = { d: mã máy, h: dấu của máy, g: trial | full | free, e: hết hạn, x: ngày hết gói } */
 export async function sign(env, p) {
   const m = b64u(te.encode(JSON.stringify(p)))
   const s = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await priv(env), te.encode(m))

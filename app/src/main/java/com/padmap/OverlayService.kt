@@ -44,10 +44,26 @@ class OverlayService : Service() {
         else startForeground(1, n)
         instance = this
         if (Settings.canDrawOverlays(this)) addCursorView()
+        if (Cloud.on) heartbeat()
         // Tắt màn hình khi đang chỉnh: tự đóng màn chỉnh để mở máy lên không bị kẹt
         val f = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screenOff, f)
     }
+
+    /** Đang chơi thì vài phút báo máy chủ một lần: giữ chỗ, nhận tin trả lời, biết khi tài khoản chuyển sang máy khác. */
+    private fun heartbeat() = kotlin.concurrent.thread(name = "padmap-beat", isDaemon = true) {
+        while (instance === this) {
+            try {
+                Thread.sleep(30_000)
+                if (instance !== this || Cloud.age(this) < 300) continue
+                val on = Bridge.running || try { Bridge.svc?.auto("status")?.startsWith("Đang tự") == true } catch (_: Throwable) { false }
+                if (!on) continue
+                // Vừa mở bán trong lúc khách đang chơi miễn phí: bắt đầu tính dùng thử luôn, không ngắt ngang trận
+                if (Cloud.ping(this, playing = true).plan == "new") Cloud.start(this)
+                Gate.after(this)
+            } catch (_: InterruptedException) { return@thread } catch (_: Throwable) { try { Thread.sleep(30_000) } catch (_: InterruptedException) { return@thread } }
+        }
+    }.let {}
 
     private val screenOff = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) { layoutEditor.autoClose() }
@@ -101,6 +117,8 @@ class OverlayService : Service() {
     }
 
     @Volatile private var mapWatch = false
+    /** Trò vừa mở mà không được bật map (hết dùng thử…): nhắc một lần, thoát ra vào lại mới nhắc nữa. */
+    private var refused: String? = null
 
     /** Tự bật map khi mở game đã bật tùy chọn, thoát game thì tự tắt. */
     private fun startMapWatch() {
@@ -117,11 +135,14 @@ class OverlayService : Service() {
                         mapWatch = false; break
                     }
                     val fg = try { s?.auto("fg") } catch (_: Throwable) { null }.orEmpty()
-                    val ignore = fg.isEmpty() || fg == "off" || fg == "shade" || fg.startsWith("Lỗi") || fg.startsWith("com.padmap") ||
+                    val ignore = fg.isEmpty() || fg == "off" || fg == "shade" || fg.startsWith("Lỗi") || Bridge.ours(fg) ||
                         fg == "com.android.systemui" || fg.contains(' ')
                     if (s != null && !ignore) {
                         val id = t[fg]
-                        if (id != null && AutoMap.activeId != id) {
+                        if (id == null) refused = null
+                        val no = if (id != null && AutoMap.activeId != id && refused != id) Gate.quiet(this) else null
+                        if (no != null) { refused = id; ui.post { android.widget.Toast.makeText(this, no, android.widget.Toast.LENGTH_LONG).show() } }
+                        else if (id != null && AutoMap.activeId != id && refused != id) {
                             ConfigStore.setActive(this, id)
                             Bridge.running = true
                             try { s.setCallback(callback) } catch (_: Throwable) {}

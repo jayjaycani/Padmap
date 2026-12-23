@@ -147,6 +147,7 @@ async function dev(env, url) {
   if (url.pathname === '/dev/ma') return json({ code: (await one(env, 'SELECT v FROM settings WHERE k=?', 'dev:' + q.email))?.v || null })
   if (url.pathname === '/dev/lui') { await run(env, 'UPDATE trials SET start=start-?', Number(q.ngay) * DAY); return json({ ok: true }) }
   if (url.pathname === '/dev/chuyen') { await run(env, 'UPDATE moves SET at=at-?', Number(q.ngay) * DAY); return json({ ok: true }) }
+  if (url.pathname === '/dev/xoa') { for (const t of ['settings', 'devices', 'nets', 'trials', 'accounts', 'moves', 'codes', 'orders', 'txs', 'gifts', 'gift_uses', 'threads', 'messages', 'images', 'builds', 'days', 'rate']) await run(env, 'DELETE FROM ' + t); await settings(env, true); return json({ ok: true }) }
   if (url.pathname === '/dev/mang') { await run(env, 'DELETE FROM nets'); return json({ ok: true }) }
   return json({ error: 'dev' }, 404)
 }

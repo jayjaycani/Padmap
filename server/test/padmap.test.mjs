@@ -7,7 +7,7 @@ const BANK = { bank_bin: '970422', bank_name: 'MB', bank_no: '0123456789', bank_
 
 test('chưa bật bán: ai cũng dùng đủ, vé ký đúng', async t => {
   const s = await start(); t.after(s.stop); const a = await new s.Phone('A', '1.1.1.1').install()
-  const r = await a.start(); eq(r.plan, 'free'); ok(readTicket(r.ticket).e > r.now + 29 * 86400); eq(r.price, undefined)
+  const r = await a.start(); eq(r.plan, 'free'); ok(readTicket(r.ticket).e > r.now + 29 * 86400); ok(/^[0-9a-f]{16}$/.test(readTicket(r.ticket).h)); eq(r.price, undefined)
   eq((await s.call('/api/ping', { auth: 'Bearer m00000000000.' + 'x'.repeat(32) })).status, 401)
   eq((await s.call('/api/ql/tong-quan', { method: 'GET', auth: 'Bearer sai' })).status, 401)
   const no = await s.ql('cai-dat', { selling: true }); eq(no.status, 409); eq((await s.ql('cai-dat', null, 'GET')).selling, false)
@@ -113,7 +113,7 @@ test('nhắn tin: chưa đăng nhập, ảnh, chủ app trả lời, đăng nh�
   const back = await a.api('tin/anh/' + r.image, null, { method: 'GET' }); eq(back.type, 'image/jpeg'); eq(back.bytes.length, img.length); eq((await s.ql('anh/' + r.image, null, 'GET')).bytes.length, img.length)
   const b = await new s.Phone('Kẻ tò mò', '2.2.2.2').install(); eq((await b.api('tin/anh/' + r.image, null, { method: 'GET' })).status, 404)
   const { list } = await s.ql('tin', null, 'GET'); eq(list.length, 1); eq(list[0].todo, 1); eq((await s.ql('tin/' + list[0].id, null, 'GET')).messages.length, 3)
-  await s.ql('tin/' + list[0].id, { text: 'Bạn dùng Đặt nút nhanh nhé' }); r = await a.api('ping', {}); eq(r.unread, 1)
+  await s.ql('tin/' + list[0].id, { text: 'Bạn dùng Đặt nút nhanh nhé' }); r = await a.api('ping', {}); eq(r.unread, 1); eq(r.reply.text, 'Bạn dùng Đặt nút nhanh nhé')
   r = await a.api('messages', {}); eq(r.messages.length, 4); eq(r.messages[3].mine, 0); await a.api('messages', { read: true }); eq((await a.api('ping', {})).unread, 0)
   await a.login('k@y.vn'); eq((await a.api('messages', {})).messages.length, 4);
   await s.db.prepare('UPDATE devices SET seen=seen-3600').run(); await s.ql('tin/' + list[0].id, { text: 'Bản mới sửa rồi nhé' }); ok(await wait(() => s.box.mails.some(m => m.to === '<k@y.vn>' && m.subject === 'PadMap trả lời bạn' && m.text.includes('Bản mới sửa rồi nhé'))), 'khách không mở app thì có thêm mail'); await s.db.prepare("DELETE FROM messages WHERE text LIKE 'Bản mới%'").run(); await a.api('messages', { read: true }); await b.api('send', { text: 'máy thứ hai hỏi' }); await b.login('k@y.vn'); eq((await b.api('messages', {})).messages.length, 5); eq((await s.ql('tin', null, 'GET')).list.length, 1)

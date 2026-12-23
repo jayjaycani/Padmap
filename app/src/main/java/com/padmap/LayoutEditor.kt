@@ -214,9 +214,7 @@ class LayoutEditor(private val ctx: Context) {
                 Bridge.running = false; AutoMap.activeId = null; hud?.reset()
                 thread { try { sv.stop() } catch (_: Throwable) {} }; toast("Đã tắt map phím")
             } else {
-                Bridge.running = true
-                thread { try { sv.setCallback(OverlayService.callback); sv.start(ConfigStore.prepared(ctx)) } catch (_: Throwable) {} }
-                toast("Đã bật map phím: ${ConfigStore.activeGame(ctx).name}")
+                thread { val no = MapSwitch.on(ctx); ui.post { toast(no ?: "Đã bật map phím: ${ConfigStore.activeGame(ctx).name}") } }
             }
         })
         card.addView(item(R.drawable.ic_eye_off, "Ẩn nút này") {
