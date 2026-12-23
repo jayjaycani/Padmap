@@ -1,0 +1,35 @@
+#!/bin/bash
+# Chạy trong máy ảo: cài app + bộ chụp, chụp hai lượt (chưa có tay cầm / có tay cầm ảo).
+set -x
+mkdir -p shots
+adb root; sleep 3; adb wait-for-device
+adb shell wm size 1080x2340
+adb shell wm density 420
+adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global sysui_demo_allowed 1
+demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }
+sleep 4
+demo enter
+demo clock -e hhmm 0910
+demo battery -e level 82 -e plugged false
+demo network -e wifi show -e level 4 -e fully true
+demo network -e mobile hide
+demo notifications -e visible false
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+adb shell appops set com.padmap SYSTEM_ALERT_WINDOW allow
+adb logcat -c
+run() { timeout 420 adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; }
+run a_noPad
+adb push .github/pad.json /data/local/tmp/pad.json
+adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
+sleep 4
+adb shell dumpsys input | grep -i -A3 gamesir | head -8 | tee shots/pad.txt
+adb shell cat /data/local/tmp/uinput.log | tee -a shots/pad.txt
+run b_withPad
+adb pull /data/data/com.padmap/files/shots/. shots/
+adb logcat -d -b crash > shots/crash.txt
+adb logcat -d | grep -E "AndroidRuntime|TestRunner|padmap" | tail -300 > shots/log.txt
+ls -la shots
+exit 0

@@ -15,7 +15,12 @@ android {
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = 100 + run
         versionName = "0.$run"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            // Bản chụp màn hình trên máy ảo (workflow shots): thêm x86_64
+            if (System.getenv("SHOTS") == "1") abiFilters += "x86_64"
+        }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -60,4 +65,8 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
     // Đọc chữ trên màn game cho Đá AI (chạy trong máy, không cần mạng)
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Chụp màn hình tự động để soi giao diện (không vào APK)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
