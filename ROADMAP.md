@@ -45,6 +45,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   Tablet chưa chạy được thì người dùng chia sẻ mã bộ phím cho nhau (đã có Xuất / Nhập).
   ĐÃ CÓ ảnh Button Configuration (S25 Ultra, eFootball chính, ảnh 1000044723 tab Attacking, 1000044725 chế độ kéo Cancel/Done): nút có chữ "Pass", "Through", "Shoot (Clear)" (2 dòng), "Dash"; joystick là vòng tròn xám không chữ (dưới trái); dưới có Back, ↺, ✥ (chỉnh). Vị trí trên ảnh 2576x1189: joystick (0.153,0.766) r≈0.08H; Through (0.791,0.600) r≈0.10H; Shoot (0.894,0.544); Pass (0.766,0.823); Dash (0.886,0.805) r≈0.115H. Tab Defending (Match-up / Tackle / Switch / Dash & Pressure) cùng vị trí với Attacking (đối chiếu ảnh trong trận) → chỉ cần chụp tab Attacking. Chụp ở màn thường (ảnh 1), không chụp khi đang ở chế độ kéo (chữ bị mờ). Ghép: OCR chữ → tâm nút = tâm vòng tròn xanh quanh chữ (dò viền tròn), bán kính → cỡ vòng & độ dài vuốt; joystick = vòng xám sáng lớn nhất nửa trái dưới.
   Cần (cũ): ảnh màn Button Configuration + ảnh trong trận lúc tấn công và phòng thủ (thấy rõ các nút) trên máy người dùng; nếu được thì ảnh từ máy bạn bè khác cỡ / tablet. App nặng thêm ~5–10 MB.
+- Macro (đã làm ở build-74), còn thiếu so với bản tả cũ: nút "Phát thử" ngay trong app. Nút sau lưng tay cầm muốn làm nút kích hoạt thì phải ra mã riêng (xem ở Bấm thử tay cầm); không thì gán nó thành L3 / R3 trong app GameSir.
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
