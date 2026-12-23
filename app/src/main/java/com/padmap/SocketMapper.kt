@@ -94,7 +94,8 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
                     android.util.Log.i("padmap", "phần nền bản $ver, app bản ${BuildConfig.VERSION_CODE}, tự đổi mã: $r")
                     if (r != "ok") { m.destroy(); return null }
                     try { s.close() } catch (_: Throwable) {}
-                    for (i in 0 until 30) { Thread.sleep(200); connect(ctx, renew = false)?.let { return it } }
+                    Thread.sleep(1200) // đợi cái cũ tắt hẳn rồi mới gõ cửa cái mới
+                    for (i in 0 until 30) { connect(ctx, renew = false)?.let { return it }; Thread.sleep(200) }
                     return null
                 }
                 m

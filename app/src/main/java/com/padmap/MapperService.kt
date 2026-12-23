@@ -118,7 +118,8 @@ class MapperService() : IMapperService.Stub() {
     /** Lệnh tắt tiến trình này (cha của phiên sh) rồi chạy cái mới, đợi tới khi nó sẵn sàng. */
     private fun relaunch(apk: String, lib: String): String {
         val log = "/data/local/tmp/padmap.log"
-        return "kill -9 \$PPID; CLASSPATH=$apk setsid nohup app_process /system/bin --nice-name=padmap_server com.padmap.Server ${Server.token} $lib >$log 2>&1 </dev/null & " +
+        // Bịt đường in ra trước: tiến trình cha chết rồi mà còn in thì lệnh này bị hệ thống dừng giữa chừng
+        return "exec >/dev/null 2>&1; kill -9 \$PPID; CLASSPATH=$apk setsid nohup app_process /system/bin --nice-name=padmap_server com.padmap.Server ${Server.token} $lib >$log 2>&1 </dev/null & " +
             "for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; grep -q ${Server.PORT} $log && break; done; "
     }
 
