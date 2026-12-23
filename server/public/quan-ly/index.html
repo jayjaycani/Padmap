@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Quản lý PadMap</title><meta name="robots" content="noindex"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/kieu.css">
+<style>
+:root{color-scheme:light dark;--nen:#f8f5f3;--the:#fff;--the2:#efeae6;--ke:#e4dcd6;--chu:#1d1714;--mo:#6d625b;--cam:#ff7a1a;--camchu:#b04203;--camnen:#ffe6d5;--xanh:#167a42;--do:#c22a20}
+@media(prefers-color-scheme:dark){:root{--nen:#121011;--the:#1e1b1b;--the2:#2d2928;--ke:#332e2d;--chu:#f7f3f0;--mo:#a89f99;--camchu:#ff9148;--camnen:#33211a;--xanh:#5fd08e;--do:#ff7b70}}
+body{background:var(--nen);color:var(--chu);font-size:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto;padding:18px 16px}h1{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;margin:4px 0 16px}h2{font-size:1rem;font-weight:700;margin:26px 0 8px;color:var(--mo)}
+button{cursor:pointer;border:0;background:none;padding:0}.b{min-height:48px;padding:0 20px;border-radius:99px;background:var(--the2);font-weight:700}.b.c{background:var(--cam);color:#1e0e02}.b.d{color:var(--do)}.b.n{min-height:40px;padding:0 16px;font-size:.93rem}.b:disabled{opacity:.5}
+.day{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.nhom{background:var(--the);border-radius:20px;overflow:hidden}
+.dong{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:14px 16px;border-top:1px solid var(--ke)}.dong:first-child{border-top:0}.dong>div:first-child{flex:1;min-width:0}.t1{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.t2{color:var(--mo);font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrap{align-items:flex-start}.wrap .t1,.wrap .t2{white-space:normal;overflow-wrap:anywhere}h1.mail{font-size:1.25rem;overflow-wrap:anywhere}
+.nh{border-radius:99px;padding:3px 10px;font-size:.82rem;font-weight:700;background:var(--the2);white-space:nowrap}.nh.c{background:var(--cam);color:#1e0e02}.nh.x{color:var(--xanh)}.nh.d{color:var(--do)}
+.so{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px;background:var(--the);border-radius:20px;padding:18px}.so b{display:block;font-size:1.75rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}.so span{color:var(--mo);font-size:.92rem}
+nav{position:fixed;inset:auto 0 0;background:var(--the);border-top:1px solid var(--ke);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}nav button{flex:1;min-height:62px;font-size:.82rem;font-weight:600;color:var(--mo);position:relative}nav button[aria-current=page]{color:var(--camchu)}nav svg{display:block;margin:0 auto 3px;width:23px;height:23px}nav i{position:absolute;top:7px;left:calc(50% + 7px);min-width:18px;height:18px;border-radius:9px;background:var(--cam);color:#1e0e02;font:700 .72rem/18px BVP;padding:0 5px}
+label{display:block;margin-top:14px;font-weight:600}label small{display:block;font-weight:400;color:var(--mo);margin:2px 0 6px}input,textarea,select{width:100%;min-height:48px;border:1px solid var(--ke);background:var(--the);border-radius:14px;padding:11px 14px;font-size:16px}textarea{resize:vertical}.hang{display:flex;align-items:center;justify-content:space-between;gap:14px}.hang input{width:26px;min-height:26px;accent-color:var(--cam);flex:none}
+.bb{max-width:84%;padding:10px 14px;border-radius:18px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--the)}.bb.toi{margin-left:auto;background:var(--camnen)}.bb small{display:block;color:var(--mo);font-size:.78rem;margin-top:3px}.bb img{display:block;max-width:100%;border-radius:12px;margin:2px 0}
+.bb details{font-size:.85rem;color:var(--mo);margin-top:6px}.go{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));display:flex;gap:8px;background:var(--nen);padding:10px 0}.go textarea{min-height:50px;max-height:180px}
+.cot{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:14px}.cot div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:2px}.cot div{border-bottom:2px solid var(--ke)}.cot i{display:block;border-radius:4px 4px 0 0;background:var(--mo);opacity:.55}.cot i.m{background:var(--cam);opacity:1;border-radius:4px}
+.nhac{background:var(--camnen);border-radius:18px;padding:14px 16px;margin-bottom:14px}.nhac p{margin:4px 0 0}#bao{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--chu);color:var(--nen);padding:12px 18px;border-radius:16px;font-weight:600;max-width:88vw;opacity:0;pointer-events:none;transition:opacity .15s;z-index:9}#bao.hien{opacity:1}
+.quay{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:700;color:var(--camchu)}pre{white-space:pre-wrap;font:inherit;margin:0;user-select:all}
+</style></head>
+<body><main id="m"></main><nav id="n" hidden></nav><div id="bao" role="status"></div>
+<script>
+const h = (t, p = {}, ...c) => { const e = document.createElement(t); for (const [k, v] of Object.entries(p || {})) if (k.startsWith('on')) e[k] = v; else if (k === 'class') e.className = v; else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); for (const x of c.flat(9)) if (x != null && x !== false) e.append(x); return e }
+const m = document.getElementById('m'), nav = document.getElementById('n'), vnd = n => (n || 0).toLocaleString('vi-VN') + 'đ'
+const store = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
+let key = store.get('ma'), sum = null, timer = 0, view = 0
+const ago = t => { const d = Date.now() / 1000 - t; return d < 60 ? 'vừa xong' : d < 3600 ? (d / 60 | 0) + ' phút trước' : d < 86400 ? (d / 3600 | 0) + ' giờ trước' : d < 604800 ? (d / 86400 | 0) + ' ngày trước' : new Date(t * 1000).toLocaleDateString('vi-VN') }
+const date = t => new Date(t * 1000).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+const say = t => { const b = document.getElementById('bao'); b.textContent = t; b.className = 'hien'; clearTimeout(say.t); say.t = setTimeout(() => b.className = '', 2600) }
+async function call(path, body, raw) {
+  const r = await fetch('/api/ql/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + key }, body: body && JSON.stringify(body) })
+  if (raw && r.ok) return r.blob(); const j = await r.json().catch(() => ({}))
+  if (r.status === 401) { key = null; store.set('ma', null); login(); throw new Error(j.message) }
+  if (!r.ok) { say(j.message || 'Có lỗi, thử lại nhé'); throw new Error(j.message) } return j
+}
+const busy = (b, f) => async () => { b.disabled = true; try { await f() } catch (e) { console.warn(e.message) } finally { b.disabled = false } }
+const btn = (t, f, c = '') => { const b = h('button', { class: 'b ' + c, type: 'button' }, t); b.onclick = busy(b, f); return b }
+const plan = a => a.plan === 'life' ? h('span', { class: 'nh x' }, 'Trọn đời') : a.plan === 'days' && a.until > Date.now() / 1000 ? h('span', { class: 'nh x' }, 'Tới ' + new Date(a.until * 1000).toLocaleDateString('vi-VN')) : null
+const IC = { tong: 'M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z', tin: 'M4 5h16v11H9l-5 4V5Z', don: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6', khach: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 10c0-4 4-6 8-6s8 2 8 6', them: 'M5 7h14M5 12h14M5 17h14' }
+const TABS = [['tong', 'Tổng quan'], ['tin', 'Tin nhắn', 'todo'], ['don', 'Đơn hàng', 'wait'], ['khach', 'Khách'], ['them', 'Thêm']]
+function bar(cur) { nav.hidden = false; nav.replaceChildren(...TABS.map(([k, t, n]) => { const b = h('button', { type: 'button', 'aria-current': k === cur ? 'page' : null, onclick: () => location.hash = k }); b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${IC[k]}"/></svg>`; b.append(t); if (n && sum?.[n]) b.append(h('i', {}, sum[n])); return b })) }
+const refresh = async () => { sum = await call('tong-quan'); return sum }
+
+function login(msg) {
+  nav.hidden = true; const i = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Dán mã vào đây', 'aria-label': 'Mã quản lý' })
+  const f = h('form', { onsubmit: async e => { e.preventDefault(); key = i.value.trim(); try { await refresh(); store.set('ma', key); go() } catch { say('Mã chưa đúng') } } }, h('h1', {}, 'Quản lý PadMap'), h('p', {}, msg || 'Nhập mã quản lý (nằm trong tệp khóa đã gửi bạn). Máy này sẽ nhớ.'), i, h('div', { class: 'day' }, h('button', { class: 'b c' }, 'Vào')))
+  m.replaceChildren(f)
+}
+
+const PAGES = {
+  async tong() {
+    const s = await refresh(), d = s.days, today = d.at(-1), max = Math.max(1, ...d.map(x => Math.max(x.dung_thu || 0, x.mua || 0)))
+    const need = [], g = () => location.hash = 'cai'
+    if (s.missing.includes('bank')) need.push('tài khoản ngân hàng'); if (s.missing.includes('login')) need.push('mật khẩu ứng dụng Gmail')
+    return [h('h1', {}, 'Tổng quan'),
+      !s.selling && h('div', { class: 'nhac' }, h('b', {}, 'Chưa bật bán, ai cũng dùng miễn phí'), h('p', {}, need.length ? 'Còn thiếu: ' + need.join(' và ') + '.' : 'Đã đủ thông tin. Bật bán ở Thêm › Cài đặt.'), h('div', { class: 'day' }, btn('Mở cài đặt', g, 'c n'))),
+      !s.main_build && h('div', { class: 'nhac' }, h('b', {}, 'Chưa phát hành bản nào cho khách'), h('p', {}, 'Vào Thêm › Phát hành để chọn bản.')),
+      h('h2', {}, 'Hôm nay'), h('div', { class: 'so' }, [['Cài mới', today.cai_dat], ['Bắt đầu dùng thử', today.dung_thu], ['Mua', today.mua], ['Tiền về', vnd(today.tien)]].map(([t, n]) => h('div', {}, h('b', {}, n || 0), h('span', {}, t)))),
+      h('h2', {}, '14 ngày qua'), h('div', { class: 'nhom', style: 'padding:16px' }, h('span', { class: 't2' }, 'Cột xám: bắt đầu dùng thử. Cột cam: mua.'), h('div', { class: 'cot' }, d.map(x => h('div', { title: `${x.day}: ${x.dung_thu || 0} dùng thử, ${x.mua || 0} mua` }, h('i', { style: `height:${(x.dung_thu || 0) / max * 70}%` }), h('i', { class: 'm', style: `height:${(x.mua || 0) / max * 28}%` })))), h('div', { class: 'hang t2' }, h('span', {}, d[0].day.slice(5).split('-').reverse().join('/')), h('span', {}, 'hôm nay'))),
+      h('h2', {}, 'Từ đầu tới giờ'), h('div', { class: 'so' }, [['Máy đã cài', s.devices], ['Dùng trong 7 ngày', s.week], ['Đang chơi lúc này', s.live], ['Đã mua', s.sold], ['Tổng tiền', vnd(s.vnd)], ['Thử rồi mua', s.trials ? (s.sold / s.trials * 100).toFixed(1).replace('.', ',') + '%' : '0%']].map(([t, n]) => h('div', {}, h('b', {}, n || 0), h('span', {}, t))))]
+  },
+  async tin(id) {
+    if (id) return chat(id)
+    const { list } = await call('tin')
+    return [h('h1', {}, 'Tin nhắn'), list.length ? h('div', { class: 'nhom' }, list.map(t => h('button', { class: 'dong', onclick: () => location.hash = 'tin/' + t.id }, h('div', {}, h('div', { class: 't1' }, t.email || t.model || 'Khách'), h('div', { class: 't2' }, (t.last_mine ? '' : 'Bạn: ') + t.last_text)), h('div', { style: 'text-align:right' }, t.todo ? h('span', { class: 'nh c' }, 'Chờ bạn') : plan(t), h('div', { class: 't2' }, ago(t.last_at)))))) : h('p', { class: 't2' }, 'Chưa có ai nhắn. Khách nhắn từ app thì hiện ở đây.')]
+  },
+  async don() {
+    const { list, loose } = await call('don'), ST = { pending: ['Chờ chuyển', ''], short: ['Chuyển thiếu', 'd'], paid: ['Đã trả', 'x'], cancelled: ['Đã hủy', ''], refunded: ['Đã hoàn', 'd'] }
+    const act = async (o, a, q, body = {}) => { if (q && !confirm(q)) return; await call(`don/${o.id}/${a}`, body); say('Xong'); await refresh(); go() }
+    return [h('h1', {}, 'Đơn hàng'), list.length ? h('div', { class: 'nhom' }, list.map(o => h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, `${vnd(o.amount)}, ${o.plan === 'life' ? 'trọn đời' : '7 ngày'}`), h('div', { class: 't2' }, `${o.email || ''}`), h('div', { class: 't2' }, `${o.id}, ${date(o.created)}${o.how === 'sepay' ? ', tiền về tự động' : o.how === 'tay' ? ', xác nhận tay' : ''}`),
+      h('div', { class: 'day' }, (o.status === 'pending' || o.status === 'short') && [btn('Đã nhận tiền', () => act(o, 'nhan', `Xác nhận đã nhận ${vnd(o.amount)} với nội dung ${o.id}?`), 'c n'), btn('Hủy', () => act(o, 'huy', 'Hủy đơn này?'), 'n')], o.status === 'paid' && btn('Hoàn tiền', () => act(o, 'hoan', 'Đánh dấu hoàn tiền và khóa lại bản quyền? Bạn phải tự chuyển khoản trả khách.'), 'n d'))),
+      h('span', { class: 'nh ' + (o.status === 'pending' && o.told ? 'c' : ST[o.status][1]) }, o.status === 'pending' && o.told ? 'Khách báo đã chuyển' : ST[o.status][0])))) : h('p', { class: 't2' }, 'Chưa có đơn nào.'),
+      loose.length > 0 && [h('h2', {}, 'Tiền về không rõ đơn'), h('div', { class: 'nhom' }, loose.map(x => h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, vnd(x.amount)), h('div', { class: 't2' }, x.content), h('div', { class: 't2' }, date(x.at))), btn('Gắn đơn', async () => { const id = (prompt('Mã đơn, dạng PMxxxxxx') || '').trim().toUpperCase(); if (id) { await call(`don/${id}/nhan`, { tx: x.id }); say('Đã mở khóa cho khách'); go() } }, 'n'))))]]
+  },
+  async khach(id) {
+    if (id) return guest(id)
+    const box = h('div', { class: 'nhom' }), q = h('input', { type: 'search', placeholder: 'Tìm theo email', 'aria-label': 'Tìm khách' })
+    const find = async () => { const { list } = await call('khach?q=' + encodeURIComponent(q.value)); box.replaceChildren(...list.map(a => h('button', { class: 'dong', onclick: () => location.hash = 'khach/' + a.id }, h('div', {}, h('div', { class: 't1' }, a.email), h('div', { class: 't2' }, 'Dùng ' + ago(a.seen))), a.blocked ? h('span', { class: 'nh d' }, 'Đang khóa') : plan(a) || h('span', { class: 'nh' }, 'Chưa mua')))); if (!list.length) box.append(h('div', { class: 'dong t2' }, 'Không có khách nào.')) }
+    let t; q.oninput = () => { clearTimeout(t); t = setTimeout(find, 300) }; await find(); return [h('h1', {}, 'Khách'), q, h('div', { style: 'height:12px' }), box]
+  },
+  them: async () => [h('h1', {}, 'Thêm'), h('div', { class: 'nhom' }, [['ban', 'Phát hành', 'Chọn bản khách nhận được'], ['ma', 'Mã kích hoạt', 'Tạo mã để tặng hoặc bán qua kênh khác'], ['cai', 'Cài đặt', 'Giá, dùng thử, ngân hàng, mail, thông báo']].map(([k, a, b]) => h('button', { class: 'dong', onclick: () => location.hash = k }, h('div', {}, h('div', { class: 't1' }, a), h('div', { class: 't2' }, b))))), h('div', { class: 'day' }, btn('Đăng xuất máy này', async () => { store.set('ma', null); key = null; login() }, 'n'))],
+  async ban() {
+    const r = await call('ban')
+    return [back('them'), h('h1', {}, 'Phát hành'), h('p', { class: 't2', style: 'white-space:normal' }, 'Bản mới vào PadMap Test trước. Bạn thử thấy ổn rồi bấm Phát hành thì khách mới nhận được.'),
+      h('div', { class: 'nhom' }, r.list.length ? r.list.map(b => h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, 'Bản ' + b.name), h('div', { class: 't2' }, date(b.at)), b.notes && h('div', { class: 't2' }, b.notes),
+        b.build !== r.main_build && b.main && h('div', { class: 'day' }, btn(b.build < r.main_build ? 'Quay về bản này' : 'Phát hành cho khách', async () => { if (confirm(`Cho mọi khách nhận bản ${b.name}?`)) { await call(`ban/${b.build}/phat-hanh`, { percent: 100 }); say('Khách sẽ nhận bản ' + b.name); go() } }, b.build > r.main_build ? 'c n' : 'n'), b.build > r.main_build && btn('Thử 10% khách trước', async () => { await call(`ban/${b.build}/phat-hanh`, { percent: 10 }); say('Đang mở cho 10% khách'); go() }, 'n')),
+        b.build === r.main_build && r.main_percent < 100 && h('div', { class: 'day' }, btn('Mở cho tất cả', async () => { await call(`ban/${b.build}/phat-hanh`, { percent: 100 }); go() }, 'c n'))),
+        b.build === r.main_build ? h('span', { class: 'nh x' }, r.main_percent < 100 ? r.main_percent + '% khách' : 'Khách đang dùng') : !b.main && h('span', { class: 'nh' }, 'Chỉ bản Test'))) : h('div', { class: 'dong t2' }, 'Chưa có bản nào được đưa lên.'))]
+  },
+  async ma() {
+    const { list } = await call('ma'), n = h('input', { type: 'number', value: 1, min: 1, max: 200 }), k = h('select', {}, h('option', { value: 'life' }, 'Trọn đời'), h('option', { value: '30' }, '30 ngày'), h('option', { value: '7' }, '7 ngày')), max = h('input', { type: 'number', value: 1, min: 1 }), code = h('input', { placeholder: 'Để trống thì tự sinh' }), note = h('input', { placeholder: 'Vd: tặng kênh Nigado' }), out = h('div')
+    const fmt = c => c.length === 12 ? c.replace(/(.{4})(?=.)/g, '$1-') : c
+    return [back('them'), h('h1', {}, 'Mã kích hoạt'), h('div', { class: 'nhom', style: 'padding:4px 16px 18px' }, h('label', {}, 'Loại', k), h('label', {}, 'Số mã', n), h('label', {}, 'Mỗi mã dùng được mấy người', max), h('label', {}, 'Mã tự đặt', h('small', {}, 'Chữ và số, vd PADMAP2027'), code), h('label', {}, 'Ghi chú', note),
+      h('div', { class: 'day' }, btn('Tạo mã', async () => { const life = k.value === 'life', r = await call('ma', { n: +n.value, plan: life ? 'life' : 'days', days: life ? 0 : +k.value, max: +max.value, code: code.value, note: note.value }); const t = r.codes.map(fmt).join('\n'); out.replaceChildren(h('div', { class: 'nhac', style: 'margin:14px 0 0' }, h('pre', {}, t), h('div', { class: 'day' }, btn('Chép', async () => { await navigator.clipboard.writeText(t); say('Đã chép') }, 'c n')))) }, 'c')), out),
+      list.length > 0 && [h('h2', {}, 'Đã tạo'), h('div', { class: 'nhom' }, list.map(g => h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, fmt(g.code)), h('div', { class: 't2' }, `${g.plan === 'life' ? 'Trọn đời' : g.days + ' ngày'}, đã dùng ${g.used}/${g.max}${g.note ? ', ' + g.note : ''}`)), g.off ? h('span', { class: 'nh' }, 'Đã tắt') : g.used < g.max && btn('Tắt', async () => { await call('ma', { off: g.code }); go() }, 'n'))))]]
+  },
+  async cai() {
+    const s = await call('cai-dat'), f = {}
+    const inp = (k, t, note, p = {}) => { const i = f[k] = h(p.area ? 'textarea' : 'input', { type: typeof s[k] === 'number' ? 'number' : 'text', inputmode: typeof s[k] === 'number' ? 'numeric' : null, rows: 3, ...p }); i.value = s[k]; return h('label', {}, t, note && h('small', {}, note), i) }
+    const chk = (k, t) => { const i = f[k] = h('input', { type: 'checkbox' }); i.checked = s[k]; return h('label', { class: 'hang' }, t, i) }
+    const saveB = keys => btn('Lưu', async () => { const o = {}; for (const k of keys) o[k] = f[k].type === 'checkbox' ? f[k].checked : typeof s[k] === 'number' ? Number(f[k].value) : f[k].value; await call('cai-dat', o); say('Đã lưu'); go() }, 'c')
+    const group = (t, keys, ...c) => [h('h2', {}, t), h('div', { class: 'nhom', style: 'padding:2px 16px 18px' }, c, h('div', { class: 'day' }, saveB(keys)))]
+    const banks = [['970422', 'MB Bank'], ['970436', 'Vietcombank'], ['970407', 'Techcombank'], ['970418', 'BIDV'], ['970415', 'VietinBank'], ['970405', 'Agribank'], ['970416', 'ACB'], ['970432', 'VPBank'], ['970423', 'TPBank'], ['970403', 'Sacombank'], ['970441', 'VIB'], ['970443', 'SHB'], ['970437', 'HDBank'], ['970448', 'OCB'], ['970426', 'MSB'], ['970431', 'Eximbank'], ['970440', 'SeABank'], ['970449', 'LPBank'], ['546034', 'Cake'], ['963388', 'Timo']]
+    f.bank_name = { value: s.bank_name }; const bk = f.bank_bin = h('select', {}, h('option', { value: '' }, 'Chọn ngân hàng'), banks.map(([b, n]) => h('option', { value: b }, n))); bk.value = s.bank_bin; bk.onchange = () => f.bank_name.value = banks.find(b => b[0] === bk.value)?.[1] || ''
+    return [back('them'), h('h1', {}, 'Cài đặt'),
+      group('Bán hàng', ['selling', 'trial_days', 'price_early', 'early_slots', 'price_life', 'moves', 'max_devices', 'week_on', 'price_week'], chk('selling', 'Bật bán hàng'), h('small', { class: 't2', style: 'white-space:normal' }, 'Tắt thì ai cũng dùng miễn phí.'), inp('trial_days', 'Số ngày dùng thử'), inp('price_early', 'Giá mở bán'), inp('early_slots', 'Số suất giá mở bán', 'Bán hết số này thì tự về giá chính thức'), inp('price_life', 'Giá chính thức'), inp('moves', 'Số lần chuyển máy trong 30 ngày'), inp('max_devices', 'Số máy đăng nhập cùng lúc', 'Vẫn chỉ một máy được chơi'), chk('week_on', 'Bán thêm gói 7 ngày'), inp('price_week', 'Giá gói 7 ngày')),
+      group('Nhận tiền', ['bank_bin', 'bank_name', 'bank_no', 'bank_owner', 'sepay_key'], h('label', {}, 'Ngân hàng', bk), inp('bank_no', 'Số tài khoản'), inp('bank_owner', 'Tên chủ tài khoản', 'Viết hoa, không dấu'), inp('sepay_key', 'Khóa SePay', `Có thì tiền về là tự mở khóa. Không có thì bạn bấm Đã nhận tiền. Địa chỉ webhook: ${location.origin}/sepay`, { type: 'password', autocomplete: 'off' })),
+      group('Gửi mail', ['gmail_user', 'gmail_pass', 'owner_email'], inp('gmail_user', 'Gmail dùng để gửi'), inp('gmail_pass', 'Mật khẩu ứng dụng', '16 chữ cái Google cấp, không phải mật khẩu Gmail', { type: 'password', autocomplete: 'off' }), inp('owner_email', 'Báo tin mới về')),
+      group('Thông báo cho mọi người', ['notice_title', 'notice_text'], inp('notice_title', 'Tiêu đề', 'Vd: eFootball vừa cập nhật, đợi bản mới. Để trống là tắt.'), inp('notice_text', 'Nội dung', null, { area: true })),
+      group('Nâng cao', ['min_build', 'testers', 'google_client_id'], inp('min_build', 'Bản cũ nhất còn dùng được', 'Số build. Máy cũ hơn sẽ được nhắc phải cập nhật. 0 là không bắt.'), inp('testers', 'Email dùng PadMap Test miễn phí', 'Cách nhau bằng dấu phẩy'), inp('google_client_id', 'Mã Google để đăng nhập một chạm', 'Chưa có thì khách đăng nhập bằng mã gửi về email'))]
+  },
+}
+const back = to => h('button', { class: 'quay', onclick: () => location.hash = to }, '‹ Quay lại')
+const QUICK = ['Mình nhận được rồi, đang xem lỗi này. Có kết quả mình nhắn bạn ngay nhé.', 'Bạn vào trận, bấm nút tay cầm nổi, chọn Đặt nút nhanh rồi chạm lần lượt vào từng nút là khớp.', 'Lỗi này đã sửa ở bản mới nhất. Bạn cập nhật rồi thử lại giúp mình nhé.']
+async function chat(id) {
+  const r = await call('tin/' + id), box = h('div'), ta = h('textarea', { rows: 1, placeholder: 'Trả lời khách', 'aria-label': 'Trả lời khách' })
+  const line = async x => { const e = h('div', { class: 'bb' + (x.mine ? '' : ' toi') }, x.text); if (x.image) { const i = h('img', { alt: 'Ảnh khách gửi' }); e.prepend(i); call('anh/' + x.image, null, true).then(b => i.src = URL.createObjectURL(b)).catch(() => i.replaceWith('[ảnh đã xóa]')) } if (x.info) e.append(h('details', {}, h('summary', {}, 'Thông tin máy'), h('pre', {}, x.info))); e.append(h('small', {}, ago(x.at) + (!x.mine && x.read ? ', khách đã xem' : ''))); return e }
+  box.append(...await Promise.all(r.messages.map(line)))
+  const d = r.device, a = r.account, who = a?.email || d?.model || 'Khách'
+  const send = btn('Gửi', async () => { const t = ta.value.trim(); if (!t) return; await call('tin/' + id, { text: t }); say('Khách sẽ thấy ngay trong app'); go() }, 'c')
+  setTimeout(() => scrollTo(0, document.body.scrollHeight), 30)
+  return [back('tin'), h('h1', { class: 'mail' }, who), h('div', { class: 'nhom' }, d && h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, `${d.model}, Android ${d.android}`), h('div', { class: 't2' }, `Bản ${d.build}${d.channel === 'test' ? ' (Test)' : ''}, dùng ${ago(d.seen)}` + (d.trial ? `, thử tới ${date(d.trial.end)}` : '')))), a && h('button', { class: 'dong', onclick: () => location.hash = 'khach/' + a.id }, h('div', {}, h('div', { class: 't1' }, a.email), h('div', { class: 't2' }, 'Xem khách này')), plan(a))),
+    h('div', { class: 'day' }, d && btn('Thêm 3 ngày thử', async () => { await call('may/' + d.id, { do: 'trial', days: 3 }); say('Đã thêm 3 ngày'); go() }, 'n'), btn(r.todo ? 'Đánh dấu xong' : 'Đánh dấu chờ', async () => { await call('tin/' + id, { todo: !r.todo }); await refresh(); go() }, 'n')), box,
+    h('div', { class: 'day' }, QUICK.map(q => h('button', { class: 'b n', style: 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', onclick: () => { ta.value = q; ta.focus() } }, q.slice(0, 34) + '…'))), h('div', { class: 'go' }, ta, send)]
+}
+async function guest(id) {
+  const a = await call('khach/' + id), act = async (b, q) => { if (q && !confirm(q)) return; await call('khach/' + id, b); say('Xong'); go() }
+  return [back('khach'), h('h1', { class: 'mail' }, a.email), h('div', { class: 'nhom' }, h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, a.full ? a.plan === 'life' ? 'Trọn đời' : 'Dùng tới ' + date(a.until) : 'Chưa mua'), h('div', { class: 't2' }, `Còn ${a.moves.left} lần chuyển máy trong 30 ngày`)), a.blocked ? h('span', { class: 'nh d' }, 'Đang khóa') : null),
+    a.devices.map(d => h('div', { class: 'dong wrap' }, h('div', {}, h('div', { class: 't1' }, d.model), h('div', { class: 't2' }, `Android ${d.android}, bản ${d.build}, ${ago(d.seen)}`)), d.id === a.active_device && h('span', { class: 'nh x' }, 'Máy đang chơi')))),
+    h('div', { class: 'day' }, a.thread > 0 && btn('Nhắn tin', async () => location.hash = 'tin/' + a.thread, 'c n'), a.plan !== 'life' && btn('Tặng trọn đời', () => act({ do: 'life' }, 'Mở trọn đời cho khách này?'), 'n'), a.plan !== 'life' && btn('Thêm 7 ngày', () => act({ do: 'days', days: 7 }), 'n'), btn('Trả lại lượt chuyển máy', () => act({ do: 'moves' }), 'n'), a.full && btn('Thu hồi bản quyền', () => act({ do: 'revoke' }, 'Khách sẽ không dùng được nữa. Chắc chưa?'), 'n d'), btn(a.blocked ? 'Mở khóa' : 'Khóa tài khoản', () => act({ do: 'block' }, a.blocked ? null : 'Khóa tài khoản này?'), 'n d')),
+    a.orders.length > 0 && [h('h2', {}, 'Đơn hàng'), h('div', { class: 'nhom' }, a.orders.map(o => h('div', { class: 'dong' }, h('div', {}, h('div', { class: 't1' }, vnd(o.amount)), h('div', { class: 't2' }, `${o.id}, ${date(o.created)}`)), h('span', { class: 'nh' }, { paid: 'Đã trả', pending: 'Chờ', short: 'Thiếu', cancelled: 'Hủy', refunded: 'Hoàn' }[o.status]))))],
+    h('h2', {}, 'Ghi chú riêng'), (() => { const t = h('textarea', { rows: 3 }); t.value = a.note || ''; return h('div', {}, t, h('div', { class: 'day' }, btn('Lưu ghi chú', () => act({ do: 'note', note: t.value }), 'n'))) })()]
+}
+async function go() {
+  if (!key) return login()
+  const my = ++view, [p, id] = (location.hash.slice(1) || 'tong').split('/'), f = PAGES[p] || PAGES.tong, tab = { ban: 'them', ma: 'them', cai: 'them' }[p] || p
+  try { const c = await f(id); if (my !== view) return; if (!sum) await refresh(); m.replaceChildren(...c.flat(9).filter(Boolean)); bar(tab); if (p !== 'tin' || !id) scrollTo(0, 0) } catch (e) { if (key && my === view) m.replaceChildren(h('p', {}, 'Chưa tải được. Kiểm tra mạng rồi thử lại.'), btn('Thử lại', async () => go(), 'c')) ; console.warn(e) }
+}
+const k = /[#&]k=([\w-]+)/.exec(location.hash); if (k) { key = k[1]; store.set('ma', key); history.replaceState(null, '', location.pathname) }
+addEventListener('hashchange', go); setInterval(async () => { if (key && !document.hidden) try { const a = JSON.stringify(sum && [sum.todo, sum.wait]); await refresh(); if (a !== JSON.stringify([sum.todo, sum.wait])) { bar((location.hash.slice(1) || 'tong').split('/')[0]); if (['tin', 'don', '', 'tong'].includes(location.hash.slice(1))) go() } } catch {} }, 30000); go()
+</script></body></html>

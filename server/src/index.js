@@ -76,7 +76,7 @@ async function api(env, ctx, req, url) {
     }
     case 'login/code': {
       const email = cleanMail(b.email); if (!canMail(s, env)) throw new Err(503, 'chua_co_mail', 'Chưa đăng nhập bằng email được. Nhắn cho PadMap nhé.')
-      await limit(env, 'ma:' + email, 5, 3600); await limit(env, 'mam:' + d.id, 8, 3600); await limit(env, 'maip:' + ipOf(req), 20, 3600)
+      await limit(env, 'ma:' + email, 5, 3600); await limit(env, 'mam:' + d.id, 8, 3600); await limit(env, 'maip:' + ipOf(req), 80, 3600)
       const code = rand(6, '0123456789')
       await run(env, 'INSERT INTO codes(email,code,exp,tries) VALUES(?1,?2,?3,0) ON CONFLICT(email) DO UPDATE SET code=?2,exp=?3,tries=0', email, await hmac(env.SALT, email + code), now() + 900)
       if (env.DEV === '1') await run(env, 'INSERT INTO settings(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2', 'dev:' + email, code)

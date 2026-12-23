@@ -13,7 +13,7 @@ const HEX = /^[0-9a-f]{64}$/
 /** App cài lần đầu hoặc cài lại: cùng một máy thì vẫn là máy cũ. */
 export async function register(env, b, ip) {
   if (!HEX.test(b.aid || '')) throw new Err(400, 'sai_dang', 'Thiếu mã máy.')
-  await limit(env, 'reg:' + ip, 40, 3600)
+  await limit(env, 'reg:' + ip, 300, 3600)
   const aid = await hmac(env.SALT, 'a:' + b.aid), key = rand(32), kh = await sha(key), t = now()
   const f = [clip(b.model, 60), clip(b.android, 12), b.build | 0, b.channel === 'test' ? 'test' : 'main', clip(b.cert, 64)]
   const d = await one(env, 'SELECT id FROM devices WHERE aid=?', aid)

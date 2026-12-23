@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PadMap: chơi game cảm ứng bằng tay cầm trên Android</title>
+<meta name="description" content="Bấm nút tay cầm, PadMap chạm đúng nút đó trên màn hình game. Có sẵn bộ phím cho eFootball và FC Mobile. Không root, không cần máy tính.">
+<meta name="theme-color" content="#ff7a1a">
+<meta property="og:title" content="PadMap: chơi game cảm ứng bằng tay cầm"><meta property="og:description" content="Bấm nút tay cầm, PadMap chạm đúng nút đó trên màn hình game."><meta property="og:type" content="website">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/f/bvp-vietnamese-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/kieu.css">
+<style>
+:root{--cam:#ff7a1a;--than:#1e120a;--co:#1a7a45;--dat:#a83c06;--khoi:#f4efeb;--mo:#6b5d54}
+body{background:#fff;color:var(--than)}
+a{color:var(--dat);text-underline-offset:3px}
+.in{max-width:1060px;margin:0 auto;padding:0 20px}
+h1,h2{font-weight:800;letter-spacing:-.025em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.35rem,9.6vw,4.3rem)}h2{font-size:clamp(1.65rem,6vw,2.5rem)}
+.san{background:var(--cam);overflow:hidden;padding-bottom:44px}
+.dau{display:flex;align-items:center;justify-content:space-between;padding:16px 0 22px;font-weight:800;font-size:1.2rem}
+.dau a{color:inherit;font-size:.95rem;font-weight:700}
+.san p{margin:14px 0 0;max-width:34ch;font-size:1.08rem;font-weight:600;line-height:1.45}
+.nut{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:0 30px;border-radius:99px;background:var(--than);color:#fff;font-weight:700;font-size:1.08rem;text-decoration:none;border:0;cursor:pointer}
+.nut:active{transform:scale(.98)}
+.kem{font-size:.95rem;font-weight:600;margin-top:12px}
+.lay{display:grid;gap:26px}
+.thu{position:relative;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.may{background:#120c08;border-radius:26px;padding:9px;margin:0 auto;width:100%}
+.may canvas{display:block;width:100%;aspect-ratio:2/1;border-radius:18px;background:var(--co)}
+.tay{position:relative;width:100%;margin:-14px auto 0;aspect-ratio:400/232;touch-action:none;cursor:pointer}
+.tay svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.noi{min-height:3.2em;margin:6px auto 0;text-align:center;font-weight:600;font-size:.98rem;line-height:1.45;max-width:36ch}
+.key{transition:fill .08s}.on .nen{fill:var(--than)}.on text{fill:#fff}
+section{padding:62px 0}
+.dan{max-width:60ch;margin:14px 0 0;color:var(--mo)}
+.ba{display:grid;gap:30px;margin-top:34px}
+.ba h3,.hoi summary,.cai h3{font-size:1.15rem;font-weight:700;margin:0;letter-spacing:-.01em}.ba p,.cai p{margin:6px 0 0;color:var(--mo)}
+.cai{counter-reset:b;list-style:none;margin:30px 0 0;padding:0;display:grid;gap:24px}
+.cai li{counter-increment:b;display:grid;grid-template-columns:44px 1fr;gap:14px}
+.cai li::before{content:counter(b);font-weight:800;font-size:2.1rem;line-height:1;color:var(--cam)}
+.hang{margin-top:30px;border-radius:22px;background:var(--khoi);padding:20px}
+.chon{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}
+.chon button{min-height:44px;padding:0 18px;border-radius:99px;border:0;background:#fff;font-weight:600;cursor:pointer}.chon button[aria-pressed=true]{background:var(--than);color:#fff}
+.gia{background:var(--co);color:#fff}.gia .so{font-weight:800;font-size:clamp(3.4rem,17vw,6.6rem);letter-spacing:-.045em;line-height:1;margin:20px 0 0;font-variant-numeric:tabular-nums}
+.gia s{opacity:.7;font-weight:600;font-size:1.2rem}.gia p{max-width:52ch;margin:14px 0 0}.gia .nut{background:#fff;color:var(--than);margin-top:26px}
+.hoi{margin-top:22px}.hoi details{border-top:1px solid #e6ddd6;padding:18px 0}.hoi details:last-child{border-bottom:1px solid #e6ddd6}
+.hoi summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:28px}.hoi summary::-webkit-details-marker{display:none}
+.hoi summary::after{content:"+";font-weight:600;color:var(--dat);font-size:1.4rem;line-height:1}.hoi details[open] summary::after{content:"–"}
+.hoi p{margin:10px 0 0;color:var(--mo);max-width:66ch}
+footer{background:var(--khoi);padding:34px 0 calc(34px + env(safe-area-inset-bottom));font-size:.95rem;color:var(--mo)}footer p{margin:0 0 8px;max-width:70ch}
+@media(min-width:860px){.lay{grid-template-columns:1fr 1.08fr;align-items:center;gap:52px}.san{padding-bottom:70px}.ba{grid-template-columns:1fr 1fr 1fr;gap:40px}.cai{grid-template-columns:1fr 1fr;gap:34px 48px}.haicot{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}section{padding:92px 0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="san"><div class="in">
+  <div class="dau"><span>PadMap</span><a href="#cai">Cách cài</a></div>
+  <div class="lay">
+    <div>
+      <h1>Bấm tay&nbsp;cầm, game cảm&nbsp;ứng nghe&nbsp;lời</h1>
+      <p id="mota">Game chỉ có nút trên màn hình? PadMap chạm giúp bạn, đúng nút, đúng hướng vuốt. Có sẵn bộ phím cho eFootball và FC Mobile.</p>
+      <div style="margin-top:24px"><a class="nut" id="tai" href="/tai">Tải PadMap cho Android</a></div>
+      <div class="kem" id="kem">Android 8 trở lên. Không root, không cần máy&nbsp;tính.</div>
+    </div>
+    <div class="thu" id="thu">
+      <div class="may"><canvas id="cv" width="960" height="480" role="img" aria-label="Sân bóng minh họa: bấm nút tay cầm thì hiện chỗ PadMap chạm lên màn hình"></canvas></div>
+      <div class="tay" id="tay">
+        <svg viewBox="0 0 400 232" aria-hidden="true">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fff6ef"/><stop offset="1" stop-color="#ffdcc2"/></linearGradient>
+          <radialGradient id="g2" cx=".4" cy=".35"><stop offset="0" stop-color="#5a5049"/><stop offset=".55" stop-color="#2a2420"/><stop offset="1" stop-color="#120e0b"/></radialGradient></defs>
+          <g id="rt" class="key"><rect class="nen" x="286" y="2" width="74" height="44" rx="18" fill="#ffd3b0"/><text x="323" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#7a2c04">RT</text></g>
+          <rect x="40" y="2" width="74" height="44" rx="18" fill="#ffd3b0"/>
+          <path d="M88 40C130 28 270 28 312 40C362 46 392 88 396 140C400 194 380 226 350 224C320 222 312 194 286 182L114 182C88 194 80 222 50 224C20 226 0 194 4 140C8 88 38 46 88 40Z" fill="#a83a06"/>
+          <path d="M88 26C130 14 270 14 312 26C362 32 392 74 396 126C400 180 380 212 350 210C320 208 312 180 286 168L114 168C88 180 80 208 50 210C20 212 0 180 4 126C8 74 38 32 88 26Z" fill="url(#g1)"/>
+          <circle cx="78" cy="98" r="38" fill="#e9ddd4"/><g id="can"><circle cx="78" cy="98" r="27" fill="url(#g2)"/><circle cx="78" cy="98" r="19" fill="none" stroke="#6b5f57" stroke-width="2.5"/></g>
+          <g id="mat"><circle cx="170" cy="84" r="21" fill="#17130f"/><circle cx="230" cy="84" r="21" fill="#17130f"/><g id="ngu"><circle cx="170" cy="84" r="12.5" fill="none" stroke="#ff8a2a" stroke-width="2.4"/><circle cx="230" cy="84" r="12.5" fill="none" stroke="#ff8a2a" stroke-width="2.4"/><circle cx="165" cy="78" r="4.4" fill="#fff"/><circle cx="225" cy="78" r="4.4" fill="#fff"/></g></g>
+          <ellipse cx="142" cy="112" rx="11" ry="6.5" fill="#ff9a5c" opacity=".38"/><ellipse cx="258" cy="112" rx="11" ry="6.5" fill="#ff9a5c" opacity=".38"/>
+          <path id="mieng" d="M189 112Q200 122 211 112" fill="none" stroke="#e8590c" stroke-width="4.6" stroke-linecap="round"/>
+          <g font-size="17" font-weight="800" text-anchor="middle">
+            <g id="ky" class="key"><circle class="nen" cx="322" cy="66" r="18" fill="#f1e6dd"/><text x="322" y="72" fill="#8a6a00">Y</text></g>
+            <g id="kx" class="key"><circle class="nen" cx="288" cy="100" r="18" fill="#f1e6dd"/><text x="288" y="106" fill="#1457b8">X</text></g>
+            <g id="kb" class="key"><circle class="nen" cx="356" cy="100" r="18" fill="#f1e6dd"/><text x="356" y="106" fill="#b3231a">B</text></g>
+            <g id="ka" class="key"><circle class="nen" cx="322" cy="134" r="18" fill="#f1e6dd"/><text x="322" y="140" fill="#17703c">A</text></g>
+          </g>
+        </svg>
+      </div>
+      <div class="noi" id="noi" aria-live="polite">Bấm thử nút trên tay cầm này. Đang nối tay cầm thật thì bấm luôn, trang này cũng nhận.</div>
+    </div>
+  </div>
+</div></header>
+
+<main>
+<section><div class="in">
+  <h2>Cầm tay&nbsp;cầm như chơi máy&nbsp;console</h2>
+  <div class="ba">
+    <div><h3>Đủ các kiểu đá, không chỉ chạm</h3><p>Cứa lòng, sút lốp, chuyền bổng, kỹ thuật đều là một tổ hợp nút. PadMap vuốt đúng hướng và đúng nhịp thay ngón tay bạn.</p></div>
+    <div><h3>Đặt nút bằng năm cái chạm</h3><p>Vào trận, PadMap hỏi nút nào thì bạn chạm vào nút đó. Xong là chơi, không phải ngồi kéo từng chấm.</p></div>
+    <div><h3>Game nào cũng tự làm được</h3><p>Có mẫu cho bắn súng, MOBA, nhập vai. Muốn khác thì gán lại từng nút, thêm turbo, macro, chuột ảo để bấm menu.</p></div>
+  </div>
+</div></section>
+
+<section id="cai" style="background:#fff;padding-top:0"><div class="in">
+  <h2>Cài khoảng ba&nbsp;phút, làm&nbsp;một&nbsp;lần</h2>
+  <ol class="cai">
+    <li><div><h3>Tải và cài</h3><p>Bấm nút tải, mở tệp vừa tải. Máy hỏi thì cho phép trình duyệt cài ứng dụng.</p></div></li>
+    <li><div><h3>Kích hoạt</h3><p>PadMap dẫn từng bước bật Gỡ lỗi không dây có sẵn trong Android. Không cần máy tính, không root.</p></div></li>
+    <li><div><h3>Nối tay cầm</h3><p>Bluetooth hoặc cắm dây. Bấm thử ngay trong app xem từng nút có sáng không.</p></div></li>
+    <li><div><h3>Vào trận</h3><p>Đặt nút cho khớp máy bạn rồi đá. Từ lần sau chỉ việc bấm Chơi.</p></div></li>
+  </ol>
+  <div class="hang"><h3 style="margin:0;font-size:1.1rem">Máy báo chặn cài đặt?</h3>
+    <div class="chon" id="hang" role="group" aria-label="Chọn hãng máy"></div><div id="cach" aria-live="polite"></div></div>
+</div></section>
+
+<section class="gia" id="gia"><div class="in" id="giabox">
+  <h2>Hiện đang dùng miễn phí</h2>
+  <p>PadMap đang trong giai đoạn thử. Bạn dùng đủ tính năng, đổi lại nhắn cho tụi mình biết chỗ nào chưa ổn.</p>
+  <a class="nut" href="/tai">Tải PadMap cho Android</a>
+</div></section>
+
+<section><div class="in haicot">
+  <h2>Hỏi thẳng, đáp thẳng</h2>
+  <div class="hoi">
+    <details open><summary>Có bị khóa tài khoản game không?</summary><p>Có thể. Nhiều nhà phát hành cấm phần mềm bên thứ ba, và PadMap không bảo đảm được phần đó. PadMap không sửa tệp game, không đụng tới máy chủ game, nhưng bạn nên thử bằng tài khoản phụ trước.</p></details>
+    <details><summary>Tay cầm của tôi dùng được không?</summary><p>Nối tay cầm vào điện thoại rồi bấm nút ngay trên trang này. Tay cầm ở đầu trang phản ứng theo thì máy bạn đã nhận nó.</p></details>
+    <details><summary>Hết dùng thử thì sao?</summary><p id="hoithu">Mọi bộ phím và cài đặt của bạn vẫn còn nguyên. Mua là dùng tiếp, không mua thì gỡ app, không mất gì.</p></details>
+    <details><summary>Đổi điện thoại thì mất bản quyền à?</summary><p id="hoimay">Không. Cài PadMap trên máy mới, đăng nhập bằng email đã mua là dùng tiếp. Mỗi tài khoản chơi trên một máy tại một thời điểm.</p></details>
+    <details><summary>Có hoàn tiền không?</summary><p>Có, trong 7 ngày nếu PadMap lỗi trên máy bạn mà tụi mình chưa sửa được. Tài khoản game bị khóa thì không thuộc diện hoàn tiền.</p></details>
+    <details><summary>Có bản cho iPhone không?</summary><p>Không. iPhone không cho ứng dụng chạm thay người dùng.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p>Cần giúp: nhắn ngay trong app, hoặc email <a href="mailto:padmap.hotro@gmail.com">padmap.hotro@gmail.com</a>. <a href="/dieu-khoan/">Điều khoản và quyền riêng tư</a>.</p>
+  <p>PadMap là ứng dụng độc lập, không thuộc Konami, EA, Garena hay hãng tay cầm nào. Tên game chỉ để cho biết tương thích.</p>
+</div></footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion:reduce)').matches
+  // ---------- Sân bóng và tay cầm bấm thử ----------
+  const cv = $('cv'), g = cv.getContext('2d'), W = 960, H = 480
+  const P = { stick: [120, 372], a: [690, 408], y: [724, 306], b: [838, 268], rt: [846, 392] }
+  const NAME = { a: 'A: chuyền', b: 'B: sút', x: 'X: vuốt lên ở nút Chuyền, ra chuyền bổng', y: 'Y: chọc khe', rt: 'RT: giữ để tăng tốc' }
+  let me = { x: 360, y: 230 }, mate = { x: 560, y: 150 }, ball = { x: 382, y: 244 }, fly = null, taps = [], stick = [0, 0], down = {}, goals = 0, cheer = 0, blink = 0, last = 0, awake = false
+  function touchAt(k, dx = 0, dy = 0) { taps.push({ x: P[k][0], y: P[k][1], dx, dy, t: 0 }) }
+  function press(k, on) {
+    if (!!down[k] === on) return; down[k] = on; $(k === 'rt' ? 'rt' : 'k' + k).classList.toggle('on', on); wake(); if (!on) return
+    $('noi').textContent = NAME[k]
+    if (k === 'a') { touchAt('a'); kick(mate, 340, () => { const t = me; me = mate; mate = t }) }
+    if (k === 'x') { touchAt('a', 0, -95); kick(mate, 620, () => { const t = me; me = mate; mate = t }, 90) }
+    if (k === 'y') { touchAt('y'); kick({ x: Math.min(760, me.x + 210), y: me.y + 40 }, 420, null) }
+    if (k === 'b') { touchAt('b'); kick({ x: 936, y: 176 + Math.random() * 60 }, 380, () => { goals++; cheer = 1; $('noi').textContent = goals > 1 ? 'Vào! ' + goals + ' bàn rồi.' : 'Vào! Trong game cũng bấm đúng một nút như vậy.' }) }
+  }
+  function kick(to, ms, end, lift = 0) { if (!fly) fly = { from: { ...ball }, to, ms, t: 0, end, lift } }
+  const man = (o, c, n) => { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(o.x, o.y + 27, 20, 7, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(o.x - 15, o.y - 14, 30, 34, 9); g.fill(); g.fillStyle = '#f0c9a4'; g.beginPath(); g.arc(o.x, o.y - 23, 11, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 17px BVP,sans-serif'; g.textAlign = 'center'; g.fillText(n, o.x, o.y + 9) }
+  function draw(dt) {
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#1a7a45' : '#1f864d'; g.fillRect(i * W / 8, 0, W / 8, H) }
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 4; g.strokeRect(-20, 26, 966, 428); g.beginPath(); g.arc(200, 240, 78, 0, 7); g.moveTo(200, 26); g.lineTo(200, 454); g.stroke(); g.strokeRect(770, 110, 176, 200); g.fillStyle = cheer > 0 ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.35)'; g.fillRect(934, 150, 26, 110)
+    man({ x: 640, y: 260 }, '#2856c9', '4'); man({ x: 740, y: 180 }, '#2856c9', '5'); man(mate, '#d9480a', '9'); man(me, '#d9480a', '10')
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(me.x, me.y - 44); g.lineTo(me.x - 8, me.y - 56); g.lineTo(me.x + 8, me.y - 56); g.fill()
+    let z = 0; if (fly) z = Math.sin(Math.min(1, fly.t / fly.ms) * Math.PI) * fly.lift
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(ball.x, ball.y + 9, 9, 4, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ball.x, ball.y - z, 9, 0, 7); g.fill()
+    // Nút của game
+    const btn = (k, t, r) => { const [x, y] = P[k]; g.fillStyle = 'rgba(255,255,255,.17)'; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = '600 17px BVP,sans-serif'; g.textAlign = 'center'; g.fillText(t, x, y + 6) }
+    btn('a', 'Chuyền', 44); btn('y', 'Chọc khe', 44); btn('b', 'Sút', 44); btn('rt', 'Chạy', 46); btn('stick', '', 62)
+    const s = [P.stick[0] + stick[0] * 38, P.stick[1] + stick[1] * 38]; g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(s[0], s[1], 27, 0, 7); g.fill()
+    // Chỗ PadMap đang chạm
+    const dot = (x, y, a, r = 26) => { g.globalAlpha = a; g.fillStyle = '#ff7a1a'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); g.globalAlpha = 1 }
+    if (Math.hypot(...stick) > .15) dot(s[0], s[1], .95, 22); if (down.rt) dot(...P.rt, .95)
+    taps = taps.filter(t => (t.t += dt) < 520); for (const t of taps) { const k = Math.min(1, t.t / 260), a = t.t > 300 ? 1 - (t.t - 300) / 220 : 1; if (t.dy) { g.globalAlpha = a * .7; g.strokeStyle = '#ffb27a'; g.lineWidth = 18; g.lineCap = 'round'; g.beginPath(); g.moveTo(t.x, t.y); g.lineTo(t.x + t.dx * k, t.y + t.dy * k); g.stroke(); g.globalAlpha = 1 } dot(t.x + t.dx * k, t.y + t.dy * k, a) }
+    if (cheer > 0) { g.fillStyle = '#fff'; g.font = '800 92px BVP,sans-serif'; g.textAlign = 'center'; g.globalAlpha = Math.min(1, cheer * 1.6); g.fillText('VÀO!', 450, 268); g.globalAlpha = 1 }
+  }
+  function step(dt) {
+    const sp = (down.rt ? .34 : .2) * dt, m = Math.hypot(...stick)
+    if (m > .15) { me.x = Math.max(30, Math.min(880, me.x + stick[0] * sp)); me.y = Math.max(60, Math.min(420, me.y + stick[1] * sp)) }
+    if (fly) { fly.t += dt; const k = Math.min(1, fly.t / fly.ms), e = 1 - (1 - k) ** 2; ball.x = fly.from.x + (fly.to.x - fly.from.x) * e; ball.y = fly.from.y + (fly.to.y - fly.from.y) * e; if (k === 1) { const f = fly.end, goal = fly.to.x > 900; fly = null; f?.(); if (goal) setTimeout(() => { me = { x: 360, y: 230 }; mate = { x: 560, y: 150 }; ball = { x: 382, y: 244 }; wake() }, 900); else if (!f) me = { x: ball.x - 24, y: ball.y - 12 } } }
+    else if (ball.x < 900) { ball.x += (me.x + 22 - ball.x) * .25; ball.y += (me.y + 16 - ball.y) * .25 }
+    if (cheer > 0) cheer -= dt / 1000
+    $('can').setAttribute('transform', `translate(${stick[0] * 11} ${stick[1] * 11})`); $('ngu').setAttribute('transform', `translate(${stick[0] * 5} ${stick[1] * 5})`)
+    $('mieng').setAttribute('d', cheer > 0 ? 'M187 110Q200 132 213 110' : 'M189 112Q200 122 211 112')
+  }
+  function loop(t) { const dt = Math.min(40, t - last || 16); last = t; pads(); step(dt); draw(dt); if (busy()) requestAnimationFrame(loop); else awake = false }
+  const busy = () => padOn || fly || taps.length || cheer > 0 || Math.hypot(...stick) > .01 || Object.values(down).some(Boolean) || Math.abs(ball.x - me.x - 22) > 1
+  function wake() { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(loop) } }
+  // Chạm trên hình
+  const tay = $('tay'), ptr = new Map(), at = e => { const r = tay.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 232] }
+  const KEYS = { y: [322, 66], x: [288, 100], b: [356, 100], a: [322, 134] }
+  tay.addEventListener('pointerdown', e => { const [x, y] = at(e); let k = null; if (x < 140) k = 'stick'; else if (y < 40 && x > 270) k = 'rt'; else if (x > 262) k = Object.entries(KEYS).sort((p, q) => Math.hypot(p[1][0] - x, p[1][1] - y) - Math.hypot(q[1][0] - x, q[1][1] - y))[0][0]; if (!k) return; e.preventDefault(); tay.setPointerCapture(e.pointerId); ptr.set(e.pointerId, k); k === 'stick' ? mv(x, y) : press(k, true) })
+  const mv = (x, y) => { let dx = (x - 78) / 36, dy = (y - 98) / 36; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m } stick = [dx, dy]; wake() }
+  tay.addEventListener('pointermove', e => { if (ptr.get(e.pointerId) === 'stick') mv(...at(e)) })
+  for (const n of ['pointerup', 'pointercancel']) tay.addEventListener(n, e => { const k = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (k === 'stick') { stick = [0, 0]; wake() } else if (k) press(k, false) })
+  // Bàn phím máy tính cũng bấm được
+  const KB = { a: 'a', b: 'b', x: 'x', y: 'y', r: 'rt' }; addEventListener('keydown', e => { if (!e.repeat && !e.ctrlKey && !e.metaKey && KB[e.key]) press(KB[e.key], true) }); addEventListener('keyup', e => KB[e.key] && press(KB[e.key], false))
+  // Tay cầm thật
+  let padOn = false
+  function pads() { if (!padOn) return; const p = [...navigator.getGamepads()].find(Boolean); if (!p) return; const b = i => p.buttons[i]?.pressed; press('a', !!b(0)); press('b', !!b(1)); press('x', !!b(2)); press('y', !!b(3)); press('rt', !!b(7)); const [x = 0, y = 0] = p.axes; if (!ptr.size) stick = Math.hypot(x, y) > .15 ? [x, y] : [0, 0] }
+  addEventListener('gamepadconnected', e => { padOn = true; $('noi').textContent = 'Máy bạn đã nhận ' + (e.gamepad.id.replace(/\(.*?\)/g, '').trim().slice(0, 40) || 'tay cầm') + '. Bấm thử đi.'; wake() })
+  addEventListener('gamepaddisconnected', () => { padOn = [...navigator.getGamepads()].some(Boolean) })
+  draw(16); document.fonts?.ready.then(() => draw(0))
+  if (!still) setTimeout(() => { if (!goals && !fly && !padOn) { press('a', true); setTimeout(() => { press('a', false); $('noi').textContent = 'Bấm thử nút trên tay cầm này. Đang nối tay cầm thật thì bấm luôn, trang này cũng nhận.' }, 420) } }, 1300)
+
+  // ---------- Hướng dẫn theo hãng ----------
+  const H_ = { Samsung: 'Bấm Cài đặt trong hộp cảnh báo, bật Cho phép từ nguồn này, quay lại bấm Cài đặt. Máy báo Trình tự động chặn thì vào Cài đặt › Bảo mật và quyền riêng tư › Trình tự động chặn, tắt đi, cài xong bật lại.', Xiaomi: 'Bấm Cài đặt, bật Cho phép từ nguồn này. Gặp màn đếm ngược 10 giây thì đợi hết rồi tích chọn chấp nhận rủi ro và bấm OK.', OPPO: 'Bấm Vẫn cài đặt. Máy đòi mật khẩu thì nhập mật khẩu mở khóa màn hình. realme và OnePlus làm giống vậy.', vivo: 'Ở màn cảnh báo, kéo xuống cuối, tích ô đã hiểu rủi ro rồi bấm Tiếp tục cài đặt.', 'Play Protect': 'Bấm Thông tin chi tiết, rồi bấm Vẫn cài đặt. Google hỏi có gửi ứng dụng để quét không, chọn gửi cũng được.' }
+  const hang = $('hang'), ua = navigator.userAgent; let cur = /SM-|Samsung/i.test(ua) ? 'Samsung' : /Redmi|Xiaomi|POCO|Mi /i.test(ua) ? 'Xiaomi' : /vivo/i.test(ua) ? 'vivo' : /OPPO|CPH|RMX|OnePlus/i.test(ua) ? 'OPPO' : 'Samsung'
+  const pick = n => { cur = n; $('cach').textContent = H_[n]; for (const b of hang.children) b.setAttribute('aria-pressed', b.textContent === n) }
+  for (const n of Object.keys(H_)) { const b = document.createElement('button'); b.textContent = n; b.type = 'button'; b.onclick = () => pick(n); hang.append(b) } pick(cur)
+
+  // ---------- Bản mới nhất và giá, lấy từ máy chủ ----------
+  const vnd = n => n.toLocaleString('vi-VN') + 'đ'
+  fetch('/api/thong-tin').then(r => r.json()).then(i => {
+    if (i.build) $('kem').textContent = `Bản ${i.build.name}${i.build.size ? ', ' + Math.round(i.build.size / 1e6) + ' MB' : ''}. Android 8 trở lên, không root.` + (i.selling ? ` Dùng thử ${i.trial_days} ngày, không cần tài khoản.` : '')
+    else for (const a of document.querySelectorAll('a[href="/tai"]')) { a.removeAttribute('href'); a.textContent = 'Sắp có bản tải'; a.style.opacity = .6 }
+    $('hoimay').textContent = `Không. Cài PadMap trên máy mới, đăng nhập bằng email đã mua là dùng tiếp. Mỗi tài khoản chơi trên một máy tại một thời điểm, chuyển sang máy khác được ${i.moves} lần trong 30 ngày.`
+    if (!i.selling || !i.price) return
+    const p = i.price, box = $('giabox'); box.replaceChildren()
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; e.textContent = x; box.append(e); return e }
+    el('h2', '', 'Mua một lần, dùng mãi'); el('div', 'so', vnd(p.life)); if (p.left) el('s', '', vnd(p.full))
+    el('p', '', p.left ? `Giá mở bán, còn ${p.left} suất. Hết suất thì về giá ${vnd(p.full)}.` : 'Không thuê bao, không quảng cáo.')
+    el('p', '', `Thử đủ tính năng ${i.trial_days} ngày trước đã. Ưng thì trả bằng chuyển khoản quét mã ngay trong app, tiền tới là mở khóa.`); el('a', 'nut', `Dùng thử ${i.trial_days} ngày`).href = '/tai'
+  }).catch(() => {})
+})()
+</script>
+</body></html>

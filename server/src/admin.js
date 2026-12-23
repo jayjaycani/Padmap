@@ -3,6 +3,7 @@ import { ABC, DAY, Err, now, vnDay, rand, clip, ipOf, limit, same } from './util
 import { all, one, run, account, addMessage, extendTrial, isFull, moves, trial } from './core.js'
 import { SECRET, missing, save } from './settings.js'
 import { grant, paid } from './pay.js'
+import { mailHtml, p, sendMail } from './mail.js'
 
 export async function guard(env, req) {
   const k = /^Bearer (.+)$/.exec(req.headers.get('authorization') || '')?.[1]
@@ -34,7 +35,12 @@ export async function admin(env, s, path, method, b, later) {
     const id = Number(x[1]), t = await one(env, 'SELECT * FROM threads WHERE id=?', id); if (!t) throw new Err(404, 'khong_co', 'Không thấy cuộc này.')
     if (method === 'POST') {
       const text = clip(b.text, 4000).trim()
-      if (text) await addMessage(env, t, { mine: false, text })
+      if (text) {
+        await addMessage(env, t, { mine: false, text })
+        // Khách đang không mở app thì gửi thêm một mail, để không phải đợi app tự hỏi
+        const a = await account(env, t.account_id), d = await one(env, 'SELECT seen FROM devices WHERE id=?', t.device_id)
+        if (a && (d?.seen || 0) < now() - 600) later(sendMail(env, s, { to: a.email, subject: 'PadMap trả lời bạn', text: text + '\n\nTrả lời tiếp: mở PadMap › Cài đặt › Nhắn cho PadMap.', html: mailHtml('PadMap trả lời bạn', p(text) + p('Muốn hỏi tiếp thì mở PadMap › Cài đặt › Nhắn cho PadMap.')) }).catch(() => {}))
+      }
       else await run(env, 'UPDATE threads SET todo=? WHERE id=?', b.todo ? 1 : 0, id)
     }
     const d = await one(env, 'SELECT id,model,android,build,channel,seen,account_id,aid,sn FROM devices WHERE id=?', t.device_id), a = await account(env, t.account_id)

@@ -115,7 +115,8 @@ test('nhắn tin: chưa đăng nhập, ảnh, chủ app trả lời, đăng nh�
   const { list } = await s.ql('tin', null, 'GET'); eq(list.length, 1); eq(list[0].todo, 1); eq((await s.ql('tin/' + list[0].id, null, 'GET')).messages.length, 3)
   await s.ql('tin/' + list[0].id, { text: 'Bạn dùng Đặt nút nhanh nhé' }); r = await a.api('ping', {}); eq(r.unread, 1)
   r = await a.api('messages', {}); eq(r.messages.length, 4); eq(r.messages[3].mine, 0); await a.api('messages', { read: true }); eq((await a.api('ping', {})).unread, 0)
-  await a.login('k@y.vn'); eq((await a.api('messages', {})).messages.length, 4); await b.api('send', { text: 'máy thứ hai hỏi' }); await b.login('k@y.vn'); eq((await b.api('messages', {})).messages.length, 5); eq((await s.ql('tin', null, 'GET')).list.length, 1)
+  await a.login('k@y.vn'); eq((await a.api('messages', {})).messages.length, 4);
+  await s.db.prepare('UPDATE devices SET seen=seen-3600').run(); await s.ql('tin/' + list[0].id, { text: 'Bản mới sửa rồi nhé' }); ok(await wait(() => s.box.mails.some(m => m.to === '<k@y.vn>' && m.subject === 'PadMap trả lời bạn' && m.text.includes('Bản mới sửa rồi nhé'))), 'khách không mở app thì có thêm mail'); await s.db.prepare("DELETE FROM messages WHERE text LIKE 'Bản mới%'").run(); await a.api('messages', { read: true }); await b.api('send', { text: 'máy thứ hai hỏi' }); await b.login('k@y.vn'); eq((await b.api('messages', {})).messages.length, 5); eq((await s.ql('tin', null, 'GET')).list.length, 1)
   await a.api('logout'); eq((await a.api('messages', {})).messages.length, 0, 'đăng xuất thì không còn thấy thư của tài khoản')
   for (let i = 0; i < 30; i++) r = await a.api('send', { text: 'spam' + i }); eq(r.status, 429)
 })
