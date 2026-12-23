@@ -55,12 +55,14 @@ class GuideActivity : Activity() {
             "• Liên tục: giữ nút thì chạm lặp lại 3 đến 20 lần mỗi giây.\n" +
             "• Bấm để giữ: bấm một lần là giữ, bấm lần nữa mới nhả. Hợp để ngắm, ngồi, chạy.\n" +
             "• Nhiều lần: bấm một lần mà chạm 2 đến 5 lần.\n" +
-            "• Lần lượt: mỗi lần bấm chạm sang chỗ kế tiếp, ví dụ đổi súng 1, 2, 3.\n\n" +
+            "• Lần lượt: mỗi lần bấm chạm sang chỗ kế tiếp, ví dụ đổi súng 1, 2, 3.\n" +
+            "• Vẽ đường vuốt: trong màn chỉnh, chạm chấm › Thêm hướng › Vẽ đường vuốt, rồi vẽ bằng ngón tay. PadMap vuốt lại đúng hình, đúng nhịp.\n\n" +
             "Macro: Gán nút › Thêm thao tác › Macro. Bấm Ghi, bấm tay cầm đúng như lúc chơi, rồi chọn nút kích hoạt. Chạy một lần, lặp khi giữ, hoặc bấm để chạy và dừng. Chạm từng bước để chỉnh thời gian giữ và nghỉ.\n" +
             "Vài game cấm bấm tự động khi đấu xếp hạng, bạn tự cân nhắc."),
         Part(R.drawable.ic_card, "Tên nút và bảng phím", "Xem nút nào làm gì, ngay trong game",
             "• Bấm nút tay cầm nổi › Hiện tên nút: ký hiệu nút hiện cạnh từng nút của game. Chỉnh độ đậm ở trang trò chơi › Hiển thị khi chơi.\n" +
-            "• Bảng phím: xem mọi nút của từng layout. Ở trang trò chơi › Bảng phím có nút Gửi ảnh để gửi bạn bè.\n" +
+            "• Trang trò chơi › Bảng phím: bấm nút thật (hoặc chạm nút trên hình) là thấy nó làm gì, còn trống thì gán luôn. Có nút Gửi ảnh để gửi bạn bè.\n" +
+            "• Trong game: nút tay cầm nổi › Bảng phím để xem nhanh.\n" +
             "• Đổi layout thì tên layout hiện một nhịp ở đầu màn hình, có thể bật thêm rung.\n" +
             "• Ký hiệu tự theo tay cầm: A B X Y, ✕ ○ □ △ hoặc kiểu Nintendo. Đổi ở Bấm thử tay cầm › Ký hiệu nút."),
         Part(R.drawable.ic_tile, "Bật nhanh", "Không cần mở app",

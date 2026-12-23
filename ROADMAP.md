@@ -14,7 +14,7 @@ Bản hiện tại: chỉnh riêng cho eFootball, tay cầm GameSir Nova 2 Lite,
    - Vuốt ngang / dọc / lên / xuống từ 1 điểm
    - Vuốt từ điểm A tới điểm B
    - Nhấn giữ theo nút
-4. **Dò nút tay cầm**: tự nhận mã nút/trục cho mọi loại tay cầm (Xbox, PS, 8BitDo…).
+4. **Dò nút tay cầm**: tự nhận mã nút/trục cho mọi loại tay cầm (Xbox, PS, 8BitDo…). ĐÃ LÀM ở build-74.
 5. **Màn Độ nhạy**: thanh kéo tên tiếng Việt thay cho JSON.
 6. **Nhiều bộ phím** (theo từng game), xuất/nhập để chia sẻ.
 7. **Nhúng phần kích hoạt Shizuku vào app** (vẫn cần bật Gỡ lỗi không dây; không root thì không bỏ được bước này).
@@ -35,7 +35,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 
 ## Gợi ý chờ người dùng duyệt
 - (22/12) Giao diện mới + giá + lộ trình: tài liệu https://claude.ai/artifact/VL2LL9FHeB4rTvUzCfN7Ku ; bản vẽ https://claude.ai/artifact/4tBC8g1p3Y4CsY2yudeguQ (nền tối, 1 màu nhấn cam, font Be Vietnam Pro, 3 tab Trang chủ / Bộ phím / Cài đặt, 1 nút nổi có menu + vùng kéo để ẩn, trang Pro: tuần 15.000đ, trọn đời 99.000đ / 49.000đ cho 100 người đầu). Giao diện đã làm ở build-73. Còn lại: giá + trang Pro.
-- Giao diện (xem app khác 22/12; G1, G4, G5 đã có, còn G2 kéo chấm vào thùng rác để xóa và G3 sơ đồ tay cầm): (G1) gộp 3 nút nổi (✎, 📷 Chụp bố cục, AI) thành 1 nút nổi, bấm mở menu: Sửa nút / Chụp bố cục / Đá AI / Tắt map (GameSir, Octopus đều 1 nút nổi trong game); (G2) màn chỉnh nổi: chạm 1 chấm → hiện ngay bảng chỉnh của chấm đó, kéo chấm vào thùng rác để xóa (GameSir); (G3) sơ đồ tay cầm: hình tay cầm, mỗi nút ghi đang làm gì, chạm vào nút để đổi (thay cho danh sách chữ); (G4) màn chính kiểu thư viện game: thẻ game to có ảnh + nút ▶ chạy thẳng (GameSir chạy game từ app); (G5) một theme tối thống nhất cho mọi màn (Mantis). Cần ảnh chụp các màn PadMap hiện tại để góp ý cụ thể.
+- Giao diện (xem app khác 22/12; G1, G3, G4, G5 đã có, còn G2 kéo chấm vào thùng rác để xóa): (G1) gộp 3 nút nổi (✎, 📷 Chụp bố cục, AI) thành 1 nút nổi, bấm mở menu: Sửa nút / Chụp bố cục / Đá AI / Tắt map (GameSir, Octopus đều 1 nút nổi trong game); (G2) màn chỉnh nổi: chạm 1 chấm → hiện ngay bảng chỉnh của chấm đó, kéo chấm vào thùng rác để xóa (GameSir); (G3) sơ đồ tay cầm: hình tay cầm, mỗi nút ghi đang làm gì, chạm vào nút để đổi (thay cho danh sách chữ); (G4) màn chính kiểu thư viện game: thẻ game to có ảnh + nút ▶ chạy thẳng (GameSir chạy game từ app); (G5) một theme tối thống nhất cho mọi màn (Mantis). Cần ảnh chụp các màn PadMap hiện tại để góp ý cụ thể.
 - (Gợi ý từ chat thị trường 22/12) Nếu sau này đưa lên Google Play: chính sách Play cấm app tự cập nhật ngoài cơ chế của Play → bản Play phải tắt Updater.kt (báo bản mới / tự tải APK).
 - MỤC TIÊU (20/12): máy nào (điện thoại, tablet) tải về là dùng được ngay, không phải chỉnh nhiều. Hướng đề xuất:
   (A) Đá AI nhận theo CHỮ (OCR, ML Kit Text Recognition chạy offline trong máy): tìm đúng chữ "Skip", "Next", "To Match", "Continue", "Enter", "OK", "Tap to Close", "Event - VS AI"… ở bất kỳ đâu → bấm vào chữ đó. Không phụ thuộc độ phân giải, tỉ lệ màn, theme sự kiện. Mẫu hình chỉ giữ cho thứ không có chữ (dấu tích, nút X, icon Match) và cho dò nhiều cỡ (0,7–1,4×). Giải luôn lỗi Skip bấm nhầm.
@@ -45,11 +45,22 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   Tablet chưa chạy được thì người dùng chia sẻ mã bộ phím cho nhau (đã có Xuất / Nhập).
   ĐÃ CÓ ảnh Button Configuration (S25 Ultra, eFootball chính, ảnh 1000044723 tab Attacking, 1000044725 chế độ kéo Cancel/Done): nút có chữ "Pass", "Through", "Shoot (Clear)" (2 dòng), "Dash"; joystick là vòng tròn xám không chữ (dưới trái); dưới có Back, ↺, ✥ (chỉnh). Vị trí trên ảnh 2576x1189: joystick (0.153,0.766) r≈0.08H; Through (0.791,0.600) r≈0.10H; Shoot (0.894,0.544); Pass (0.766,0.823); Dash (0.886,0.805) r≈0.115H. Tab Defending (Match-up / Tackle / Switch / Dash & Pressure) cùng vị trí với Attacking (đối chiếu ảnh trong trận) → chỉ cần chụp tab Attacking. Chụp ở màn thường (ảnh 1), không chụp khi đang ở chế độ kéo (chữ bị mờ). Ghép: OCR chữ → tâm nút = tâm vòng tròn xanh quanh chữ (dò viền tròn), bán kính → cỡ vòng & độ dài vuốt; joystick = vòng xám sáng lớn nhất nửa trái dưới.
   Cần (cũ): ảnh màn Button Configuration + ảnh trong trận lúc tấn công và phòng thủ (thấy rõ các nút) trên máy người dùng; nếu được thì ảnh từ máy bạn bè khác cỡ / tablet. App nặng thêm ~5–10 MB.
-- MACRO kiểu GameSir (người dùng muốn giống app GameSir): danh sách bước, mỗi bước = nút / tổ hợp bấm cùng lúc + GIỮ bao nhiêu ms + CHỜ bao nhiêu ms tới bước sau. Tạo: Bố trí nút → "+ Macro" → chọn nút kích hoạt (vd nút sau lưng / tổ hợp) → "Ghi": bấm thật trên tay cầm, PadMap ghi lúc nhấn/nhả từng nút → hiện danh sách "1. RB + A · giữ 120 ms · chờ 80 ms"; chạm bước để sửa số ms, xóa, chèn, kéo đổi thứ tự; "Phát thử". Có cả bước cần trái (hướng + giữ ms) để làm macro hành trình. Kiểu chạy: bấm 1 lần chạy 1 lượt / giữ để lặp / bấm lại để dừng. Khi chạy, mỗi nút trong macro đi qua bộ map hiện tại (đúng layout đang dùng). Tối đa ~64 bước, tối thiểu 16 ms. Nút sau lưng phải ra mã riêng (kiểm tra ở Bấm thử tay cầm; nếu không thì gán nút sau lưng thành L3/R3 hoặc nút ít dùng trong app GameSir).
 - Quy tắc sau trận cho eFootball: cần video màn hết trận → về màn sự kiện.
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **build-74 (23/12) BÙ CHỖ THUA APP KHÁC** (người dùng: "xem so với các app mình còn gì thua k tự làm cho từ bằng đến hơn"). Bảng so sánh đầy đủ: doc `claude/padmap-so-voi-doi-thu.md`.
+  · Giữ thẻ trò chơi ~0,5 giây là menu tự hiện, KHÔNG cần nhả tay (cả ở Trang chủ). Đang có menu mà kéo tiếp thì menu đóng, thẻ đi theo tay để đổi chỗ. Chuyển từ menu sang hộp hỏi xóa không còn nháy sáng.
+  · Nhận tay cầm mọi hãng: phần nền hỏi Android đang dùng bảng phím (.kl) nào cho tay cầm đó rồi dùng đúng mã. Tay lạ không có bảng thì đoán cò / cần phải theo khoảng giá trị. Ký hiệu nút theo hãng (Xbox, PlayStation, Nintendo). Bấm thử tay cầm có "Nút sáng sai chỗ?" để dạy lại từng nút, nhớ riêng từng tay cầm.
+  · Kiểu bấm: Thường / Liên tục (turbo 3–20 lần/giây) / Bấm để giữ / Nhiều lần / Lần lượt nhiều chỗ. Thêm "Vẽ đường vuốt" (vẽ bằng ngón tay trong màn chỉnh).
+  · Macro: Gán nút › Thêm thao tác › Macro. Ghi bằng tay cầm (nút, tổ hợp, cả hai cần), sửa từng bước (giữ, nghỉ, đổi nút, đổi thứ tự, xóa), chạy 1 lần / lặp khi giữ / bấm để chạy và dừng. Tối đa 64 bước.
+  · Tên nút hiện trên game (mặc định tắt; bật ở nút nổi), chỉnh độ đậm. Tên layout hiện một nhịp khi đổi. Có thể bật rung khi đổi layout.
+  · Bảng phím: hình tay cầm, bấm nút thật là thấy nó làm gì, còn trống thì gán luôn, gửi ảnh. Xem nhanh được trong game.
+  · Màn chỉnh: kính lúp khi kéo chấm, nút hoàn tác, bấm nút tay cầm là nhảy tới chấm của nút đó, D‑pad nhích từng chút.
+  · Độ nhạy: vùng chết cần phải riêng, độ sâu cò, camera ngang / dọc riêng.
+  · Ô bật nhanh ở thanh cài đặt nhanh, lối tắt từng game ra màn hình chính, pin tay cầm ở Trang chủ + nhắc pin yếu trong game (Android 12+), báo lỗi khi app văng, "Có gì mới".
+  · Đã thử thật trên máy ảo Android 15 với 5 kiểu tay cầm ảo (GameSir, PS4, Xbox, tay lạ kiểu XInput, Switch Pro): cùng bấm một bài, PadMap chạm cùng một chuỗi chỗ. CHƯA thử trên máy thật và tay cầm thật.
+  · Cần người dùng thử: (1) eFootball vẫn đá như cũ, (2) giữ thẻ, (3) turbo + macro trong trận, (4) tên nút trên game có làm chậm game không, (5) ai có tay PS / Xbox thì thử.
 - **build-73 (23/12) GIAO DIỆN MỚI** – làm lại toàn bộ sau khi người dùng chê khung chữ nhật quanh icon vuông (lỗi mình kéo khung theo bề ngang chữ):
   · Trang chủ: "sân khấu" ở đầu màn đổi màu theo trạng thái (đêm = chưa kích hoạt, bình minh = sẵn sàng, cam rực có vòng sóng = đang chạy). Tay cầm chớp mắt, mắt nhìn theo cần analog thật, buồn khi chưa nối tay cầm. Hai ô nhỏ (Đã kích hoạt / tên tay cầm) bấm được. Lỗi kích hoạt hiện ngay ở đó kèm nút "Mở Gỡ lỗi không dây" / "Chi tiết lỗi".
   · Thẻ game kiểu bìa: nền pha từ chính màu icon, icon vuông tràn viền, nút ▶ trắng. Giữ thẻ thì cả thẻ phủ xám đều rồi nhấc lên (sửa lỗi xám loang dở).

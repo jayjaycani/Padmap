@@ -1838,7 +1838,7 @@ class LayoutEditor(private val ctx: Context) {
         val (sw, sh) = realSize(); val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ACCENT; style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 5f).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val line = android.graphics.Path(); val got = ArrayList<FloatArray>(); var t0 = 0L
         val layer = object : FrameLayout(ctx) {
-            init { setWillNotDraw(false); setBackgroundColor(Color.argb(110, 0, 0, 0)) }
+            init { setWillNotDraw(false); setBackgroundColor(Color.argb(140, 0, 0, 0)) }
             override fun onDraw(c: Canvas) { super.onDraw(c); c.drawPath(line, pen) }
             override fun onTouchEvent(e: MotionEvent): Boolean {
                 when (e.actionMasked) {
@@ -1858,7 +1858,7 @@ class LayoutEditor(private val ctx: Context) {
                 invalidate(); return true
             }
         }
-        layer.addView(Ui.text(ctx, "Vẽ đường vuốt bằng ngón tay, nhấc tay là xong", 17f, Color.WHITE, true).apply { setShadowLayer(6f, 0f, 1f, Color.BLACK) },
+        layer.addView(Ui.text(ctx, "Vẽ đường vuốt bằng ngón tay, nhấc tay là xong", 16f, Ui.TEXT, true).apply { background = Ui.bg(Ui.CARD, 100f, null, ctx); setPadding(Ui.dp(ctx, 22f), Ui.dp(ctx, 13f), Ui.dp(ctx, 22f), Ui.dp(ctx, 13f)); includeFontPadding = false },
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 34f) })
         layer.addView(Ui.button(ctx, "Hủy") { hideModal() }, FrameLayout.LayoutParams(WRAP_CONTENT, Ui.dp(ctx, 44f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Ui.dp(ctx, 18f) })
         modal.removeAllViews(); modal.addView(layer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); modal.visibility = View.VISIBLE
