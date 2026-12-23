@@ -19,7 +19,7 @@ import org.json.JSONObject
  * Màn "Bố trí nút": liệt kê mọi thao tác, gán tổ hợp bằng cách bấm thật trên tay cầm,
  * thêm thao tác tự tạo (chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, nhấn giữ).
  */
-class BindingsActivity : Activity() {
+class BindingsActivity : Activity(), NeedsPad {
     private lateinit var cfg: JSONObject
     private lateinit var list: LinearLayout
 

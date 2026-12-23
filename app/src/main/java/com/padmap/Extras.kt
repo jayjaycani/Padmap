@@ -23,10 +23,24 @@ import android.widget.Toast
 import java.io.File
 import kotlin.concurrent.thread
 
-/** Ghi lại lỗi văng app để lần mở sau hỏi gửi báo lỗi. */
+/** Màn cần đọc thẳng tay cầm (gán nút, bấm thử, ghi macro): mở lên thì tạm dừng map, rời app thì map chạy tiếp. */
+interface NeedsPad
+
+/** Ghi lại lỗi văng app để lần mở sau hỏi gửi báo lỗi; tạm dừng / chạy tiếp map theo màn đang mở. */
 class PadApp : Application() {
+    private var started = 0
+
     override fun onCreate() {
         super.onCreate()
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: Activity) { started++; if (a is NeedsPad) Bridge.pauseForEdit(a) }
+            override fun onActivityStopped(a: Activity) { started = maxOf(0, started - 1); if (started == 0 && !a.isChangingConfigurations) Bridge.resumeAfterEdit(a) }
+            override fun onActivityCreated(a: Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {}
+        })
         val old = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             try {
@@ -136,7 +150,7 @@ object MapSwitch {
 
 /** Ô PadMap trên thanh cài đặt nhanh: chạm để bật / tắt map cho trò đang chọn. */
 class PadTile : TileService() {
-    override fun onStartListening() { super.onStartListening(); thread { if (Bridge.svc == null) SocketMapper.connect(this)?.let { Bridge.svc = it }; show() } }
+    override fun onStartListening() { super.onStartListening(); thread { if (Bridge.svc == null) SocketMapper.connect(this)?.let { Bridge.attach(it) }; show() } }
 
     private fun show(busy: Boolean = false) {
         val t = qsTile ?: return

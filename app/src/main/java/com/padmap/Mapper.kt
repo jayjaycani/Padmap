@@ -26,6 +26,8 @@ class Mapper(
     private val log: (String) -> Unit = {},
     /** Báo layout đang dùng cho app (nhãn nút trên game, tên layout khi đổi). */
     private val onLayout: (String, String) -> Unit = { _, _ -> },
+    /** App đang hiện trên cùng (gọi ngoài luồng này vì hơi chậm), "" nếu không biết. */
+    private val foreground: () -> String = { "" },
 ) {
     private val ranges = absInfo
     /** Cò có trục độ nhấn hoạt động (thì bỏ qua tín hiệu nút của cò đó). */
@@ -283,6 +285,32 @@ class Mapper(
         inj.up(pid); busyPids.remove(pid); return true
     }
 
+    // Có nút đang giữ khóa hoặc macro lặp mà người chơi thoát ra ngoài thì phải nhả, không để ngón ảo bấm lung tung ở màn hình chính
+    private var guardOn = false
+    private var guardApp = ""
+    private fun guard() { if (!guardOn) { guardOn = true; guardApp = ""; h.post(guardTick) } }
+    private val guardTick = object : Runnable {
+        override fun run() {
+            if (locked.isEmpty() && macros.isEmpty()) { guardOn = false; return }
+            val me = this
+            kotlin.concurrent.thread {
+                val app = try { foreground() } catch (_: Throwable) { "" }
+                h.post {
+                    if (!guardOn) return@post
+                    if (app.isNotEmpty() && app != "shade" && app != "com.android.systemui" && ' ' !in app) {
+                        if (guardApp.isEmpty()) guardApp = app
+                        else if (app != guardApp) {
+                            for (id in locked.keys.toList()) unlock(id)
+                            for (m in macros.values.toList()) m.finish()
+                            guardOn = false; log("► Rời game: nhả nút đang giữ, dừng macro"); return@post
+                        }
+                    }
+                    h.postDelayed(me, 1200)
+                }
+            }
+        }
+    }
+
     /** Bấm một lần là giữ, bấm lần nữa thì nhả. */
     private fun startToggle(button: String, b: Binding) {
         val a = b.action
@@ -292,6 +320,7 @@ class Mapper(
         locked[a.id] = a to pid
         if (moving(a)) for (i in 1..6) h.postDelayed({ if (locked[a.id]?.second == pid) inj.move(pid, a.at[0] + a.vec[0] * i / 6, a.at[1] + a.vec[1] * i / 6) }, a.timeMs.coerceAtMost(300) * i / 6)
         held[button] = Held(b, now(), {}, { unlock(a.id) })
+        guard()
         log("► GIỮ: ${a.id}")
     }
 
@@ -384,6 +413,7 @@ class Mapper(
         val m = Macro(a); macros[a.id] = m
         log("► MACRO: ${a.steps.size} bước")
         held[button] = Held(b, now(), { if (a.repeat == "hold") m.finish(); after(a) }, { m.finish() })
+        if (a.repeat == "toggle") guard()
         m.play()
     }
 
@@ -906,7 +936,7 @@ class Mapper(
 
     fun release() {
         h.removeCallbacksAndMessages(null)
-        acts.clear(); busyPids.clear(); pressed.clear(); held.clear(); locked.clear(); macros.clear(); emuStick.clear()
+        acts.clear(); busyPids.clear(); pressed.clear(); held.clear(); locked.clear(); macros.clear(); emuStick.clear(); guardOn = false
         joyState = 0; settleSince = 0; strongCount = 0; joyTicking = false; dashHeld = false; flicking = false; cursorTouch = false
         rDragging = false; rSince = 0L; h.removeCallbacks(rDragCheck)
         if (cornerCursor || mouseOn) onCursor(false, cx, cy)

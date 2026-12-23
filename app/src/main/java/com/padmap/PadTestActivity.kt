@@ -19,7 +19,7 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /** Bấm thử tay cầm: nút nào sáng nút đó, cần gạt nghiêng theo, báo nếu tay cầm đang sai chế độ. */
-class PadTestActivity : Activity() {
+class PadTestActivity : Activity(), NeedsPad {
     private lateinit var status: TextView
     private lateinit var hint: TextView
     private lateinit var bt: Button

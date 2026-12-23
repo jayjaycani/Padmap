@@ -47,7 +47,7 @@ object Macros {
 }
 
 /** Soạn macro: ghi trực tiếp bằng tay cầm hoặc thêm từng bước, chỉnh thời gian giữ và khoảng cách. */
-class MacroActivity : Activity() {
+class MacroActivity : Activity(), NeedsPad {
     private lateinit var cfg: JSONObject
     private lateinit var a: JSONObject
     private lateinit var body: LinearLayout

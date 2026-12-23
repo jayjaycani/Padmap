@@ -172,7 +172,7 @@ class MapperService() : IMapperService.Stub() {
             }, log = { log(it) }, onLayout = { id, name ->
                 val cb = callback
                 if (cb != null) try { cb.onLayout(id, name) } catch (_: Throwable) {}
-            })
+            }, foreground = { autoPlay.foreground() })
         } catch (e: Throwable) {
             stopInternal(); return "Lỗi khởi tạo: $e"
         }

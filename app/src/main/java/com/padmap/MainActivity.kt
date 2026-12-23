@@ -510,6 +510,8 @@ class MainActivity : Activity() {
             when {
                 r == null -> {
                     refresh(if (thenStart) null else "Đã kích hoạt.")
+                    // Phần nền vẫn đang map từ trước (app vừa bị hệ thống tắt): dựng lại nút nổi
+                    if (Bridge.running && OverlayService.instance == null && Settings.canDrawOverlays(this)) try { startForegroundService(Intent(this, OverlayService::class.java)) } catch (_: Throwable) {}
                     ui.post { if (thenStart) run() else if (aiAfter) { aiAfter = false; toggleAi() } else aiState() }
                 }
                 silent -> refresh(null)

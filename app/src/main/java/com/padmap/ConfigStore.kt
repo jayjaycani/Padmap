@@ -364,6 +364,12 @@ object Bridge {
         return try { s.start(ConfigStore.prepared(c)) } catch (e: Throwable) { "Lỗi: $e" }
     }
 
+    /** Nối lại với phần chạy nền: nó có thể vẫn đang map từ trước khi app bị hệ thống tắt. */
+    fun attach(s: SocketMapper) {
+        svc = s
+        try { if (s.status() != "stopped") { s.setCallback(OverlayService.callback); running = true } } catch (_: Throwable) {}
+    }
+
     /** Tạm dừng map để màn trong app đọc được tay cầm. Về trang trò chơi hoặc Trang chủ thì chạy tiếp. */
     fun pauseForEdit(c: Context) {
         val s = svc ?: return

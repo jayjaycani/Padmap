@@ -128,7 +128,7 @@ object KeyChart {
 }
 
 /** Màn Bảng phím: xem từng layout, gửi ảnh. */
-class KeyChartActivity : Activity() {
+class KeyChartActivity : Activity(), NeedsPad {
     private lateinit var body: LinearLayout
     private var layout: String? = null
     private lateinit var pad: PadView

@@ -463,6 +463,12 @@ class ShotsTest {
                 put("  chuỗi: " + l.filter { it.second != 2 }.joinToString(" ") { "%.2f%s(%.2f,%.2f)".format((it.first - base) / 1000f, if (it.second == 0 || it.second == 5) "↓" else "↑", it.third.first, it.third.second) })
                 Thread.sleep((t0 + 17_500 - System.currentTimeMillis()).coerceAtLeast(500))
             }
+            // Đang giữ khóa một nút mà thoát ra màn hình chính: phải tự nhả
+            ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/0_guard.json"); val g0 = System.currentTimeMillis(); Thread.sleep(3200)
+            Bridge.running = true; sv.start(ConfigStore.prepared(ctx)); touches.clear(); Thread.sleep((g0 + 9_500 - System.currentTimeMillis()).coerceAtLeast(500))
+            put("\nrời game khi đang giữ khóa: chạm ${touches.count { it.second == 0 }}, nhả ${touches.count { it.second == 1 }} (cần 1 và 0)")
+            ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(5000)
+            put("  ${if (sv.log.contains("Rời game")) "ĐẠT " else "HỎNG"} ra màn hình chính thì tự nhả"); sv.stop(); Bridge.running = false
             put("\nnhật ký:\n" + try { sv.log.takeLast(1200) } catch (e: Throwable) { "$e" })
         }
         try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
@@ -489,7 +495,14 @@ class ShotsTest {
 
     private fun byDescStart(t: String): View? = roots().asReversed().firstNotNullOfOrNull { r -> fun go(v: View): View? { if (v.isShown && v.contentDescription?.startsWith(t) == true) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }; go(r) }
 
-    private fun land() { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700) }
+    /** Xoay ngang; có lúc lệnh xoay của bộ thử không ăn thì dùng lệnh hệ thống, thử tới khi ngang thật. */
+    private fun land() {
+        fun wide(): Boolean { val p = android.graphics.Point(); @Suppress("DEPRECATION") (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(0).getRealSize(p); return p.x > p.y }
+        for (i in 0 until 4) {
+            ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700); if (wide()) return
+            ins.uiAutomation.executeShellCommand("cmd window user-rotation lock 1").close(); Thread.sleep(900); if (wide()) return
+        }
+    }
 
     /**
      * Chạy thật từ đầu tới cuối: app tự kích hoạt qua ADB của máy ảo (kể cả khi phần chạy nền cũ còn giữ cổng

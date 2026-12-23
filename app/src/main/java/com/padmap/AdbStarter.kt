@@ -185,7 +185,7 @@ object Starter {
     fun ensure(ctx: Context): String? {
         (Bridge.svc as? SocketMapper)?.let { if (it.alive) return null }
         if (Bridge.svc != null && Bridge.svc !is SocketMapper) return null // đang dùng Shizuku
-        SocketMapper.connect(ctx)?.let { Bridge.svc = it; return null }
+        SocketMapper.connect(ctx)?.let { Bridge.attach(it); return null }
         if (Build.VERSION.SDK_INT < 30) return "Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ."
         lastDiag = null
         val log = StringBuilder()
