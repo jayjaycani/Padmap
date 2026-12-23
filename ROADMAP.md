@@ -57,7 +57,9 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Hộp thoại nào cũng là tờ trượt từ dưới lên; chọn bố cục mẫu có hình thu nhỏ từng thể loại.
   · Màn chỉnh trên game: chữ trong chấm = nút tay cầm (A, RT, RB+A…), chọn chấm thì đầu mũi tên ghi nút của từng hướng. Menu nút nổi và nút AI tự nhích vào khi sát mép màn.
   · Phông Be Vietnam Pro, biểu tượng Phosphor, icon app cùng nét với linh vật trong app.
+  · Đi trong app bằng tay cầm: D‑pad di chuyển, A bấm, B quay lại, có viền rõ quanh chỗ đang chọn.
   · Sửa thêm: bấm Kích hoạt rồi thoát ngay bị văng app; màn ngang nút chính bị che; cỡ chữ máy to bị cắt chữ.
+  · LỖI NẶNG tìm ra khi chạy thử thật trên máy ảo: gỡ app cài lại (hoặc xóa dữ liệu) mà không khởi động lại máy thì kích hoạt luôn thất bại, vì phần chạy nền cũ còn chiếm cổng mà lệnh tắt nó sai tên. Đã sửa. Quan trọng cho lúc đổi khóa ký để bán (mọi người phải gỡ rồi cài lại).
   · Đã soi trên máy ảo: Android 15 và Android 9, sáng / tối, chữ to, máy nhỏ 360dp, tablet, màn ngang, tay cầm ảo tên GameSir. CHƯA thử trên máy thật.
   · Cách soi: đẩy lên nhánh `ui2` là CI tự mở máy ảo, chụp ~100 màn, đưa ảnh vào nhánh `ui-shots` (Android 15) và `ui-shots-28` (Android 9). Có cả bài chạy thật đầu cuối: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm (`real.txt`).
 - build-72 (23/12): màn chính kiểu Mantis: thanh 3 tab dưới đáy (Trang chủ / Trò chơi / Cài đặt), thanh trên gọn (logo + đổi nền + ?), thẻ trạng thái mới (tiêu đề Sẵn sàng / Đang chạy, 2 dòng chấm màu Kích hoạt + Tay cầm), hàng game chơi nhanh ở Trang chủ (chạm = chơi, giữ = thiết lập), thẻ "Mới dùng PadMap?". Cài đặt + Trợ giúp gộp thành danh sách phẳng có nhóm, thêm dòng Phiên bản. Nút Back ở tab khác về Trang chủ.

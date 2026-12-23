@@ -181,7 +181,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         }
         paintChip(actChip, s, actOk); paintChip(padChip, s, hasPad)
         cta.background = Ui.bg(s.ctaBg, 100f, null, context)
-        cta.foreground = Ui.ripple(context, 100f, onDark = s.ctaFg == Color.WHITE)
+        cta.foreground = Ui.ripple(context, 100f, onDark = s.ctaFg == Color.WHITE, ring = if (s.ctaFg == Color.WHITE) Color.WHITE else s.text)
         ctaText.setTextColor(s.ctaFg); ctaIcon.imageTintList = ColorStateList.valueOf(s.ctaFg); ctaSpin.indeterminateTintList = ColorStateList.valueOf(s.ctaFg)
     }
 

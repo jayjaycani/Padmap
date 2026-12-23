@@ -152,10 +152,10 @@ object Ui {
     }
 
     /** Hiệu ứng chạm mềm, bo góc. onDark = đặt trên tranh / nền đậm màu. */
-    fun ripple(c: Context, radius: Float = 0f, onDark: Boolean = !light): RippleDrawable =
+    fun ripple(c: Context, radius: Float = 0f, onDark: Boolean = !light, ring: Int = if (onDark) Color.WHITE else Color.rgb(29, 23, 20)): RippleDrawable =
         PadRipple(ColorStateList.valueOf(if (onDark) Color.argb(38, 255, 255, 255) else Color.argb(24, 40, 20, 10)),
             if (radius > 0f) bg(Color.WHITE, radius, null, c) else ColorDrawable(Color.WHITE),
-            dp(c, if (radius > 0f) radius else 14f).toFloat(), if (radius > 0f) 0f else dp(c, 4f).toFloat(), dp(c, 2.5f).toFloat(), if (onDark) Color.WHITE else Color.rgb(29, 23, 20))
+            dp(c, if (radius > 0f) radius else 14f).toFloat(), if (radius > 0f) 0f else dp(c, 4f).toFloat(), dp(c, 2.5f).toFloat(), ring)
 
     /** Hiệu ứng chạm, kèm viền rõ khi đang chọn bằng tay cầm (D‑pad để di chuyển, A để bấm, B để quay lại). */
     private class PadRipple(col: ColorStateList, mask: Drawable, private val rad: Float, private val gap: Float, private val w: Float, ring: Int) : RippleDrawable(col, null, mask) {
@@ -195,7 +195,7 @@ object Ui {
         typeface = font(c, 700); letterSpacing = 0f
         setTextColor(if (primary) ON_ACCENT else TEXT)
         background = bg(if (primary) ACCENT else CARD2, 100f, null, c)
-        foreground = ripple(c, 100f, onDark = !primary && !light)
+        foreground = ripple(c, 100f, onDark = !primary && !light, ring = TEXT)
         stateListAnimator = null; elevation = 0f
         minHeight = dp(c, 52f); minimumHeight = 0; minWidth = 0; minimumWidth = 0
         setPadding(dp(c, 18f), 0, dp(c, 18f), 0)
