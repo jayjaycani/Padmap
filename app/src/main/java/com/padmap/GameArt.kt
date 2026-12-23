@@ -62,7 +62,7 @@ object GameArt {
     }
 
     private fun make(c: Context, id: String, pkg: String?, name: String): Art {
-        val raw = try { raw(c, id, pkg) } catch (_: Throwable) { null } ?: return letter(c, name)
+        val raw = try { raw(c, id, pkg) } catch (_: Throwable) { null } ?: return letter(c, name, ConfigStore.templateId(c, id).takeIf { t -> Ready.LIST.any { it.template == t } })
         val cover = cover(raw)
         return Art(square(raw, cover), cover)
     }
@@ -161,9 +161,9 @@ object GameArt {
     private val pairs = listOf(0xFF7A2BE0 to 0xFF2F6BFF, 0xFF0E7C5A to 0xFF36C98B, 0xFFB3361E to 0xFFFF9A3A, 0xFF1C4FB8 to 0xFF35C4E8,
         0xFFA62A63 to 0xFFFF7F9E, 0xFF5A4BC9 to 0xFFC08BFF, 0xFF7A6A12 to 0xFFE8B931)
 
-    /** Trò chưa gắn game: chữ cái đầu trên nền hai màu cố định theo tên. */
-    private fun letter(c: Context, name: String): Art {
-        val (c1, c2) = pairs[Math.floorMod(name.hashCode(), pairs.size)]
+    /** Trò chưa gắn game: chữ cái đầu trên nền hai màu cố định theo tên. Bộ phím dựng sẵn [ready] thì mang màu của mẫu đó và hình quả bóng. */
+    private fun letter(c: Context, name: String, ready: String? = null): Art {
+        val (c1, c2) = Templates.COLORS[ready]?.let { it.first.toLong() to it.second.toLong() } ?: pairs[Math.floorMod(name.hashCode(), pairs.size)]
         val base = Bitmap.createBitmap(N, N, Bitmap.Config.ARGB_8888); val cv = Canvas(base); val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = LinearGradient(0f, 0f, N.toFloat(), N.toFloat(), c1.toInt(), c2.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, N.toFloat(), N.toFloat(), p); p.shader = null
@@ -171,6 +171,7 @@ object GameArt {
         // Icon đảo chiều màu để tách khỏi nền cùng tông
         p.shader = LinearGradient(0f, 0f, N.toFloat(), N.toFloat(), c2.toInt(), c1.toInt(), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, N.toFloat(), N.toFloat(), p); p.shader = null
+        if (ready != null) { c.getDrawable(R.drawable.ic_ball)!!.mutate().apply { val m = (N * .23f).toInt(); setBounds(m, m, N - m, N - m); setTint(Color.WHITE) }.draw(cv); return Art(base, cov) }
         p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = Ui.font(c, 800); p.textSize = N * .5f
         cv.drawText(name.trim().take(1).uppercase().ifEmpty { "?" }, N / 2f, N / 2f - (p.ascent() + p.descent()) / 2 - N * .01f, p)
         return Art(base, cov)

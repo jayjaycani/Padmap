@@ -162,7 +162,7 @@ class LayoutEditor(private val ctx: Context) {
         val cardW = Ui.dp(ctx, 230f)
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.bg(Ui.CARD, 24f, null, ctx); elevation = Ui.dp(ctx, 10f).toFloat()
+            background = Ui.bg(Ui.CARD, 24f, null, ctx) // không đổ bóng: khung cuộn cắt mất bóng, chỉ còn vệt tối ở bốn góc
             clipToOutline = true
             val p = Ui.dp(ctx, 6f); setPadding(0, p, 0, p); isClickable = true
         }
@@ -195,10 +195,10 @@ class LayoutEditor(private val ctx: Context) {
         }
         tile(R.drawable.ic_card, "Bảng phím", false) { showChart(now) }
         card.addView(quick)
-        card.addView(item(R.drawable.ic_move, "Sửa vị trí nút") { openEditor() })
         val efb = ConfigStore.isEfootball(ctx) || ConfigStore.activeGame(ctx).name.startsWith("eFootball") // cả bản sao "eFootball 2"
         // eFootball thì chụp ảnh màn cài nút là tự đặt; game khác thì chỉ tay vào từng nút
-        if (!efb) card.addView(item(R.drawable.ic_touch, "Đặt nút nhanh") { openQuick() })
+        if (!efb) card.addView(item(R.drawable.ic_target, "Đặt nút nhanh") { openQuick() })
+        card.addView(item(R.drawable.ic_move, "Sửa vị trí nút") { openEditor() })
         if (efb) card.addView(item(R.drawable.ic_camera, "Chụp bố cục") { onCapture?.invoke() ?: toast("Mở từ trang trò chơi › Tự đặt nút") })
         card.addView(item(if (aiOn) R.drawable.ic_stop else if (efb) R.drawable.ic_ball else R.drawable.ic_touch,
             (if (aiOn) "Dừng " else "Bật ") + if (efb) "Đá AI" else "tự bấm") {
@@ -815,7 +815,7 @@ class LayoutEditor(private val ctx: Context) {
 
     /** Từ trang trò chơi: hiện nút nổi, vào trận rồi bấm. */
     fun armQuick() {
-        armChip(R.drawable.ic_touch, "Đặt nút nhanh") { openQuick() }
+        armChip(R.drawable.ic_target, "Đặt nút nhanh") { openQuick() }
         toast("Vào trận rồi bấm \"Đặt nút nhanh\". Không dùng nữa: bấm ✕.")
     }
 

@@ -71,7 +71,7 @@ object News {
     private const val ID = 3
     private val LINES = listOf(
         Triple(R.drawable.ic_ball, "FC Mobile có sẵn bộ phím", "Máy cài FC Mobile là trò tự hiện, đủ cứa lòng, sút lốp, giả sút, kỹ thuật."),
-        Triple(R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, PadMap hỏi nút nào thì chạm vào nút đó. Khỏi phải kéo."),
+        Triple(R.drawable.ic_target, "Đặt nút nhanh", "Vào trận, PadMap hỏi nút nào thì chạm vào nút đó. Khỏi phải kéo."),
         Triple(R.drawable.ic_chat, "Trả lời ngay trong app", "Gửi góp ý xong, câu trả lời hiện thẳng trên máy bạn."),
         Triple(R.drawable.ic_macro, "Macro và turbo", "Bấm một nút ra cả chuỗi, ghi thẳng bằng tay cầm. Giữ nút là chạm liên tục."),
         Triple(R.drawable.ic_pad, "Nhận mọi loại tay cầm", "PlayStation, Xbox, Nintendo, 8BitDo… đúng nút, đúng ký hiệu."),

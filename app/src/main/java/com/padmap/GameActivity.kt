@@ -152,7 +152,7 @@ class GameActivity : Activity() {
         val card = Ui.card(this).apply { tag = "c:setup" }
         val cfg = ConfigStore.load(this)
         if (efb) card.addView(Ui.row(this, R.drawable.ic_camera, "Tự đặt nút từ ảnh game", "Mở màn chỉnh nút của game rồi bấm chụp. Dễ nhất khi đổi máy") { startCapture() }.apply { tag = "c:capture" })
-        else card.addView(Ui.row(this, R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, chạm vào từng nút của game",
+        else card.addView(Ui.row(this, R.drawable.ic_target, "Đặt nút nhanh", "Vào trận, chạm vào từng nút của game",
             value = if (QuickPlace.steps(cfg, null).isNotEmpty() && !QuickPlace.done(this)) "Chưa đặt" else null, chevron = true) { startQuick() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
         card.addView(Ui.row(this, R.drawable.ic_card, "Bảng phím", "Nút nào làm gì, gửi ảnh cho bạn bè") { startActivity(Intent(this, KeyChartActivity::class.java)) })

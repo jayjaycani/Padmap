@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.view.Gravity
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import org.json.JSONArray
@@ -233,8 +232,7 @@ class ThreadActivity : Activity() {
         val gap = Ui.dp(context, 44f)
         if (m.mine) setPadding(gap, 0, 0, 0) else {
             setPadding(0, 0, Ui.dp(context, 20f), 0)
-            addView(FrameLayout(context).apply { background = Ui.bg(Ui.ACCENT_SOFT, 18f, null, context); addView(ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.HAPPY, withBg = false)) }, FrameLayout.LayoutParams(Ui.dp(context, 28f), Ui.dp(context, 28f), Gravity.CENTER)) },
-                LinearLayout.LayoutParams(Ui.dp(context, 36f), Ui.dp(context, 36f)).apply { marginEnd = Ui.dp(context, 10f) })
+            addView(ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.HAPPY)) }, LinearLayout.LayoutParams(Ui.dp(context, 36f), Ui.dp(context, 36f)).apply { marginEnd = Ui.dp(context, 10f) })
         }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; background = Ui.bg(if (m.mine) Ui.ACCENT_SOFT else Ui.CARD, 22f, null, context)

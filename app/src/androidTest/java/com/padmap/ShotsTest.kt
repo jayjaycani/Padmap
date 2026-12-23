@@ -608,7 +608,7 @@ class ShotsTest {
         home("h02_warn", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 2200) }
         home("h03_hub_nogame", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 1500); tap("Tôi hiểu"); tapExact("Vẫn thêm", 5000) }
         val g = ConfigStore.games(ctx).firstOrNull { it.name == "FC Mobile" }
-        check(g != null && ConfigStore.games(ctx).indexOf(g) == 1 && GameApps.pkgOf(ctx, g.id) == null, "thêm khi máy chưa cài game: ${ConfigStore.games(ctx).map { it.name }}")
+        check(g != null && ConfigStore.games(ctx)[1].id == g.id && GameApps.pkgOf(ctx, g.id) == null, "thêm khi máy chưa cài game: ${ConfigStore.games(ctx).map { it.name }}")
         check(Ready.missing(ctx).isEmpty(), "đã có rồi thì không mời thêm nữa"); check(Ready.sync(ctx).isEmpty(), "máy không có FC Mobile thì không tự thêm")
         // Máy có game: app khác đóng vai FC Mobile. Cài sau khi đã thêm thì gắn vào trò cũ, không đẻ thêm trò
         val fake = listOf(Ready.Preset("fcmobile", "FC Mobile", listOf(pk[3] to "FC Mobile")))
@@ -619,6 +619,8 @@ class ShotsTest {
         val f = ConfigStore.games(ctx)[1]; ConfigStore.setActive(ctx, "efootball"); art(f.id, 0xFF0A2A3C.toInt(), 0xFF38E8B0.toInt(), 0xFF1257C9.toInt())
         shot("h03_automap", GameActivity::class.java, f.id) { scroll(it, 700); tap("Tự bật khi mở game", 1500); check(shown("có chống gian lận") && !AutoMap.isOn(ctx, f.id), "bật Tự bật cũng hỏi trước") }
         home("h04_home"); theme(1); home("h04_home_light"); theme(0); home("h05_games", 1)
+        home("h03_games_nogame", 1) { val n = Ready.add(ctx, Ready.Preset("fcmobile", "FC Mobile", emptyList()), null); ins.runOnMainSync { it.recreate() }; Thread.sleep(1800); save("h03_games_nogame2"); ConfigStore.deleteGame(ctx, n.id) }
+        ConfigStore.setActive(ctx, "efootball")
         home("h06_gate", 1) { startPlay(it, f.id); check(shown("có chống gian lận"), "bấm Chơi lần đầu thì hỏi trước"); check(!Bridge.running && ConfigStore.activeId(ctx) == "efootball", "chưa đồng ý thì chưa chạy") }
         shot("h07_hub", GameActivity::class.java, f.id); shot("h07_hub_end", GameActivity::class.java, f.id) { scroll(it, 5000) }
         ConfigStore.setActive(ctx, f.id)
