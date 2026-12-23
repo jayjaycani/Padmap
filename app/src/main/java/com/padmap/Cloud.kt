@@ -175,8 +175,8 @@ object Cloud {
         val wall = System.currentTimeMillis() / 1000; val now = j.optLong("now", wall)
         sp(c).edit().apply {
             if (t != null) putString("ve", t)
-            // Hết dùng thử: giữ vé cũ cho trận đang đá (phần chạy nền còn nhận thêm vài giờ). Lượt chơi sau vẫn phải mở khóa vì vé đã quá hạn
-            else if (!(s.plan == "over" && Ve.read(ticket(c))?.plan == "trial")) remove("ve")
+            // Hết hạn tự nhiên: giữ vé cũ cho trận đang đá (phần chạy nền còn nhận thêm vài giờ). Lượt chơi sau vẫn phải mở khóa. Bị thu hồi thì bỏ ngay
+            else if (!(s.plan == "over" && Ve.read(ticket(c))?.let { it.plan == "trial" || it.exp <= now } == true)) remove("ve")
             putString("state", j.toString()); putLong("srv", now); putLong("off", now - wall); putLong("ela", SystemClock.elapsedRealtime()); putInt("boot", boot(c))
         }.commit()
         cur = s; fire(); return s

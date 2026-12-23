@@ -69,6 +69,8 @@ sh('input keyevent 4'); time.sleep(1); sh(f'am force-stop {PKG}'); sh(f'am start
 if ok:
     tap('Cập nhật', exact=True); t0 = time.time()
     while ver() == v1 and time.time() - t0 < 90: time.sleep(1)
-    check(ver() == 302, f'tự tải, tự cài: {v1} thành {ver()} sau {time.time() - t0:.0f} giây'); ok = wait('Đã kích hoạt', 60) is not None; shot('e9_after'); check(ok, 'cài xong tự mở lại và tự kích hoạt lại'); check(look('Có bản mới') is None, 'hết báo bản mới')
+    check(ver() == 302, f'tự tải, tự cài: {v1} thành {ver()} sau {time.time() - t0:.0f} giây'); wait('PadMap', 20); shot('e9_reopen')
+    if wait('Allow wireless debugging', 12): tap('Allow', exact=True)  # máy ảo hỏi vì chưa từng bật ở mạng này, máy thật đã cho phép từ lần ghép nối
+    ok = wait('Đã kích hoạt', 60) is not None; shot('e9_after'); check(ok, 'cài xong tự mở lại và tự kích hoạt lại'); check(look('Có bản mới') is None, 'hết báo bản mới')
     print(sh('ps -ef | grep padmap_server | grep -v grep').strip()[:200]); print(sh('tail -n 3 /data/local/tmp/padmap.log').strip())
 sh('settings put global animator_duration_scale 1')

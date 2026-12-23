@@ -96,7 +96,9 @@ object Gate {
             MapSwitch.off()
             tell(c, "PadMap đã dừng ở máy này", if (s.plan == "blocked") "Tài khoản đang bị khóa." else "Tài khoản vừa chuyển sang chơi ở ${other(s)}.", MainActivity::class.java)
         }
-        if (s.plan == "over" && Bridge.running) once(c, "overTold", s.end) { tell(c, "Hết dùng thử", "Trận này cứ đá nốt. Mở khóa để chơi tiếp từ trận sau.", BuyActivity::class.java) }
+        // Quá giờ đá nốt mà vẫn chưa tắt (để chạy qua ngày để khỏi mua): dừng
+        if (s.plan == "over" && s.end > 0 && Cloud.now(c) - s.end > Ve.SLACK && Bridge.running) { MapSwitch.off(); tell(c, "Hết dùng thử", "Mở khóa để chơi tiếp. Bộ phím và cài đặt vẫn còn nguyên.", BuyActivity::class.java) }
+        else if (s.plan == "over" && Bridge.running) once(c, "overTold", s.end) { tell(c, "Hết dùng thử", "Trận này cứ đá nốt. Mở khóa để chơi tiếp từ trận sau.", BuyActivity::class.java) }
         if (s.plan == "trial" && s.end - Cloud.now(c) in 0..86_400 && Bridge.running) once(c, "lastDayTold", s.end) { tell(c, "Còn chưa đầy một ngày dùng thử", "Mở khóa bây giờ thì chơi liền mạch, không bị ngắt.", BuyActivity::class.java) }
         if (s.unread > 0) Chat.notify(c, s)
     }

@@ -662,6 +662,9 @@ class MainActivity : Activity() {
         thread { Shortcuts.update(this) }
         Updater.check(this) { showUpdate() }
         showUpdate()
+        // Vừa tự cập nhật xong (app được cài đè rồi mở lại)
+        val from = prefs.getInt("updFrom", 0)
+        if (from != 0) { prefs.edit().remove("updFrom").apply(); if (from < BuildConfig.VERSION_CODE) Toast.makeText(this, "Đã cập nhật lên bản ${BuildConfig.VERSION_NAME}", Toast.LENGTH_LONG).show() }
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(padWatch, ui)
         aiState()
         refresh(null)
