@@ -544,7 +544,10 @@ class ShotsTest {
         // Tự bật khi mở game, thoát thì tắt
         try { Bridge.svc?.stop() } catch (_: Throwable) {}; Bridge.running = false; AutoMap.activeId = null
         val home = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
-        ins.uiAutomation.performGlobalAction(home); Thread.sleep(2500); AutoMap.set(ctx, "efootball", true); Thread.sleep(2500)
+        val h0 = System.currentTimeMillis(); ins.uiAutomation.performGlobalAction(home); val seen = ArrayList<String>()
+        while (System.currentTimeMillis() - h0 < 12_000) { val f = fg().orEmpty(); if (seen.lastOrNull()?.endsWith(f) != true) seen.add("${System.currentTimeMillis() - h0}ms $f"); Thread.sleep(300) }
+        put("sau khi bấm Home, app trên cùng lần lượt: $seen")
+        AutoMap.set(ctx, "efootball", true); Thread.sleep(2500)
         put("tự bật, chưa mở game: đang mở=${fg()} map=${Bridge.running}")
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(7000)
         put("tự bật, đã mở game: đang mở=${fg()} map=${Bridge.running}"); save("a6_automap")
