@@ -45,15 +45,8 @@ adb shell settings put system font_scale 1.3; sleep 3; run d_sizes font; adb she
 adb shell wm size 720x1280; adb shell wm density 320; sleep 6; run d_sizes small
 adb shell wm size 1600x2560; adb shell wm density 320; sleep 6; run d_sizes tab
 adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
-# Chạy thật: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
-adb shell "pkill -f 'commands.[u]input'"; sleep 2
-if want e_real; then
-adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
-timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
-run e_real x 200
-timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
-fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
+# Màn mới + động cơ chạy trước: sau e_real máy ảo không chịu xoay ngang nữa
 run f_new x 400
 # Động cơ với tay cầm nhiều hãng: từng tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
 if want g_engine; then
@@ -63,6 +56,15 @@ adb shell cat /system/usr/keylayout/Generic.kl > shots/kl_generic.txt
 adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
 run g_engine x 300
 fi
+# Chạy thật: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
+adb shell "pkill -f 'commands.[u]input'"; sleep 2
+if want e_real; then
+adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
+timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
+run e_real x 200
+timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
+fi
+timeout 20 adb shell "pkill -f 'commands.[u]input'"
 fi
 pull
 timeout 60 adb logcat -d -b crash > shots/crash.txt
