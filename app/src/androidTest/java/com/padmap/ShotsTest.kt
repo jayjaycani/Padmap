@@ -503,6 +503,9 @@ class ShotsTest {
     private fun cmd(s: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(s)).use { it.readBytes().toString(Charsets.UTF_8) }
     private fun wide(): Boolean { val p = android.graphics.Point(); @Suppress("DEPRECATION") (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(0).getRealSize(p); return p.x > p.y }
 
+    /** Ép cỡ màn nằm ngang, dùng khi máy ảo tự trả chiều xoay về dọc (DisplayRotationReversionController sau khi qua màn hình chính). */
+    private fun forceWide() { cmd("cmd window user-rotation lock 0"); cmd("wm size 2340x1080"); Thread.sleep(3000) }
+
     /** Xoay ngang. Máy ảo có lúc kẹt màn dọc (sau khi đổi cỡ màn): khi đó ép luôn cỡ màn nằm ngang, shots.sh trả lại sau mỗi bài. */
     private fun land() {
         for (i in 0 until 2) {
@@ -514,7 +517,7 @@ class ShotsTest {
         for (i in 0 until 8) { Thread.sleep(400); if (wide()) break }
         if (!wide()) {
             val f = File(out, "rotation.txt"); f.appendText(cmd("dumpsys window displays").lines().filter { "otation" in it || "rientation" in it }.joinToString("\n") + "\n")
-            cmd("cmd window user-rotation lock 0"); cmd("wm size 2340x1080"); Thread.sleep(2500); f.appendText("ép cỡ màn nằm ngang: ${wide()}\n\n")
+            forceWide(); f.appendText("ép cỡ màn nằm ngang: ${wide()}\n\n")
         }
         ins.runOnMainSync { a.finish() }; Thread.sleep(500)
     }
@@ -567,7 +570,8 @@ class ShotsTest {
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(7000)
         put("tự bật, đã mở game: đang mở=${fg()} map=${Bridge.running}"); save("a6_automap")
         // Bật tên nút: lớp phủ không được làm Android chặn chạm vào game (máy chặn khi lớp phủ đậm từ 80%). Lớp phủ đặc là để biết phép thử có tác dụng
-        if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2500) }
+        if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2000) }
+        if (!wide()) forceWide()
         fun blocked() = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("logcat -d -s InputDispatcher")).use { it.readBytes().toString(Charsets.UTF_8) }.lines().count { "untrusted touch" in it }
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = View(ctx); val b0 = blocked()
         ins.runOnMainSync { wm.addView(thick, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
