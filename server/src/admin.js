@@ -106,6 +106,11 @@ export async function admin(env, s, path, method, b, later) {
       b.build | 0, clip(b.name, 20), clip(b.notes, 4000), now(), b.main ? JSON.stringify(b.main) : null, b.test ? JSON.stringify(b.test) : null)
     return { ok: true, main_build: s.main_build }
   }
+  if (path === 'ban/giu' && method === 'POST') { // CI báo những bản còn tệp để tải; bản cũ không còn tệp thì bỏ khỏi danh sách
+    const keep = (Array.isArray(b.builds) ? b.builds : []).map(Number).filter(n => n > 0); if (!keep.length) throw new Err(400, 'sai_dang', 'Thiếu danh sách bản.')
+    if (s.main_build) keep.push(s.main_build)
+    await run(env, `DELETE FROM builds WHERE build NOT IN (${keep.map(() => '?').join(',')})`, ...keep); return { ok: true }
+  }
   if ((x = m(/^ban\/(\d+)\/phat-hanh$/)) && method === 'POST') {
     const n = Number(x[1]), r = await one(env, 'SELECT * FROM builds WHERE build=?', n)
     if (!r?.main) throw new Err(409, 'chua_co_tep', 'Bản này chưa có tệp cho khách.')

@@ -33,7 +33,7 @@ export async function save(env, o) {
     if (!(k in DEFAULTS)) continue
     const d = DEFAULTS[k]
     let x = v
-    if (typeof d === 'number') { x = Math.round(Number(v)); if (!Number.isFinite(x) || x < 0 || x > 1e9) continue }
+    if (typeof d === 'number') { x = Math.round(Number(v)); if (!Number.isFinite(x) || x < 0 || x > 4e9) continue }
     else if (typeof d === 'boolean') x = !!v
     else x = String(v ?? '').trim().slice(0, 2000)
     st.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(x)))

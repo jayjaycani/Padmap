@@ -76,7 +76,8 @@ object Cloud {
     fun ticket(c: Context): String = sp(c).getString("ve", "") ?: ""
     fun tag(c: Context) = Ve.tagOf(aid(c))
     /** Vé đang giữ còn hạn: chơi được ngay, khỏi đợi mạng. */
-    fun allowed(c: Context): Boolean = !on || Ve.read(ticket(c))?.let { it.tag == tag(c) && now(c) < it.exp } == true
+    fun allowed(c: Context): Boolean = !on || state(c)?.plan !in STOPPED && Ve.read(ticket(c))?.let { it.tag == tag(c) && now(c) < it.exp } == true
+    private val STOPPED = setOf("over", "new", "blocked")
     /** Chưa một lần nói chuyện được với máy chủ (mạng chặn, mới cài mà mất mạng): phần chạy nền cho dùng tạm một ngày. */
     fun never(c: Context) = on && state(c) == null
 

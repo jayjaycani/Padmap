@@ -129,7 +129,7 @@ export async function claim(env, s, a, d, take) {
     const free = d.net && await one(env, 'SELECT 1 x FROM nets WHERE device_id=? AND at>? AND net IN (SELECT net FROM nets WHERE device_id=? AND at>? UNION SELECT ?)', old.id, t - 30 * DAY, d.id, t - 30 * DAY, d.net)
     const busy = (old.playing || 0) > t - 900, m = await moves(env, s, a), name = old.model || 'máy kia'
     if (!free && !m.left) throw new Err(409, 'het_luot', `Tài khoản đã chuyển máy ${s.moves} lần trong 30 ngày. Cứ chơi tiếp ở ${name}, hoặc nhắn cho PadMap nếu bạn vừa đổi điện thoại.`, { other: name, next: m.next })
-    if (!take) throw new Err(409, 'may_khac', busy ? `Tài khoản đang chơi ở ${name}. Chơi ở đây thì máy kia sẽ dừng.` : `Lần trước tài khoản chơi ở ${name}. Chuyển sang máy này?`, { other: name, busy, free: !!free, left: m.left })
+    if (!take) throw new Err(409, 'may_khac', busy ? `Tài khoản đang chơi ở ${name}. Chơi ở đây thì máy kia sẽ dừng.` : `Lần trước tài khoản chơi ở ${name}.`, { other: name, busy, free: !!free, left: m.left })
     counted = free ? 0 : 1
   }
   const r = await run(env, 'UPDATE accounts SET active_device=?1, active_at=?2 WHERE id=?3 AND active_device IS ?4', d.id, t, a.id, a.active_device ?? null)
@@ -145,6 +145,9 @@ export async function price(env, s) {
   const left = Math.max(0, s.early_slots - sold)
   return { life: left ? s.price_early : s.price_life, full: s.price_life, left: left && s.price_early < s.price_life ? left : 0, week: s.week_on ? s.price_week : 0 }
 }
+
+/** Máy này đang chơi từ lúc này, để máy khác hỏi vào thì biết là đang bận. */
+export async function markPlaying(env, d) { d.playing = now(); await run(env, 'UPDATE devices SET playing=?1, seen=?1 WHERE id=?2', d.playing, d.id) }
 
 export async function state(env, s, d, { withPrice = true } = {}) {
   const t = now(), a = await account(env, d.account_id)

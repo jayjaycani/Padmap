@@ -392,7 +392,7 @@ object Ui {
 
     /** Hai nút dưới đáy màn: phụ bên trái, chính bên phải. */
     fun footer(c: Context, left: View, right: View) = LinearLayout(c).apply {
-        orientation = LinearLayout.HORIZONTAL
+        orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false // chữ tự co khác cỡ thì hai nút vẫn ngang nhau
         for (b in listOf(left, right)) if (b is Button) { b.setPadding(dp(c, 12f), 0, dp(c, 12f), 0); shrink(b) }
         addView(left, LinearLayout.LayoutParams(0, dp(c, 52f), 1f))
         addView(right, LinearLayout.LayoutParams(0, dp(c, 52f), 1f).apply { marginStart = dp(c, 10f) })

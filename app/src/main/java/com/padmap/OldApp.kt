@@ -16,6 +16,16 @@ object OldApp {
     private const val PKG = "com.padmap"
     private fun prefs(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)
 
+    /** Mở lần đầu mà máy có PadMap cũ: người quen rồi, bỏ phần giới thiệu, chỉ nói việc cần làm. Trả true nếu đúng là người quen. */
+    fun hello(a: Activity, done: () -> Unit): Boolean {
+        if (a.packageName == PKG || !GameApps.installed(a, PKG)) return false
+        prefs(a).edit().putBoolean("introSeen", true).putBoolean("tipDone", true).putBoolean("coach_main", true).apply()
+        Dlg(a).setTitle("Chào mừng sang app mới").setMessage("Từ giờ PadMap là app này, bản cũ không cập nhật nữa. App mới cần kích hoạt lại một lần. Kích hoạt xong PadMap mang bộ phím cũ sang cho bạn.")
+            .setPositiveButton("Kích hoạt") { _, _ -> if (Bridge.svc == null) a.startActivity(android.content.Intent(a, SetupActivity::class.java)) else ask(a, done) }
+            .setNegativeButton("Để sau") { _, _ -> if (Bridge.svc != null) ask(a, done) }.show()
+        return true
+    }
+
     /** Hỏi một lần khi đã kích hoạt và máy còn app cũ. Trả true nếu vừa hỏi. */
     fun ask(a: Activity, done: () -> Unit): Boolean {
         if (a.packageName == PKG || prefs(a).getBoolean("oldAsked", false) || Bridge.svc !is SocketMapper || !GameApps.installed(a, PKG)) return false

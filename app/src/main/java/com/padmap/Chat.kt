@@ -191,7 +191,7 @@ class ChatActivity : Activity() {
     private fun queue(o: Chat.Out) {
         o.err = null; Chat.put(this, o); render(toEnd = true)
         thread {
-            try { Chat.send(this, o) } catch (e: Throwable) { Chat.put(this, o.apply { err = (e as? Cloud.Fail)?.message ?: "Chưa gửi được." }) }
+            try { Chat.send(this, o) } catch (e: Throwable) { Chat.put(this, o.apply { err = (e as? Cloud.Fail)?.takeIf { !it.net }?.message?.trimEnd('.') ?: "Chưa gửi được" }) }
             ui.post { if (!isDestroyed) render(toEnd = true) }
         }
     }
@@ -260,7 +260,7 @@ class ChatActivity : Activity() {
                 Ui.lp(top = Ui.dp(this, if (i > 0 && list[i - 1].mine == m.mine) 4f else 14f)))
         }
         for (o in out) body.addView(bubble(true, o.text, o.photo?.let { p -> { v: ImageView -> v.setImageBitmap(BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = 2 })) } },
-            o.err?.let { "$it Chạm để gửi lại" } ?: "Đang gửi…", bad = o.err != null) { if (o.err != null) queue(o) }, Ui.lp(top = Ui.dp(this, 14f)))
+            o.err?.let { "$it, chạm để gửi lại" } ?: "Đang gửi…", bad = o.err != null) { if (o.err != null) queue(o) }, Ui.lp(top = Ui.dp(this, 14f)))
         if (list.lastOrNull()?.mine == true && out.isEmpty()) body.addView(Ui.even(Ui.text(this, "PadMap nhận được rồi. Có trả lời là báo ngay trên máy này.", 13f, Ui.MUTED)).apply {
             gravity = Gravity.CENTER; setPadding(Ui.dp(context, 24f), Ui.dp(context, 20f), Ui.dp(context, 24f), 0) })
         if (first || toEnd || grew && nearEnd) scroll.post { scroll.fullScroll(View.FOCUS_DOWN); if (field.hasFocus()) field.requestFocus() }
@@ -323,7 +323,7 @@ class ChatActivity : Activity() {
                 setPadding(Ui.dp(context, 15f), Ui.dp(context, 10f), Ui.dp(context, 15f), Ui.dp(context, 11f))
                 android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS); setLinkTextColor(Ui.ACCENT_TEXT)
             }, LinearLayout.LayoutParams(-2, -2))
-            if (label != null) addView(Ui.text(context, label, 12f, if (bad) Ui.DANGER else Ui.MUTED).apply { setPadding(Ui.dp(context, 6f), Ui.dp(context, 4f), Ui.dp(context, 6f), 0); if (tap != null) setOnClickListener { tap() } })
+            if (label != null) addView(Ui.text(context, label, 12f, if (bad) Ui.DANGER else Ui.MUTED).apply { setPadding(Ui.dp(context, 6f), Ui.dp(context, 4f), Ui.dp(context, 6f), 0); if (tap != null) setOnClickListener { tap() } }, LinearLayout.LayoutParams(-2, -2))
         }, LinearLayout.LayoutParams(-2, -2))
         if (tap != null) setOnClickListener { tap() }
     }

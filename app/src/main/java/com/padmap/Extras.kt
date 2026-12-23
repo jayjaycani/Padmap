@@ -78,13 +78,12 @@ object News {
         Triple(R.drawable.ic_macro, "Macro và turbo", "Bấm một nút ra cả chuỗi, ghi thẳng bằng tay cầm. Giữ nút là chạm liên tục."),
     )
 
+    /** Người mới cài thì mọi thứ đều mới, không cần kể. */
+    fun mark(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE).edit().putInt("newsSeen", ID).apply()
+
     fun auto(a: Activity): Boolean {
-        val p = a.getSharedPreferences("padmap", Context.MODE_PRIVATE)
-        val seen = p.getInt("newsSeen", 0); if (seen >= ID) return false
-        p.edit().putInt("newsSeen", ID).apply()
-        // Mới cài lần đầu thì mọi thứ đều mới, không cần kể
-        if (!p.getBoolean("introSeen", false)) return false
-        show(a); return true
+        if (a.getSharedPreferences("padmap", Context.MODE_PRIVATE).getInt("newsSeen", 0) >= ID) return false
+        mark(a); show(a); return true
     }
 
     fun show(a: Activity) {

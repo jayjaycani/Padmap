@@ -139,8 +139,8 @@ class BuyActivity : Activity() {
             addView(option("7 ngày", week, 0, plan == "week") { plan = "week"; render() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = Ui.dp(context, 10f) })
         }, Ui.lp(top = Ui.dp(this, 20f))) else body.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, Ui.dp(context, 18f), 0, 0)
-            addView(Ui.text(context, Money.vnd(life), 46f, Ui.TEXT, true).apply { typeface = Ui.font(context, 800); letterSpacing = -.035f; includeFontPadding = false })
-            addView(Ui.text(context, "Trả một lần, dùng mãi", 15f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 4f), 0, 0) })
+            addView(Ui.text(context, Money.vnd(life), 46f, Ui.TEXT, true).apply { typeface = Ui.font(context, 800); letterSpacing = -.035f; includeFontPadding = false; gravity = Gravity.CENTER })
+            addView(Ui.text(context, "Trả một lần, dùng mãi", 15f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 4f), 0, 0); gravity = Gravity.CENTER })
         })
         if (left > 0 && plan == "life") body.addView(Ui.text(this, "Giá mở bán, còn $left suất. Hết suất về ${Money.vnd(full)}", 14f, Ui.ACCENT_TEXT, true).apply {
             gravity = Gravity.CENTER; background = Ui.bg(Ui.ACCENT_SOFT, 100f, null, context); setPadding(Ui.dp(context, 16f), Ui.dp(context, 9f), Ui.dp(context, 16f), Ui.dp(context, 10f))
@@ -163,9 +163,9 @@ class BuyActivity : Activity() {
     private fun option(name: String, amount: Int, was: Int, on: Boolean, f: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; val p = Ui.dp(context, 14f); setPadding(p, p, p, p); minimumHeight = Ui.dp(context, 112f)
         background = Ui.bg(if (on) Ui.ACCENT_SOFT else Ui.CARD, 22f, if (on) Ui.ACCENT else null, context); isSelected = on
-        addView(Ui.text(context, name, 14.5f, Ui.TEXT, true))
-        addView(Ui.text(context, Money.vnd(amount), 24f, Ui.TEXT, true).apply { setPadding(0, Ui.dp(context, 5f), 0, 0) })
-        if (was > amount) addView(Ui.text(context, Money.vnd(was), 13f, Ui.MUTED).apply { paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG })
+        addView(Ui.text(context, name, 14.5f, Ui.TEXT, true).apply { gravity = Gravity.CENTER })
+        addView(Ui.text(context, Money.vnd(amount), 24f, Ui.TEXT, true).apply { setPadding(0, Ui.dp(context, 5f), 0, 0); gravity = Gravity.CENTER })
+        if (was > amount) addView(Ui.text(context, Money.vnd(was), 13f, Ui.MUTED).apply { paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG; gravity = Gravity.CENTER })
         isClickable = true; isFocusable = true; foreground = Ui.ripple(context, 22f); setOnClickListener { f() }
     }
 
@@ -174,7 +174,6 @@ class BuyActivity : Activity() {
     private fun signIn(what: Int) {
         after = what
         if (Cloud.state(this)?.account == null) {
-            if (what == 1) Toast.makeText(this, "Đăng nhập để bản quyền đi theo bạn khi đổi máy", Toast.LENGTH_LONG).show()
             @Suppress("DEPRECATION") startActivityForResult(Intent(this, AccountActivity::class.java).putExtra("need", true), 81)
         } else go()
     }

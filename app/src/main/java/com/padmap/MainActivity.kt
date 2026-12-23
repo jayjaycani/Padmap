@@ -134,7 +134,6 @@ class MainActivity : Activity() {
         mailDot()
         showTab(tab, false)
         refresh(null)
-        if (tab == 0) Coach.auto(this, "main", coachSteps())
         if (savedInstanceState == null) act(intent)
     }
 
@@ -650,8 +649,9 @@ class MainActivity : Activity() {
         renderGames()
         // Máy vừa cài game có bộ phím sẵn (vd FC Mobile): thêm luôn vào danh sách
         thread { val add = Ready.sync(this); if (add.isNotEmpty()) ui.post { if (!isFinishing) { renderGames(); Toast.makeText(this, "Đã thêm sẵn bộ phím ${add.joinToString(", ")}", Toast.LENGTH_LONG).show() } } }
-        if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
-        else if (!mustUpdate() && !Inbox.askSent(this) { mailDot() } && !Crash.ask(this) && !Inbox.popup(this) && !Chat.popup(this) && !OldApp.ask(this) { recreate() }) News.auto(this)
+        // Mỗi lần mở chỉ hiện một thứ, theo thứ tự cần kíp; hướng dẫn từng bước để sau cùng
+        if (!prefs.getBoolean("introSeen", false)) { if (!OldApp.hello(this) { recreate() }) startActivity(Intent(this, IntroActivity::class.java)) }
+        else if (!mustUpdate() && !Inbox.askSent(this) { mailDot() } && !Crash.ask(this) && !Inbox.popup(this) && !Chat.popup(this) && !OldApp.ask(this) { recreate() } && !News.auto(this) && tab == 0) Coach.auto(this, "main", coachSteps())
         if (Cloud.on) {
             Cloud.watchers.add(cloudWatch); cloudWatch()
             // Lần đầu mở (đang xem giới thiệu) thì chưa hỏi máy chủ
@@ -754,7 +754,7 @@ class MainActivity : Activity() {
     private fun update(n: Updater.New) {
         if (Updater.working) return
         if (Bridge.running) { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." } }
-        fun say(m: String?) = ui.post { if (!isDestroyed) { updMsg = m; showUpdate(); mustText?.text = m ?: "" } }
+        fun say(m: String?) = ui.post { if (!isDestroyed) { updMsg = m; showUpdate(); mustText?.let { it.text = m ?: ""; it.visibility = if (m == null) View.GONE else View.VISIBLE } } }
         say("Đang tải…")
         Updater.run(applicationContext, n, { pc -> if (pc % 4 == 0 || pc == 100) say(if (pc >= 100) "Đang cài, PadMap sẽ tự mở lại" else "Đang tải $pc%") }) { e -> say(e) }
         showUpdate()
@@ -766,7 +766,7 @@ class MainActivity : Activity() {
     private fun mustUpdate(): Boolean {
         val n = Updater.known(this)?.takeIf { it.must } ?: return false
         if (mustDlg != null) return true
-        val t = Dlg.note(this, "").also { mustText = it }
+        val t = Dlg.note(this, "").apply { visibility = View.GONE }.also { mustText = it }
         mustDlg = Dlg(this).setTitle("Cần cập nhật để chơi tiếp").setMessage("Bản ${BuildConfig.VERSION_NAME} đã cũ, một số thứ không còn chạy đúng. Cập nhật mất khoảng một phút, bộ phím và cài đặt giữ nguyên.").setView(t).setCancelable(false)
             .setPositiveButton("Cập nhật") { _, _ -> mustDlg = null; update(n); ui.postDelayed({ if (!isDestroyed && !isFinishing && !Updater.working) mustUpdate() }, 4000) }
             .setNegativeButton("Tải bằng trình duyệt") { _, _ -> mustDlg = null; Updater.browser(this, n) }.show()

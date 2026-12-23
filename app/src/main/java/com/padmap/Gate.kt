@@ -115,6 +115,6 @@ object Gate {
             .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(i).setAutoCancel(true).build()) } catch (_: Throwable) {}
     }
 
-    /** "2 ngày", "5 giờ", "20 phút" còn lại. */
-    fun left(sec: Long): String = when { sec >= 86_400 * 2 -> "${sec / 86_400} ngày"; sec >= 86_400 -> "1 ngày"; sec >= 3600 -> "${sec / 3600} giờ"; else -> "${maxOf(1, sec / 60)} phút" }
+    /** "3 ngày", "5 giờ", "20 phút" còn lại. Ngày thì làm tròn lên: vừa bắt đầu thử 3 ngày phải thấy ghi 3 ngày. */
+    fun left(sec: Long): String = when { sec > 86_400 -> "${(sec + 86_399) / 86_400} ngày"; sec >= 3600 -> "${sec / 3600} giờ"; else -> "${maxOf(1, sec / 60)} phút" }
 }

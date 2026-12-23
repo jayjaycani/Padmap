@@ -1,7 +1,7 @@
 // Cổng vào của máy chủ PadMap. App gọi /api/*, trang quản lý gọi /api/ql/*, ngân hàng báo tiền về qua /sepay.
 import { DAY, Err, body, clip, count, ipOf, json, limit, netOf, now, rand, same, sha, hmac, unb64u } from './util.js'
 import { canMail, settings } from './settings.js'
-import { addMessage, all, account, claim, cleanMail, device, isFull, link, one, openThread, price, register, run, startTrial, state, threadOf, touch, unlink } from './core.js'
+import { addMessage, all, account, claim, cleanMail, device, isFull, link, markPlaying, one, openThread, price, register, run, startTrial, state, threadOf, touch, unlink } from './core.js'
 import { buy, orderView, redeem, sepay } from './pay.js'
 import { admin, guard, view } from './admin.js'
 import { sendMail, mailHtml, p } from './mail.js'
@@ -72,7 +72,7 @@ async function api(env, ctx, req, url) {
       const a = await account(env, d.account_id)
       if (isFull(a) && !a.blocked && !d.blocked) await claim(env, s, a, d, !!b.take)
       else if (s.selling && !d.blocked && !a?.blocked) await startTrial(env, s, d)
-      return now_()
+      await markPlaying(env, d); return now_()
     }
     case 'login/code': {
       const email = cleanMail(b.email); if (!canMail(s, env)) throw new Err(503, 'chua_co_mail', 'Chưa đăng nhập bằng email được. Nhắn cho PadMap nhé.')

@@ -115,6 +115,7 @@ test('nhắn tin: chưa đăng nhập, ảnh, chủ app trả lời, đăng nh�
   const { list } = await s.ql('tin', null, 'GET'); eq(list.length, 1); eq(list[0].todo, 1); eq((await s.ql('tin/' + list[0].id, null, 'GET')).messages.length, 3)
   await s.ql('tin/' + list[0].id, { text: 'Bạn dùng Đặt nút nhanh nhé' }); r = await a.api('ping', {}); eq(r.unread, 1); eq(r.reply.text, 'Bạn dùng Đặt nút nhanh nhé')
   r = await a.api('messages', {}); eq(r.messages.length, 4); eq(r.messages[3].mine, 0); await a.api('messages', { read: true }); eq((await a.api('ping', {})).unread, 0)
+  await s.ql('cai-dat', { notice_title: 'eFootball vừa cập nhật', notice_text: 'Đặt lại nút một lần' }); r = await a.api('ping', {}); eq(r.notice.title, 'eFootball vừa cập nhật'); ok(r.notice.id > 1.7e9); await s.ql('cai-dat', { notice_title: '' }); eq((await a.api('ping', {})).notice, undefined)
   await a.login('k@y.vn'); eq((await a.api('messages', {})).messages.length, 4);
   await s.db.prepare('UPDATE devices SET seen=seen-3600').run(); await s.ql('tin/' + list[0].id, { text: 'Bản mới sửa rồi nhé' }); ok(await wait(() => s.box.mails.some(m => m.to === '<k@y.vn>' && m.subject === 'PadMap trả lời bạn' && m.text.includes('Bản mới sửa rồi nhé'))), 'khách không mở app thì có thêm mail'); await s.db.prepare("DELETE FROM messages WHERE text LIKE 'Bản mới%'").run(); await a.api('messages', { read: true }); await b.api('send', { text: 'máy thứ hai hỏi' }); await b.login('k@y.vn'); eq((await b.api('messages', {})).messages.length, 5); eq((await s.ql('tin', null, 'GET')).list.length, 1)
   await a.api('logout'); eq((await a.api('messages', {})).messages.length, 0, 'đăng xuất thì không còn thấy thư của tài khoản')
@@ -126,6 +127,7 @@ test('phát hành: bản mới chỉ vào kênh thử, duyệt mới tới khác
   await s.ql('ban', { build: 180, name: '0.80', notes: 'Mới', main: { url: '/apk/PadMap-180.apk', size: 9, sha: 'a' }, test: { url: '/apk/PadMap-Test-180.apk', size: 9, sha: 'b' } })
   eq((await k.api('ping', { build: 175 })).update, undefined); eq((await me.api('ping', { build: 175 })).update.url, '/apk/PadMap-Test-180.apk')
   eq((await s.call('/tai', { method: 'GET' })).status, 200)
+  await s.ql('ban', { build: 150, name: '0.50', main: { url: '/cu', size: 1, sha: 'x' } }); await s.ql('ban/giu', { builds: [180] }); ok(!(await s.ql('ban', undefined, 'GET')).list.some(b => b.build === 150), 'bản cũ hết tệp thì bỏ khỏi danh sách')
   await s.ql('ban/180/phat-hanh', {}); let r = await k.api('ping', { build: 175 }); eq(r.update.build, 180); eq(r.update.must, false); eq((await k.api('ping', { build: 180 })).update, undefined)
   await s.ql('cai-dat', { min_build: 178 }); eq((await k.api('ping', { build: 175 })).update.must, true); eq((await s.call('/api/thong-tin', { method: 'GET' })).build.name, '0.80')
   await s.ql('ban', { build: 181, name: '0.81', main: { url: '/x', size: 1, sha: 'c' } }); await s.ql('ban/181/phat-hanh', { percent: 30 }); let n = 0

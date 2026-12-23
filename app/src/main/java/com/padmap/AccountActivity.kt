@@ -83,7 +83,7 @@ class AccountActivity : Activity() {
 
     private fun mailStep() {
         if (Cloud.state(this)?.canLogin == false) { head("Chưa mở đăng nhập", "Hiện PadMap dùng miễn phí, chưa cần tài khoản.", Mascot.Mood.READY); return }
-        head("Đăng nhập", "Để đổi điện thoại vẫn giữ được bản quyền. Không cần mật khẩu, PadMap gửi mã về email.", Mascot.Mood.READY)
+        head(if (intent.getBooleanExtra("need", false)) "Đăng nhập trước đã" else "Đăng nhập", "Để đổi điện thoại vẫn giữ được bản quyền. Không cần mật khẩu, PadMap gửi mã về email.", Mascot.Mood.READY)
         val e = errView()
         val f = Ui.field(this, "Email của bạn", email).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; typeface = Ui.font(context, 400); background = Ui.bg(Ui.CARD, 18f, null, context); tag = "acc:mail"
@@ -148,7 +148,7 @@ class AccountActivity : Activity() {
             if (left > 0 && again.isAttachedToWindow || left > 0 && !again.isLaidOut) ui.postDelayed({ if (!isDestroyed) tick() }, 1000)
         }
         tick()
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
         row.addView(Ui.shrink(Ui.button(this, "Mở app email") {
             try { startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) { Toast.makeText(this, "Mở app email trên máy rồi quay lại đây", Toast.LENGTH_LONG).show() }
         }, 15), LinearLayout.LayoutParams(0, Ui.dp(this, 50f), 1f))

@@ -126,6 +126,7 @@ class IntroActivity : Activity() {
 
     private fun done() {
         getSharedPreferences("padmap", MODE_PRIVATE).edit().putBoolean("introSeen", true).putBoolean("tipDone", true).apply()
+        News.mark(this)
         finish()
     }
 }

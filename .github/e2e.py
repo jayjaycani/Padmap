@@ -46,20 +46,19 @@ print('  ghi vào app cũ:', len(sh(f'run-as {OLD} cat shared_prefs/padmap.xml')
 
 print('== mở lần đầu', flush=True)
 r = adb('install', '-r', '-g', '/tmp/thu1.apk', t=180); check('Success' in r, 'cài bản rút gọn: ' + r.strip()[-80:]); sh(f'appops set {PKG} SYSTEM_ALERT_WINDOW allow'); v1 = ver()
-sh(f'am start -W -n {PKG}/com.padmap.MainActivity'); check(wait('Bỏ qua', 25) is not None, 'mở lên thấy màn giới thiệu'); shot('e1_intro'); tap('Bỏ qua', exact=True)
-for _ in range(3):
-    if look('Chào mừng đến PadMap'): tap('Bỏ qua', 3) or sh('input keyevent 4')
-check(wait('Đã kích hoạt', 40) is not None, 'bản rút gọn tự kích hoạt được qua ADB'); shot('e2_home'); print(sh('ps -ef | grep padmap_server | grep -v grep').strip()[:200]); print(sh('tail -n 5 /data/local/tmp/padmap.log').strip())
-ok = wait('Mang bộ phím cũ sang đây?', 15) is not None; check(ok, 'thấy app cũ thì mời chép bộ phím sang'); shot('e3_old')
+sh(f'am start -W -n {PKG}/com.padmap.MainActivity'); check(wait('Chào mừng sang app mới', 25) is not None, 'có app cũ thì bỏ phần giới thiệu, nói đúng việc cần làm'); shot('e1_hello'); time.sleep(6); tap('Kích hoạt', exact=True)
+ok = wait('Mang bộ phím cũ sang đây?', 40) is not None; shot('e2_old'); print(sh('ps -ef | grep padmap_server | grep -v grep').strip()[:200]); print(sh('tail -n 5 /data/local/tmp/padmap.log').strip()); check(ok, 'bản rút gọn tự kích hoạt được qua ADB rồi mời chép bộ phím')
 if ok:
-    tap('Mang sang', exact=True); time.sleep(5); shot('e4_after'); tap('Trò chơi', exact=True); check(wait('Trò cũ của tôi', 10) is not None, 'trò của app cũ đã sang app mới'); shot('e5_games'); tap('Trang chủ', exact=True)
+    tap('Mang sang', exact=True); time.sleep(5); shot('e3_news')
+    if look('Có gì mới'): tap('Đã hiểu', exact=True)
+    check(wait('Đã kích hoạt', 15) is not None, 'về Trang chủ, đã kích hoạt'); tap('Trò chơi', exact=True); check(wait('Trò cũ của tôi', 10) is not None, 'trò của app cũ đã sang app mới'); shot('e5_games'); tap('Trang chủ', exact=True)
 print('== dùng thử', flush=True)
 check(wait('Dùng thử 3 ngày', 10) is not None, 'chưa chơi thì ghi có 3 ngày dùng thử'); tap('Bắt đầu', exact=True); ok = wait('Dừng', 15, exact=True) is not None; shot('e6_run'); check(ok, 'bấm Bắt đầu là chạy (vé kiểm tra được trong bản rút gọn)')
 if look('Đã hiểu'): tap('Đã hiểu', exact=True)
 o = ql('tong-quan'); check(o['trials'] == 1, f"máy chủ ghi 1 máy dùng thử: {o['trials']}"); print(sh('tail -n 4 /data/local/tmp/padmap.log').strip()); tap('Dừng', exact=True)
 print('== nhắn tin', flush=True)
-tap('Cài đặt', exact=True); time.sleep(1); sh('input swipe 500 1700 500 500 300'); time.sleep(1); tap('Nhắn cho PadMap'); check(wait('Vướng chỗ nào cứ nhắn', 10) is not None, 'mở màn nhắn tin'); tap('Nhắn cho PadMap', exact=True) if False else None
-n = next((x for x in nodes() if x.get('class', '').endswith('EditText')), None)
+tap('Cài đặt', exact=True); time.sleep(1); sh('input swipe 500 1700 500 500 300'); time.sleep(1); tap('Nhắn cho PadMap'); check(wait('Vướng chỗ nào cứ nhắn', 10) is not None, 'mở màn nhắn tin');
+time.sleep(1); n = next((x for x in nodes() if x.get('class', '').endswith('EditText')), None)
 if n: a, b, c, d = map(int, re.findall(r'-?\d+', n['bounds'])); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(1.5); sh('input text khong%skich%shoat%sduoc'); time.sleep(1); tap('Gửi', exact=True); time.sleep(9); shot('e7_chat')
 l = ql('tin')['list']; info = ql(f"tin/{l[0]['id']}")['messages'][0] if l else {}; check('khong kich hoat duoc' in info.get('text', ''), 'chủ app nhận được tin'); ocr = next((x for x in (info.get('info') or '').splitlines() if 'Đọc chữ' in x), ''); check('chạy tốt' in ocr, 'bộ đọc chữ chạy trong bản rút gọn: ' + ocr)
 print('== tự cập nhật', flush=True)
