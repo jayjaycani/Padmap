@@ -50,7 +50,7 @@ class SupportActivity : Activity() {
 
         var info = true
         val card = Ui.card(this)
-        card.addView(Ui.switchRow(this, 0, "Gửi kèm thông tin máy", "Đời máy, Android, tên tay cầm, nhật ký lỗi gần nhất. Không có mật khẩu hay dữ liệu cá nhân", true, divider = false) { info = it; true })
+        card.addView(Ui.switchRow(this, 0, "Gửi kèm thông tin máy", "Đời máy, Android, tay cầm, các trò trong PadMap, nhật ký lỗi. Không có mật khẩu hay dữ liệu cá nhân", true, divider = false) { info = it; true })
         body.addView(card, Ui.lp(top = Ui.dp(this, 16f)))
         body.addView(Ui.text(this, "Muốn gửi ảnh chụp màn hình thì đính kèm trong app email ở bước sau.", 13f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), Ui.dp(context, 12f), 0, 0) })
 

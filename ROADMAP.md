@@ -50,6 +50,18 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **build-75 (23/12) FC MOBILE + HỘP THƯ TRẢ LỜI** (người dùng: "hai game đấy là đủ rồi", còn game khác người ta tự tạo; góp ý thì trả lời thẳng vào máy khách).
+  · FC Mobile (bản Garena `com.garena.game.fcmobilevn` và bản quốc tế `com.ea.gp.fifamobile`): máy có game là trò tự hiện, đứng ngay sau eFootball. Chưa cài thì Thêm › "FC Mobile, có sẵn bộ phím", cài xong tự gắn vào. Xóa trò rồi thì không tự thêm lại. Lần đầu chơi hỏi trước về rủi ro khóa nick (Garena ghi 30 ngày hoặc vĩnh viễn ngay lần đầu).
+  · Phím: A chuyền, X bổng, Y chọc khe, B sút / xoạc, RT giữ chạy, LB đổi người, RB+B cứa lòng, LB+B lốp, LT+B uy lực, LT+X giả sút, RB+A sệt mạnh, RB+X bổng mạnh, LB+A chuyền rồi chạy, LT+A và LT+Y lốp nhẹ, LB+Y chọc khe bổng, RB+Y thủ môn lao ra, cần phải và R3 là kỹ thuật (đang giữ chạy vẫn ra được), Select chuột ảo.
+  · VỊ TRÍ NÚT FC MOBILE LÀ ƯỚC LƯỢNG (mình không có ảnh trong trận). Cần ảnh chụp màn lúc tấn công + lúc phòng thủ thì đặt sẵn cho khớp được.
+  · Đặt nút nhanh (mọi game trừ eFootball): vào trận, PadMap hỏi từng nút, chạm vào đúng nút đó của game là xong (FC Mobile 5 chạm). Có kính lúp, lùi lại, bỏ qua, thoát không lưu. Trò chưa đặt thì tự nhắc cạnh nút nổi, tối đa 3 lần; trang trò chơi ghi "Chưa đặt".
+  · Dream League Soccer: game tự nhận tay cầm rồi nên KHÔNG làm bộ phím, app báo "cắm là chơi", vẫn cho thêm nếu muốn đổi nút.
+  · Hộp thư (Cài đặt › Hỗ trợ và góp ý): khách gửi email như cũ, cuối thư có dòng "Mã thư". Trả lời bằng `python3 tools/tra_loi.py "<mã>" "nội dung"` → nằm ở nhánh `tin` (đã mã hóa, chỉ máy khách mở được) → máy khách tự lấy khi mở app và 4 tiếng một lần khi còn thư chờ → thông báo, tờ báo ở Trang chủ, chấm cam ở tab Cài đặt, khung trò chuyện viết tiếp được. Quy trình đọc thư và trả lời: doc `claude/padmap-ho-tro-khach.md`.
+  · Tự lo: Android đóng PadMap lúc đang ở app email thì mở lại vẫn hỏi "đã gửi chưa"; khách bấm "Đã ổn" rồi mà mình báo thêm (vd "bản mới sửa xong") thì vẫn nhận; mất mạng thì lần mở app sau hỏi lại ngay; app văng thì nút Gửi báo lỗi vào thẳng đây kèm nhật ký.
+  · Menu nút nổi: bỏ vệt bóng tối ở bốn góc.
+  · Bài thử mới trong CI: `h_ready`, `h_quick`, `h_engine` (15 cú của FC Mobile bằng tay cầm ảo), `h_mail` (lấy trả lời thật từ nhánh tin, thư thử TESTPAD222). CHƯA thử với FC Mobile thật.
+  · Khi chuyển kho sang riêng tư: đổi `Inbox.REPO` cùng lúc với `Updater` sang kho công khai mới.
+  · Cần người dùng thử: (1) FC Mobile thật: đặt nút nhanh, rồi từng kiểu sút / chuyền có ra đúng không; (2) gửi thử một góp ý từ app rồi bảo mình trả lời.
 - **build-74 (23/12) BÙ CHỖ THUA APP KHÁC** (người dùng: "xem so với các app mình còn gì thua k tự làm cho từ bằng đến hơn"). Bảng so sánh đầy đủ: doc `claude/padmap-so-voi-doi-thu.md`.
   · Giữ thẻ trò chơi ~0,5 giây là menu tự hiện, KHÔNG cần nhả tay (cả ở Trang chủ). Đang có menu mà kéo tiếp thì menu đóng, thẻ đi theo tay để đổi chỗ. Chuyển từ menu sang hộp hỏi xóa không còn nháy sáng.
   · Nhận tay cầm mọi hãng: phần nền hỏi Android đang dùng bảng phím (.kl) nào cho tay cầm đó rồi dùng đúng mã. Tay lạ không có bảng thì đoán cò / cần phải theo khoảng giá trị. Ký hiệu nút theo hãng (Xbox, PlayStation, Nintendo). Bấm thử tay cầm có "Nút sáng sai chỗ?" để dạy lại từng nút, nhớ riêng từng tay cầm.

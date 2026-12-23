@@ -69,6 +69,7 @@ if want e_real; then
 natural; adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
 timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
 run e_real x 200
+timeout 30 adb shell "logcat -d -s ActivityTaskManager" | grep "START u0" | tail -40 > shots/starts.txt # ai mở app nào
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
