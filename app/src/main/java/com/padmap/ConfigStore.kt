@@ -364,6 +364,16 @@ object Bridge {
         return try { s.start(ConfigStore.prepared(c)) } catch (e: Throwable) { "Lỗi: $e" }
     }
 
+    /** Tạm dừng map để màn trong app đọc được tay cầm. Về trang trò chơi hoặc Trang chủ thì chạy tiếp. */
+    fun pauseForEdit(c: Context) {
+        val s = svc ?: return
+        if (!running) return
+        c.getSharedPreferences("padmap", Context.MODE_PRIVATE).edit().putBoolean("resumeAfterEdit", true).apply()
+        running = false
+        OverlayService.instance?.hud?.reset()
+        Thread { try { s.stop() } catch (_: Throwable) {} }.start()
+    }
+
     /** Quay lại sau màn Bố trí nút (đã tạm dừng map phím) thì chạy tiếp. Trả thông báo nếu có. */
     fun resumeAfterEdit(c: Context): Boolean {
         val p = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)

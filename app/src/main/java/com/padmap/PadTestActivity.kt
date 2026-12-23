@@ -35,12 +35,7 @@ class PadTestActivity : Activity() {
         Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         // Tạm dừng map phím để Android giao nút cho màn này
-        val s = Bridge.svc
-        if (s != null && Bridge.running) {
-            getSharedPreferences("padmap", MODE_PRIVATE).edit().putBoolean("resumeAfterEdit", true).apply()
-            Bridge.running = false
-            thread { try { s.stop() } catch (_: Throwable) {} }
-        }
+        Bridge.pauseForEdit(this)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val card = Ui.card(this).apply { val p = Ui.dp(context, 18f); setPadding(p, Ui.dp(context, 20f), p, Ui.dp(context, 20f)); tag = "c:keys" }
         status = Ui.text(this, "", 18f, Ui.TEXT, true).apply { gravity = Gravity.CENTER }

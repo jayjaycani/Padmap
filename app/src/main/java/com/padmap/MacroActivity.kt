@@ -100,7 +100,7 @@ class MacroActivity : Activity() {
         body.addView(top)
         if (st.isEmpty()) {
             val c = Ui.card(this).apply { val p = Ui.dp(context, 20f); setPadding(p, Ui.dp(context, 22f), p, Ui.dp(context, 22f)) }
-            c.addView(Ui.even(Ui.text(this, "Bấm Ghi rồi bấm tay cầm đúng như lúc chơi. PadMap nhớ thứ tự, thời gian giữ và nhịp nghỉ giữa các nút.", 15f, Ui.MUTED)).apply { gravity = Gravity.CENTER })
+            c.addView(Ui.even(Ui.text(this, "Bấm Ghi rồi bấm tay cầm đúng như lúc chơi, gạt cần cũng được. PadMap nhớ thứ tự, thời gian giữ và nhịp nghỉ giữa các nút.", 15f, Ui.MUTED)).apply { gravity = Gravity.CENTER })
             body.addView(c)
         } else {
             val c = Ui.card(this)
@@ -162,7 +162,9 @@ class MacroActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(ComboView(context, s.optString("k"), 40f)); addView(Ui.text(context, Macros.nameOf(cfg, s.optString("k"), mode), 15f, Ui.MUTED).apply { setPadding(Ui.dp(context, 14f), 0, 0, 0) }, Ui.lp(w = 0, weight = 1f))
         })
-        box.addView(Press.slider(this, "Giữ trong", s.optInt("hold", 60).toDouble(), 20.0, 1500.0, 10.0, { Macros.sec(it.roundToInt()) }) { s.put("hold", it.roundToInt()); put() })
+        // Gạt cần trái để chạy thì có khi cần giữ rất lâu
+        val far = s.optString("k").startsWith("ls:") || s.optInt("hold", 60) > 1500
+        box.addView(Press.slider(this, "Giữ trong", s.optInt("hold", 60).toDouble(), if (far) 50.0 else 20.0, if (far) 10_000.0 else 1500.0, if (far) 50.0 else 10.0, { Macros.sec(it.roundToInt()) }) { s.put("hold", it.roundToInt()); put() })
         if (i < st.size - 1 || a.optString("repeat", "once") != "once")
             box.addView(Press.slider(this, if (gap < 0) "Bấm chồng / nghỉ trước nút sau" else "Nghỉ trước nút sau", gap.toDouble(), minOf(0.0, (gap / 10) * 10.0), 1500.0, 10.0,
                 { if (it < 0) "chồng ${Macros.sec(-it.roundToInt())}" else Macros.sec(it.roundToInt()) }) { gap = it.roundToInt(); put() })
@@ -198,7 +200,21 @@ class MacroActivity : Activity() {
         private val waitMod = LinkedHashMap<String, Long>() // nút phụ đang giữ, chưa biết bấm riêng hay làm tổ hợp
         private val usedMod = HashSet<String>()
         private val on = HashSet<String>()
-        private var stick: Hit? = null
+        /** Hướng đang gạt của mỗi cần: bước đang ghi và số thứ tự hướng (0 = phải, theo chiều kim đồng hồ). */
+        private val sticks = HashMap<String, Pair<Hit, Int>>()
+        private val dirs = listOf("right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right")
+        private fun stick(s: String, x: Float, y: Float) {
+            val mag = hypot(x, y); val t = SystemClock.uptimeMillis(); val cur = sticks[s]
+            if (mag < .4f) { if (cur != null) { cur.first.t1 = t; sticks.remove(s) }; return }
+            if (mag < .7f) return
+            val deg = (Math.toDegrees(Math.atan2(y.toDouble(), x.toDouble())) + 360) % 360; val d = ((deg + 22.5) / 45).toInt() % 8
+            if (cur != null) {
+                // Xoay cần: chỉ sang hướng mới khi lệch hẳn, đứng giữa hai hướng thì không nhảy qua lại
+                val off = Math.abs((deg - cur.second * 45 + 540) % 360 - 180); if (d == cur.second || off < 31) return
+                cur.first.t1 = t
+            }
+            sticks[s] = add("$s:${dirs[d]}", t) to d
+        }
         private val bound = HashSet<String>(); private val mods = HashSet<String>()
         private lateinit var flow: Flow; private lateinit var info: TextView
 
@@ -255,12 +271,8 @@ class MacroActivity : Activity() {
             for (n in listOf("lt", "rt")) { val v = PadCapture.trigger(e, n); if (v > .05f) axisSeen.add(n); if (n in axisSeen) { if (v > .5f) key(n, true) else if (v < .3f) key(n, false) } }
             val hx = e.getAxisValue(MotionEvent.AXIS_HAT_X); val hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y)
             for ((n, d) in listOf("dleft" to (hx < -.5f), "dright" to (hx > .5f), "dup" to (hy < -.5f), "ddown" to (hy > .5f))) if (d) { hat.add(n); key(n, true) } else if (hat.remove(n)) key(n, false)
-            // Cần phải gạt hẳn ra thì ghi thành một bước (cần trái là di chuyển nên không ghi, cần thì thêm tay)
-            val (x, y) = PadCapture.right(e); val mag = hypot(x, y); val t = SystemClock.uptimeMillis()
-            if (stick == null && mag > .7f) {
-                val d = ((Math.toDegrees(Math.atan2(y.toDouble(), x.toDouble())) + 382.5) / 45).toInt() % 8
-                stick = add("rs:" + listOf("right", "down-right", "down", "down-left", "left", "up-left", "up", "up-right")[d], t)
-            } else if (stick != null && mag < .4f) { stick!!.t1 = t; stick = null }
+            val (x, y) = PadCapture.right(e); stick("rs", x, y)
+            stick("ls", e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y))
             return true
         }
         private val hat = HashSet<String>()

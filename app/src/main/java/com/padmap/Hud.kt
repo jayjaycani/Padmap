@@ -99,13 +99,13 @@ class Hud(private val c: Context) {
         if (labelsOn() && Bridge.running && !ticking) { ticking = true; ui.postDelayed(tick, 1500) }
         val size = realSize(); val on = labelsOn() && visible && Bridge.running && size.first > size.second
         if (!on) { hideLabels(); return }
-        val key = "$layoutId|$size|${prefs.getInt("labelAlpha", 60)}|${ConfigStore.activeId(c)}"
+        val key = "$layoutId|$size|${prefs.getInt("labelAlpha", 72)}|${ConfigStore.activeId(c)}"
         if (labels != null && key == last) return
         hideLabels(); last = key
         val cfg = ConfigStore.load(c); val pos = ConfigStore.fitPos(c, cfg)
         val list = marks(cfg, pos, layoutId, size)
         if (list.isEmpty()) return
-        val h = Ui.dp(c, 21f) * (minOf(size.first, size.second) / c.resources.displayMetrics.density / 400f).coerceIn(1f, 1.6f)
+        val h = Ui.dp(c, 23f) * (minOf(size.first, size.second) / c.resources.displayMetrics.density / 400f).coerceIn(1f, 1.6f)
         val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(150, 0, 0, 0) }
         val v = object : View(c) {
             val loc = IntArray(2)
@@ -119,7 +119,7 @@ class Hud(private val c: Context) {
                 }
             }
         }
-        val a = (prefs.getInt("labelAlpha", 60) / 100f).coerceIn(.2f, .78f)
+        val a = (prefs.getInt("labelAlpha", 72) / 100f).coerceIn(.2f, .78f)
         runCatching { wm.addView(v, params(-1, -1, a)) }.onSuccess { labels = v }
     }
 

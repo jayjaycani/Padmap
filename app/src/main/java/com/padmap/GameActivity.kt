@@ -190,7 +190,7 @@ class GameActivity : Activity() {
     /** Những thứ hiện đè lên game. Dùng chung cho mọi trò. */
     private fun displaySheet() = sheet("Hiển thị khi chơi") { _ ->
         val p = getSharedPreferences("padmap", MODE_PRIVATE)
-        val dim = Press.slider(context, "Độ đậm tên nút", p.getInt("labelAlpha", 60).toDouble(), 20.0, 78.0, 2.0, { "${it.toInt()}%" }) {
+        val dim = Press.slider(context, "Độ đậm tên nút", p.getInt("labelAlpha", 72).toDouble(), 20.0, 78.0, 2.0, { "${it.toInt()}%" }) {
             p.edit().putInt("labelAlpha", it.toInt()).apply(); OverlayService.instance?.hud?.refresh()
         }.apply { setPadding(Ui.dp(context, 18f), 0, Ui.dp(context, 18f), Ui.dp(context, 10f)); visibility = if (p.getBoolean("labels", false)) View.VISIBLE else View.GONE }
         addView(Ui.switchRow(context, R.drawable.ic_text, "Tên nút trên game", "Ký hiệu nút tay cầm hiện cạnh từng nút của game", p.getBoolean("labels", false)) { on ->
@@ -343,12 +343,7 @@ class GameActivity : Activity() {
 
     /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */
     private fun openBindings() {
-        val s = Bridge.svc
-        if (s != null && Bridge.running) {
-            getSharedPreferences("padmap", MODE_PRIVATE).edit().putBoolean("resumeAfterEdit", true).apply()
-            Bridge.running = false
-            thread { try { s.stop() } catch (_: Throwable) {} }
-        }
+        Bridge.pauseForEdit(this)
         startActivity(Intent(this, BindingsActivity::class.java))
     }
 

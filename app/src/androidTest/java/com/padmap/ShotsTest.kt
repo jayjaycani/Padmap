@@ -326,14 +326,14 @@ class ShotsTest {
         home("f03_news", 2) { scroll(it, 5000); tap("Có gì mới", 900) }
         home("f03_tile", 2) { scroll(it, 900); tap("Ô bật nhanh", 1500) }
         ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(700) // đóng hộp mời thêm ô của hệ thống
-        home("f02_shelf_hold") { val v = byDescStart("PUBG") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis(); touch(0, x, y, t); Thread.sleep(1100); put2("giữ thẻ ở Trang chủ cũng ra menu: ${roots().any { find(it, "Đổi tên") != null }}"); touch(1, x, y, t); Thread.sleep(300) }
+        home("f02_shelf_hold") { val v = byDescStart("Liên Quân") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis(); touch(0, x, y, t); Thread.sleep(1100); put2("giữ thẻ ở Trang chủ cũng ra menu: ${roots().any { find(it, "Đổi tên") != null }}"); touch(1, x, y, t); Thread.sleep(300) }
         shot("f04_hub", GameActivity::class.java, "efootball") { scroll(it, 700) }
         shot("f04_display", GameActivity::class.java, "efootball") { prefs.edit().putBoolean("labels", true).commit(); tap("Hiển thị khi chơi") }
         prefs.edit().putBoolean("labels", false).commit()
         ConfigStore.setActive(ctx, "efootball")
         shot("f05_chart_efb", KeyChartActivity::class.java); theme(1); shot("f05_chart_light", KeyChartActivity::class.java); theme(0)
         ConfigStore.setActive(ctx, pubg); shot("f05_chart_pubg", KeyChartActivity::class.java); ConfigStore.setActive(ctx, "efootball")
-        ins.runOnMainSync { val c = ConfigStore.load(ctx); val b = KeyChart.bitmap(android.view.ContextThemeWrapper(ctx, R.style.PadMap), c, ConfigStore.layoutList(c).map { it.getString("id") to it.optString("name") })
+        ins.runOnMainSync { val c = ConfigStore.load(ctx); val b = KeyChart.bitmap(android.view.ContextThemeWrapper(ctx, R.style.PadMap), c, "normal")
             File(out, "f05_chart_image.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         // Kiểu bấm và macro
         shot("f06_bind", BindingsActivity::class.java)
@@ -347,6 +347,17 @@ class ShotsTest {
         shot("f08_macro_rec", MacroActivity::class.java, mid) { tap("Ghi lại", 900); tap("Ghi lại", 1200) }
         cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == mid) a.getJSONObject(i).put("steps", org.json.JSONArray()).put("combos", org.json.JSONArray()) }
         shot("f08_macro_empty", MacroActivity::class.java, mid)
+        // Ghi macro bằng tín hiệu tay cầm giả: A, RB+A, gạt cần phải sang phải rồi xoay xuống, RB bấm riêng
+        shot("f08_macro_recorded", MacroActivity::class.java, mid) {
+            tap("Ghi", 900); fun k(c: Int, d: Boolean) = padKey(c, d)
+            k(96, true); Thread.sleep(80); k(96, false); Thread.sleep(200)
+            k(103, true); Thread.sleep(60); k(96, true); Thread.sleep(120); k(96, false); Thread.sleep(30); k(103, false); Thread.sleep(150)
+            stick(.95f, 0f); Thread.sleep(120); stick(.68f, .68f); Thread.sleep(60); stick(0f, .95f); Thread.sleep(120); stick(0f, 0f); Thread.sleep(200)
+            k(103, true); Thread.sleep(70); k(103, false); Thread.sleep(200); save("f08_macro_recording")
+            tap("Xong", 900)
+        }
+        cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == mid) put2("macro ghi được: ${a.getJSONObject(i).opt("steps")}\n  (cần: a, rb+a, rs:right, rs:down-right, rs:down, rb)") }
+        shot("f09_edit_from_chart", KeyChartActivity::class.java) { tap("Chọc khe", 1500) }
         shot("f09_bind_macro", BindingsActivity::class.java) { scroll(it, 5000) }
         // Ký hiệu theo hãng
         for ((n, s) in listOf("ps" to 1, "nin" to 2)) { PadLabel.setPref(ctx, s); shot("f10_test_$n", PadTestActivity::class.java); shot("f10_bind_$n", BindingsActivity::class.java); shot("f10_chart_$n", KeyChartActivity::class.java) }
@@ -452,6 +463,12 @@ class ShotsTest {
         put("  bấm mã 305 sau khi dạy là A: chạm ${touches.filter { it.second == 0 }.map { "%.2f,%.2f".format(it.third.first, it.third.second) }} (cần 0.20,0.30)")
         PadCal.clear(ctx, info.getString("key")); Thread.sleep(3000)
     }
+
+    private fun padKey(code: Int, down: Boolean) { val t = android.os.SystemClock.uptimeMillis()
+        ins.uiAutomation.injectInputEvent(android.view.KeyEvent(t, t, if (down) 0 else 1, code, 0, 0, 5, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD), true) }
+    private fun stick(x: Float, y: Float) { val t = android.os.SystemClock.uptimeMillis()
+        val p = android.view.MotionEvent.PointerProperties().apply { id = 0 }; val c = android.view.MotionEvent.PointerCoords().apply { setAxisValue(android.view.MotionEvent.AXIS_Z, x); setAxisValue(android.view.MotionEvent.AXIS_RZ, y) }
+        val e = android.view.MotionEvent.obtain(t, t, 2, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 5, 0, android.view.InputDevice.SOURCE_JOYSTICK, 0); ins.uiAutomation.injectInputEvent(e, true); e.recycle() }
 
     private fun byDescStart(t: String): View? = roots().asReversed().firstNotNullOfOrNull { r -> fun go(v: View): View? { if (v.isShown && v.contentDescription?.startsWith(t) == true) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }; go(r) }
 

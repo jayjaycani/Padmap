@@ -34,8 +34,12 @@ class BindingsActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         Ui.screen(this, "Gán nút", list, Ui.footer(this, Ui.button(this, "Mặc định") { confirmReset() }.apply { tag = "c:reset" },
             Ui.button(this, "Thêm thao tác", primary = true) { addCustom() }.apply { tag = "c:add" }), help = { Coach.show(window.decorView as android.view.ViewGroup, "bind", coachSteps()) })
+        showLayout = intent.getStringExtra("layout")
         render()
-        Coach.auto(this, "bind", coachSteps())
+        // Mở từ bảng phím: vào thẳng thao tác vừa chạm
+        val want = if (savedInstanceState == null) intent.getStringExtra("edit") else null
+        val act = ConfigStore.actions(cfg).let { q -> (0 until q.length()).map { q.getJSONObject(it) } }.firstOrNull { it.optString("id") == want }
+        if (act != null) { if (act.optString("dir") == "macro") openMacro(act) else edit(act) } else Coach.auto(this, "bind", coachSteps())
     }
 
     private fun save() = ConfigStore.save(this, cfg)
@@ -346,7 +350,7 @@ class BindingsActivity : Activity() {
 
         val b = Dlg(this)
             .setTitle(a.optString("name"))
-            .setView(ScrollView(this).apply { addView(box) })
+            .setView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) })
             .setPositiveButton("Xong") { _, _ ->
                 nameField.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { a.put("name", it) }
                 if (custom) {

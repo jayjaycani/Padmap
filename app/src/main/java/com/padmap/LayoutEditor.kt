@@ -185,7 +185,7 @@ class LayoutEditor(private val ctx: Context) {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = Ui.bg(if (on) Ui.ACCENT_SOFT else Ui.CARD2, 16f, null, ctx); foreground = Ui.ripple(ctx, 16f)
             val fg = if (on) Ui.ACCENT_TEXT else Ui.TEXT
             addView(android.widget.ImageView(ctx).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(fg) }, LinearLayout.LayoutParams(Ui.dp(ctx, 21f), Ui.dp(ctx, 21f)))
-            addView(Ui.text(ctx, t, 12.5f, fg, true).apply { includeFontPadding = false; setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
+            addView(Ui.text(ctx, t, 12.5f, fg, true).apply { includeFontPadding = false; gravity = Gravity.CENTER; setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
             setOnClickListener { closeMenu(); act() }
         }, LinearLayout.LayoutParams(0, Ui.dp(ctx, 60f), 1f).apply { if (quick.childCount > 0) marginStart = Ui.dp(ctx, 8f) })
         val named = hud?.labelsOn() == true
