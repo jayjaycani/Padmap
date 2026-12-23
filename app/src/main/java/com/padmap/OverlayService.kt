@@ -39,6 +39,7 @@ class OverlayService : Service() {
             .setSmallIcon(R.drawable.ic_stat)
             .addAction(Notification.Action.Builder(null, "Đóng màn chỉnh", close).build())
             .build()
+        Ui.light = Ui.isLight(this) // dịch vụ có thể chạy trước khi mở app (lúc khởi động máy)
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(1, n)
         instance = this
@@ -52,7 +53,7 @@ class OverlayService : Service() {
         override fun onReceive(c: Context, i: Intent) { layoutEditor.autoClose() }
     }
 
-    private val layoutEditor by lazy { LayoutEditor(this).also { it.onCapture = { armCapture() } } }
+    private val layoutEditor by lazy { LayoutEditor(android.view.ContextThemeWrapper(this, R.style.PadMap)).also { it.onCapture = { armCapture() } } }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE_EDITOR) { layoutEditor.autoClose(); return START_STICKY }
@@ -64,7 +65,7 @@ class OverlayService : Service() {
         if (intent?.action == ACTION_AUTO_MAP) { startMapWatch(); return START_STICKY }
         if (intent?.action == ACTION_PICK_POINT) {
             val act = intent.getStringExtra("act") ?: "tap"
-            val name = intent.getStringExtra("name") ?: "Quy tắc"
+            val name = intent.getStringExtra("name") ?: "Bước tự bấm"
             layoutEditor.armPicker { fx, fy, fw, fh ->
                 Thread {
                     Thread.sleep(400) // chờ lớp khoanh vùng biến mất rồi mới chụp màn
@@ -85,7 +86,7 @@ class OverlayService : Service() {
                         val arr = cfg.optJSONArray("autoRules") ?: org.json.JSONArray().also { cfg.put("autoRules", it) }
                         arr.put(rule)
                         ConfigStore.save(this, cfg)
-                        "Đã thêm quy tắc \"$name\""
+                        "Đã thêm bước \"$name\""
                     }
                     android.os.Handler(mainLooper).post { android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show() }
                 }.start()

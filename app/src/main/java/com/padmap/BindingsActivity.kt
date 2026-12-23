@@ -1,7 +1,6 @@
 package com.padmap
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -11,8 +10,6 @@ import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -34,26 +31,11 @@ class BindingsActivity : Activity() {
         super.onCreate(savedInstanceState)
         cfg = ConfigStore.load(this)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
-        val pad = Ui.dp(this, 20f)
-        Ui.fitInsets(root, pad)
-        root.addView(Ui.title(this, "Bố trí nút · ${ConfigStore.activeGame(this).name}"))
-        root.addView(Ui.text(this, "Bấm vào một thao tác để gán tổ hợp. Map phím tạm dừng khi ở màn này.", 13f, Ui.MUTED))
-
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { addView(list) }
-        root.addView(scroll, Ui.lp(h = 0, weight = 1f, top = Ui.dp(this, 8f)))
-
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bottom.addView(Ui.button(this, "Mặc định") { confirmReset() }.apply { tag = "c:reset" }, Ui.lp(w = 0, weight = 1f))
-        bottom.addView(LinearLayout(this), Ui.lp(w = Ui.dp(this, 10f)))
-        bottom.addView(Ui.button(this, "+ Thêm thao tác", primary = true) { addCustom() }.apply { tag = "c:add" }, Ui.lp(w = 0, weight = 1f))
-        root.addView(bottom, Ui.lp(top = Ui.dp(this, 10f)))
-
-        setContentView(root)
+        Ui.screen(this, "Gán nút", list, Ui.footer(this, Ui.button(this, "Mặc định") { confirmReset() }.apply { tag = "c:reset" },
+            Ui.button(this, "Thêm thao tác", primary = true) { addCustom() }.apply { tag = "c:add" }), help = { Coach.show(window.decorView as android.view.ViewGroup, "bind", coachSteps()) })
         render()
         Coach.auto(this, "bind", coachSteps())
-        Coach.helpButton(this, "bind") { coachSteps() }
     }
 
     private fun save() = ConfigStore.save(this, cfg)
@@ -67,7 +49,8 @@ class BindingsActivity : Activity() {
         list.removeAllViews()
         val lays = ConfigStore.layoutList(cfg)
         if (showLayout == null || lays.none { it.getString("id") == showLayout }) showLayout = lays.firstOrNull()?.getString("id")
-        list.addView(dpadCard(lays).apply { tag = "c:dpad" }, Ui.lp(top = Ui.dp(this, 8f)))
+        list.addView(Ui.text(this, "Bấm vào một thao tác rồi bấm nút thật trên tay cầm. Map phím tạm dừng khi ở màn này.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), 0) })
+        list.addView(dpadCard(lays).apply { tag = "c:dpad" }, Ui.lp(top = Ui.dp(this, 16f)))
         val acts = ConfigStore.actions(cfg)
         val groups = LinkedHashMap<String, MutableList<JSONObject>>()
         for (i in 0 until acts.length()) {
@@ -77,37 +60,42 @@ class BindingsActivity : Activity() {
             groups.getOrPut(a.optString("group", "Khác")) { ArrayList() }.add(a)
         }
         var firstCard = true
-        for ((g, items) in groups) {
+        fun group(g: String, items: List<JSONObject>) {
+            if (items.isEmpty()) return
             list.addView(Ui.header(this, g))
             val card = Ui.card(this)
             if (firstCard) { card.tag = "c:acts"; firstCard = false }
             items.forEachIndexed { i, a -> card.addView(row(a, i < items.size - 1)) }
             list.addView(card)
         }
+        // Nhóm chỉ có một nút trùng tên nhóm thì gom chung một thẻ cho gọn
+        val solo = groups.filter { (g, its) -> its.size == 1 && its[0].optString("name") == g }
+        group("Các nút", solo.values.map { it[0] })
+        for ((g, items) in groups) if (g !in solo) group(g, items)
         list.addView(Ui.header(this, "Cố định"))
         val fixed = Ui.card(this)
         val rows = ArrayList<Pair<String, String>>()
         rows.add("Cần trái" to "Joystick")
-        if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill · tay ảo phạt góc · sút pen")
+        if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill, tay ảo phạt góc, sút pen")
         for (l in ConfigStore.layoutList(cfg)) l.optString("key").takeIf { it.isNotEmpty() }?.let {
             rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
         }
         if (ConfigStore.isEfootball(this)) {
             rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
-            rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ · con trỏ tắt: tay ảo kéo hướng đá")
+            rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ. Con trỏ tắt: tay ảo kéo hướng đá")
             rows.add("RT (phạt góc)" to "Chạm vào chỗ con trỏ đang đứng (khi con trỏ bật)")
         }
         for ((k, v) in rows) fixed.addView(infoRow(k, v))
         list.addView(fixed)
         if (!ConfigStore.isEfootball(this) && ConfigStore.actions(cfg).length() == 0)
-            list.addView(Ui.text(this, "Trò này chưa có thao tác nào. Bấm \"+ Thêm thao tác\" để tạo nút chạm, vuốt hoặc giữ.",
-                14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) }, 0)
+            list.addView(Ui.text(this, "Trò này chưa có thao tác nào. Bấm \"Thêm thao tác\" để tạo nút chạm, vuốt hoặc giữ.",
+                15f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 4f), Ui.dp(context, 16f), 0, 0) }, 1)
     }
 
     private fun coachSteps() = listOf(
         Coach.Step("c:dpad", "Layout theo D‑pad", "Mỗi hướng D‑pad là một bộ nút riêng (layout), vd ↑ Đá thường, → Phạt góc, ↓ Penalty. Trong game bấm D‑pad để đổi.\n• Chạm ô để xem nút của layout đó.\n• Chạm lần nữa hoặc giữ: Đổi tên, Đổi hướng (đổi chỗ với layout khác), Sao chép sang hướng khác, Xóa.\n• Ô \"+ Tạo\": tạo layout mới, sao chép từ layout có sẵn hoặc mới tinh."),
         Coach.Step("c:acts", "Thao tác và nút", "Mỗi dòng là một thao tác (chạm, vuốt lên/xuống/trái/phải…). Bấm vào để:\n• Gán nút: bấm thật trên tay cầm. Giữ nút phụ (RB, LB…) rồi bấm nút chính để gán tổ hợp như RB + A.\n• Một thao tác gán được nhiều tổ hợp (\"A hoặc LB\").\n• Áp dụng thay đổi cho cả layout khác có cùng nút."),
-        Coach.Step("c:add", "Thêm thao tác", "Tạo nút mới cho game: chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, hoặc nhấn giữ. Sau đó vào \"Chỉnh vị trí\" để đặt chỗ chạm trên game."),
+        Coach.Step("c:add", "Thêm thao tác", "Tạo nút mới cho game: chạm 1 điểm, vuốt theo hướng, vuốt từ A tới B, hoặc nhấn giữ. Sau đó bấm \"Đặt nút\" ở trang trò chơi để đặt chỗ chạm trên game."),
         Coach.Step("c:reset", "Mặc định", "Đưa toàn bộ nút về như ban đầu (có hỏi lại trước khi làm)."),
     )
 
@@ -116,19 +104,19 @@ class BindingsActivity : Activity() {
     /** 4 hướng D-pad như tay cầm: mỗi hướng là một layout (hoặc ô trống để tạo). */
     private fun dpadCard(lays: List<JSONObject>): LinearLayout {
         val card = Ui.card(this)
-        val p = Ui.dp(this, 12f); card.setPadding(p, p, p, p)
-        card.addView(Ui.text(this, "Layout (bấm D-pad trong game để đổi)", 13f, Ui.MUTED))
-        card.addView(Ui.text(this, "Chạm để xem · chạm lần nữa hoặc giữ để đổi tên, đổi hướng, sao chép, xóa", 11f, Ui.MUTED)
-            .apply { setPadding(0, 0, 0, Ui.dp(context, 8f)) })
+        val p = Ui.dp(this, 16f); card.setPadding(p, p, p, p)
+        card.addView(Ui.text(this, "Layout theo D‑pad", 17f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 2f), 0, 0, 0) })
+        card.addView(Ui.text(this, "Bấm D‑pad trong game để đổi. Chạm ô đang chọn để đổi tên, sao chép, xóa", 13f, Ui.MUTED)
+            .apply { setPadding(Ui.dp(context, 2f), Ui.dp(context, 3f), 0, Ui.dp(context, 12f)) })
         fun tile(k: String): android.view.View {
             val l = LayoutOps.byKey(cfg, k)
             val on = l != null && l.getString("id") == showLayout
             return TextView(this).apply {
                 text = LayoutOps.arrow(k) + "\n" + (l?.optString("name") ?: "+ Tạo")
-                textSize = 13f; gravity = Gravity.CENTER; maxLines = 2
+                textSize = 13.5f; gravity = Gravity.CENTER; maxLines = 2; typeface = Ui.font(context, 600)
                 setTextColor(if (on) Ui.ON_ACCENT else if (l == null) Ui.MUTED else Ui.TEXT)
-                background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD, 12f, if (on) null else Ui.LINE, context)
-                setPadding(Ui.dp(context, 6f), Ui.dp(context, 8f), Ui.dp(context, 6f), Ui.dp(context, 8f))
+                background = Ui.bg(if (on) Ui.ACCENT else Ui.CARD2, 18f, null, context); foreground = Ui.ripple(context, 18f)
+                setPadding(Ui.dp(context, 6f), Ui.dp(context, 11f), Ui.dp(context, 6f), Ui.dp(context, 11f)); setLineSpacing(0f, 1.1f)
                 setOnClickListener {
                     when {
                         l == null -> createAt(k)
@@ -165,7 +153,7 @@ class BindingsActivity : Activity() {
                 .any { it.optString("mode", "all") == "all" && it.optString("id") != "dash" }) opts.add("Dùng các nút đang có" to "*")
         for (l in lays) opts.add("Sao chép \"${l.optString("name")}\" ${LayoutOps.arrow(l.optString("key"))}" to l.getString("id"))
         opts.add("Mới tinh (trống)" to null)
-        AlertDialog.Builder(this).setTitle("Layout mới ở ${LayoutOps.arrow(key)} ${LayoutOps.dirName(key)}")
+        Dlg(this).setTitle("Layout mới ở ${LayoutOps.arrow(key)} ${LayoutOps.dirName(key)}")
             .setItems(opts.map { it.first }.toTypedArray()) { _, w ->
                 askName("Tên layout", "Layout ${lays.size + 1}") { name ->
                     val l = LayoutOps.create(cfg, key, opts[w].second, name)
@@ -176,15 +164,15 @@ class BindingsActivity : Activity() {
     }
 
     private fun askName(title: String, cur: String, f: (String) -> Unit) {
-        val e = EditText(this).apply { setText(cur); setSelectAllOnFocus(true); inputType = InputType.TYPE_CLASS_TEXT }
-        AlertDialog.Builder(this).setTitle(title).setView(e)
+        val e = Ui.field(this, "Tên", cur).apply { inputType = InputType.TYPE_CLASS_TEXT; typeface = Ui.font(context, 400) }
+        Dlg(this).setTitle(title).setView(e)
             .setPositiveButton("Lưu") { _, _ -> f(e.text.toString().trim().ifEmpty { cur }) }
             .setNegativeButton("Hủy", null).show()
     }
 
     private fun layoutMenu(l: JSONObject) {
         val name = l.optString("name")
-        AlertDialog.Builder(this).setTitle("${LayoutOps.arrow(l.optString("key"))} $name")
+        Dlg(this).setTitle("${LayoutOps.arrow(l.optString("key"))} $name")
             .setItems(arrayOf("Đổi tên", "Đổi hướng D-pad", "Sao chép sang hướng khác", "Xóa layout")) { _, w ->
                 when (w) {
                     0 -> askName("Tên layout", name) { l.put("name", it); save(); render() }
@@ -197,7 +185,7 @@ class BindingsActivity : Activity() {
                             val c = LayoutOps.create(cfg, k, l.getString("id"), n); save(); showLayout = c.getString("id"); render()
                         }
                     }
-                    3 -> AlertDialog.Builder(this).setTitle("Xóa layout \"$name\"?")
+                    3 -> Dlg(this).setTitle("Xóa layout \"$name\"?")
                         .setMessage("Xóa cả các nút riêng của layout này. Không ảnh hưởng layout khác.")
                         .setPositiveButton("Xóa") { _, _ -> LayoutOps.delete(cfg, l.getString("id")); save(); showLayout = null; render() }
                         .setNegativeButton("Hủy", null).show()
@@ -211,43 +199,46 @@ class BindingsActivity : Activity() {
         if (keys.isEmpty()) { toast("Không còn hướng D-pad trống"); return }
         val labels = keys.map { k -> "${LayoutOps.arrow(k)} ${LayoutOps.dirName(k)}" +
             (LayoutOps.byKey(cfg, k)?.let { " — đổi chỗ với \"${it.optString("name")}\"" } ?: " — trống") }
-        AlertDialog.Builder(this).setTitle(title).setItems(labels.toTypedArray()) { _, w -> f(keys[w]) }
+        Dlg(this).setTitle(title).setItems(labels.toTypedArray()) { _, w -> f(keys[w]) }
             .setNegativeButton("Hủy", null).show()
     }
 
-    private fun describe(a: JSONObject): String {
-        val custom = a.optBoolean("custom", false)
+    /** Phần cần nói thêm ngoài tên: kiểu vuốt, độ nhạy riêng, dùng ở mọi layout. Không có gì đặc biệt thì để trống. */
+    private fun describe(a: JSONObject, title: String): String {
         val kind = when (a.optString("dir", "tap")) {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
-            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ + gạt cần phải để ngắm"; "look" -> "Xoay camera bằng cần phải"
-            else -> "Chạm (giữ nút = giữ tay)"
+            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ rồi gạt cần phải để ngắm"; "look" -> "Gạt cần phải để xoay góc nhìn"; else -> ""
         }
-        val lay = a.optString("mode", "all").let { if (it == "all") "" else " · " + ConfigStore.layoutName(cfg, it) }
-        if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy$lay"
-        val own = if (a.has("dist") || a.has("timeMs")) " · độ nhạy riêng" else ""
-        return (if (custom) "Tự tạo · $kind" else kind) + own + lay
+        val out = ArrayList<String>()
+        if (a.optString("id") == "dash") out.add("Giữ nút là giữ tay ở nút chạy")
+        else if (kind.isNotEmpty() && !title.contains(kind, true)) out.add(kind)
+        if (a.optString("dir") !in setOf("aim", "look") && (a.has("dist") || a.has("timeMs"))) out.add("độ nhạy riêng")
+        if (a.optString("mode", "all") == "all" && ConfigStore.layoutList(cfg).size > 1) out.add("mọi layout")
+        return out.joinToString(" · ").replaceFirstChar { it.uppercase() }
     }
 
     private fun row(a: JSONObject, divider: Boolean) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = Ui.dp(context, 58f)
-        val p = Ui.dp(context, 14f)
-        setPadding(p, Ui.dp(context, 8f), p, Ui.dp(context, 8f))
-        if (divider) background = android.graphics.drawable.LayerDrawable(arrayOf(
-            android.graphics.drawable.ColorDrawable(Ui.LINE),
-            android.graphics.drawable.ColorDrawable(Ui.CARD))).apply { setLayerInset(1, 0, 0, 0, 1) }
+        val p = Ui.dp(context, 18f)
+        setPadding(p, Ui.dp(context, 11f), Ui.dp(context, 14f), Ui.dp(context, 11f))
+        if (divider) background = Ui.hair(context, 18f)
+        foreground = Ui.ripple(context)
 
         val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        left.addView(Ui.text(context, a.optString("name", "?"), 15f))
-        left.addView(Ui.text(context, describe(a), 12f, Ui.MUTED))
+        // Tên nhóm đã ghi ở trên thẻ, không nhắc lại ("Chuyền · Vuốt lên" thành "Vuốt lên")
+        val name = a.optString("name", "?").removePrefix(a.optString("group") + " · ")
+        left.addView(Ui.text(context, name, 15.5f, Ui.TEXT, true))
+        describe(a, name).takeIf { it.isNotEmpty() }?.let { left.addView(Ui.even(Ui.text(context, it, 13f, Ui.MUTED)).apply { setPadding(0, Ui.dp(context, 2f), Ui.dp(context, 8f), 0) }) }
         addView(left, Ui.lp(w = 0, weight = 1f))
 
         val right = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val combos = ConfigStore.combos(a)
-        if (combos.isEmpty()) right.addView(Ui.chip(context, "+ Gán", dashed = true))
+        if (a.optString("dir") == "look") right.addView(Ui.chip(context, "Cần phải"))
+        else if (combos.isEmpty()) right.addView(Ui.chip(context, "Gán nút", dashed = true))
         else combos.forEachIndexed { i, c ->
-            if (i > 0) right.addView(Ui.text(context, " hoặc ", 11f, Ui.MUTED))
+            if (i > 0) right.addView(Ui.text(context, " / ", 13f, Ui.MUTED))
             right.addView(Ui.chip(context, ConfigStore.pretty(c)))
         }
         addView(right, Ui.lp(w = WRAP_CONTENT))
@@ -256,9 +247,9 @@ class BindingsActivity : Activity() {
 
     private fun infoRow(k: String, v: String) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        val p = Ui.dp(context, 14f)
-        setPadding(p, Ui.dp(context, 10f), p, Ui.dp(context, 10f))
-        addView(Ui.text(context, k, 14f, Ui.ACCENT_TEXT, true), Ui.lp(w = Ui.dp(context, 110f)))
+        val p = Ui.dp(context, 18f)
+        setPadding(p, Ui.dp(context, 11f), p, Ui.dp(context, 11f))
+        addView(Ui.text(context, k, 14f, Ui.TEXT, true), Ui.lp(w = Ui.dp(context, 118f)))
         addView(Ui.text(context, v, 14f, Ui.MUTED), Ui.lp(w = 0, weight = 1f))
     }
 
@@ -268,49 +259,33 @@ class BindingsActivity : Activity() {
         val custom = a.optBoolean("custom", false)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = Ui.dp(context, 20f); setPadding(p, Ui.dp(context, 8f), p, 0)
+            val p = Ui.dp(context, 22f); setPadding(p, 0, p, Ui.dp(context, 6f))
         }
+        fun label(s: String) = Ui.text(this, s, 14f, Ui.MUTED, true).apply { setPadding(0, Ui.dp(context, 18f), 0, Ui.dp(context, 8f)) }
         val nameField: EditText
-        var kindGroup: RadioGroup? = null
+        var kindPick = -1
         val kinds = listOf("tap" to "Chạm / giữ", "up" to "Vuốt lên", "down" to "Vuốt xuống",
             "left" to "Vuốt trái", "right" to "Vuốt phải", "to" to "Vuốt từ A tới B")
 
-        nameField = EditText(this).apply {
-            setText(a.optString("name")); inputType = InputType.TYPE_CLASS_TEXT; hint = "Tên thao tác (vd: Sút xoáy)"
-        }
-        box.addView(Ui.text(this, "Tên (đổi tùy ý)", 13f, Ui.MUTED)); box.addView(nameField)
+        nameField = Ui.field(this, "Tên thao tác (vd: Sút xoáy)", a.optString("name")).apply { inputType = InputType.TYPE_CLASS_TEXT; typeface = Ui.font(context, 400) }
+        box.addView(nameField, Ui.lp(top = Ui.dp(this, 4f)))
         if (custom) {
-            box.addView(Ui.text(this, "Kiểu chạm", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
-            val rg = RadioGroup(this)
-            val cur = a.optString("dir", "tap")
-            kinds.forEachIndexed { i, kind ->
-                val rb = RadioButton(this)
-                rb.text = kind.second
-                rb.id = 1000 + i
-                rg.addView(rb)
-                if (cur == kind.first) rg.check(rb.id)
-            }
-            kindGroup = rg
-            box.addView(rg)
-            box.addView(Ui.text(this, "Vị trí chạm: chỉnh ở màn \"Chỉnh vị trí\".", 12f, Ui.MUTED))
+            box.addView(label("Kiểu chạm"))
+            box.addView(Ui.choices(this, kinds.map { it.second }, kinds.indexOfFirst { it.first == a.optString("dir", "tap") }) { kindPick = it })
         }
 
         // Áp dụng thay đổi cho cùng nút ở layout khác (bản sao từ cùng một nút)
         val sibs = ConfigStore.siblings(cfg, a)
         val applyTo = HashSet<JSONObject>()
         if (sibs.isNotEmpty()) {
-            box.addView(Ui.text(this, "Áp dụng thay đổi cho cả", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, 0) })
-            for (x in sibs) box.addView(android.widget.CheckBox(this).apply {
-                val same = ConfigStore.combos(x) == ConfigStore.combos(a)
-                text = ConfigStore.layoutName(cfg, x.optString("mode")) + if (same) "" else "  (đang khác)"
-                setTextColor(Ui.TEXT)
-                buttonTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT)
+            box.addView(label("Áp dụng thay đổi cho cả"))
+            for (x in sibs) box.addView(Ui.check(this, ConfigStore.layoutName(cfg, x.optString("mode")) + if (ConfigStore.combos(x) == ConfigStore.combos(a)) "" else "  (đang khác)").apply {
                 setOnCheckedChangeListener { _, c -> if (c) applyTo.add(x) else applyTo.remove(x) }
             })
         } else if (ConfigStore.layoutList(cfg).size > 1 && a.optString("mode", "all") != "all") {
             box.addView(Ui.button(this, "Thêm thao tác này vào layout khác") {
                 val others = ConfigStore.layoutList(cfg).filter { it.getString("id") != a.optString("mode") }
-                AlertDialog.Builder(this).setTitle("Thêm vào layout").setItems(others.map { it.optString("name") }.toTypedArray()) { _, w ->
+                Dlg(this).setTitle("Thêm vào layout").setItems(others.map { it.optString("name") }.toTypedArray()) { _, w ->
                     ConfigStore.actions(cfg).put(ConfigStore.copyAction(cfg, a, others[w].getString("id")))
                     if (!a.has("origin")) a.put("origin", a.optString("id"))
                     save(); toast("Đã thêm vào \"${others[w].optString("name")}\"")
@@ -318,36 +293,34 @@ class BindingsActivity : Activity() {
             }, Ui.lp(top = Ui.dp(this, 10f)))
         }
 
-        box.addView(Ui.text(this, "Tổ hợp nút", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, Ui.dp(context, 4f)) })
+        box.addView(label("Nút trên tay cầm"))
         val comboBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(comboBox)
 
         fun refreshCombos() {
             comboBox.removeAllViews()
             val combos = ConfigStore.combos(a)
-            if (combos.isEmpty()) comboBox.addView(Ui.text(this, "Chưa gán", 14f, Ui.MUTED))
+            if (combos.isEmpty()) comboBox.addView(Ui.text(this, "Chưa gán nút nào", 15f, Ui.TEXT).apply { setPadding(0, 0, 0, Ui.dp(context, 4f)) })
             for (c in combos) {
                 comboBox.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    addView(Ui.chip(context, ConfigStore.pretty(c)), Ui.lp(w = WRAP_CONTENT))
+                    addView(Ui.chip(context, ConfigStore.pretty(c)).apply { textSize = 15f; setPadding(Ui.dp(context, 16f), Ui.dp(context, 9f), Ui.dp(context, 16f), Ui.dp(context, 9f)) }, Ui.lp(w = WRAP_CONTENT))
                     addView(LinearLayout(context), Ui.lp(w = 0, weight = 1f))
-                    addView(TextView(context).apply {
-                        text = "Bỏ"; setTextColor(Ui.ACCENT_TEXT); textSize = 14f
-                        setPadding(Ui.dp(context, 16f), Ui.dp(context, 12f), 0, Ui.dp(context, 12f))
+                    addView(Ui.iconButton(context, R.drawable.ic_x, "Bỏ ${ConfigStore.pretty(c)}", Ui.MUTED, pad = 13f) {}.apply {
                         setOnClickListener { ConfigStore.setCombos(a, ConfigStore.combos(a) - c); save(); refreshCombos() }
                     })
                 })
             }
         }
         refreshCombos()
-        box.addView(Ui.button(this, "+ Bấm tổ hợp trên tay cầm") {
+        box.addView(Ui.pill(this, R.drawable.ic_pad, "Bấm nút trên tay cầm", Ui.CARD2, Ui.TEXT, 50f, 15.5f) {
             capture { combo -> assign(a, combo) { refreshCombos() } }
-        }, Ui.lp(top = Ui.dp(this, 8f)))
-        box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 12f, Ui.MUTED)
-            .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
+        }, Ui.lp(h = Ui.dp(this, 50f), top = Ui.dp(this, 8f)))
+        box.addView(Ui.text(this, "Giữ nút phụ (RB, LB, LT…) rồi bấm nút chính để gán tổ hợp.", 13f, Ui.MUTED)
+            .apply { setPadding(0, Ui.dp(context, 8f), 0, 0) })
 
         if (a.optString("id") != "dash" && a.optString("dir") !in setOf("aim", "look") && (custom || a.optString("dir", "tap") != "tap")) {
-            box.addView(Ui.text(this, "Độ nhạy riêng", 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 12f), 0, 0) })
+            box.addView(label("Độ nhạy riêng"))
             val sens = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             box.addView(sens)
             fun buildSens() {
@@ -360,18 +333,16 @@ class BindingsActivity : Activity() {
                 }, Ui.lp(top = Ui.dp(this, 4f)))
             }
             buildSens()
-            box.addView(Ui.text(this, "Chưa chỉnh thì thao tác này dùng độ nhạy chung ở màn Độ nhạy.", 12f, Ui.MUTED)
-                .apply { setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 8f)) })
+
         }
 
-        val b = AlertDialog.Builder(this)
+        val b = Dlg(this)
             .setTitle(a.optString("name"))
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Xong") { _, _ ->
                 nameField.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { a.put("name", it) }
                 if (custom) {
-                    val checked = kindGroup?.checkedRadioButtonId ?: -1
-                    if (checked >= 1000) a.put("dir", kinds[checked - 1000].first)
+                    if (kindPick >= 0) a.put("dir", kinds[kindPick].first)
                 }
                 for (x in applyTo) {
                     x.put("name", a.optString("name"))
@@ -398,10 +369,11 @@ class BindingsActivity : Activity() {
             val cur = (if (a.has(key)) a.getDouble(key) else global).coerceIn(min, max)
             val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             top.addView(Ui.text(context, label, 14f), Ui.lp(w = 0, weight = 1f))
-            val value = Ui.text(context, show(cur, a.has(key)), 14f, Ui.ACCENT, true)
+            val value = Ui.text(context, show(cur, a.has(key)), 14f, Ui.ACCENT_TEXT, true)
             top.addView(value, Ui.lp(w = WRAP_CONTENT))
             addView(top)
             addView(android.widget.SeekBar(context).apply {
+                Ui.styleSeek(this)
                 this.max = Math.round((max - min) / step).toInt()
                 progress = Math.round((cur - min) / step).toInt()
                 setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
@@ -414,7 +386,7 @@ class BindingsActivity : Activity() {
                     override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
                     override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
                 })
-            })
+            }, Ui.lp().apply { val m = -Ui.dp(context, 12f); marginStart = m; marginEnd = m })
         }
 
     /** Gán tổ hợp cho thao tác; nếu đang dùng ở thao tác khác thì hỏi chuyển sang. */
@@ -430,7 +402,7 @@ class BindingsActivity : Activity() {
             save(); done(); render()
         }
         if (owner == null) doIt()
-        else AlertDialog.Builder(this)
+        else Dlg(this)
             .setTitle("Tổ hợp đã được dùng")
             .setMessage("${ConfigStore.pretty(combo)} đang dùng cho \"${owner.optString("name")}\". Chuyển sang thao tác này?")
             .setPositiveButton("Chuyển") { _, _ -> doIt() }
@@ -461,7 +433,7 @@ class BindingsActivity : Activity() {
     }
 
     private fun confirmReset() {
-        AlertDialog.Builder(this)
+        Dlg(this)
             .setTitle("Khôi phục bộ phím mặc định?")
             .setMessage(if (ConfigStore.isEfootball(this))
                 "Các tổ hợp đã gán và thao tác tự tạo sẽ bị thay bằng bộ phím eFootball mặc định. Vị trí các điểm giữ nguyên."
@@ -494,10 +466,11 @@ class BindingsActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = Ui.dp(context, 24f); setPadding(p, p, p, p)
-            background = Ui.bg(Ui.CARD, 16f, Ui.LINE, context)
-            addView(Ui.text(context, "Bấm trên tay cầm", 18f, Ui.TEXT, true))
-            addView(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 14f, Ui.MUTED)
-                .apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 16f)) })
+            background = Ui.bg(Ui.CARD, 28f, null, context)
+            addView(android.widget.ImageView(context).apply { setImageDrawable(Mascot(Mascot.Mood.READY, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(context, 104f), Ui.dp(context, 78f)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = Ui.dp(context, 14f) })
+            addView(Ui.text(context, "Bấm trên tay cầm", 21f, Ui.TEXT, true).apply { gravity = Gravity.CENTER })
+            addView(Ui.even(Ui.text(context, "Bấm một nút, hoặc giữ nút phụ (RB, LB, LT…) rồi bấm nút chính.", 15f, Ui.MUTED))
+                .apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 18f)) })
             addView(Ui.button(context, "Hủy") { d.dismiss() })
         }
         d.setContentView(box)
@@ -505,6 +478,7 @@ class BindingsActivity : Activity() {
         d.setOnDismissListener { pad.onCombo = null; waitDialog = null }
         waitDialog = d
         d.show()
+        d.window?.setLayout(minOf(resources.displayMetrics.widthPixels - Ui.dp(this, 56f), Ui.dp(this, 340f)), -2)
     }
 
     private fun handleKey(e: KeyEvent) = pad.handleKey(e)

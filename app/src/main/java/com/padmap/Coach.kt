@@ -49,31 +49,16 @@ object Coach {
         root.postDelayed({ if (root.isAttachedToWindow) show(root, screen, steps) }, 450)
     }
 
-    /** Nút "?" tròn nhỏ góc trên phải: xem lại hướng dẫn của màn này. */
-    fun helpButton(a: Activity, screen: String, steps: () -> List<Step>) {
-        val root = a.window.decorView as ViewGroup
-        val b = TextView(a).apply {
-            text = "?"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(Ui.ON_ACCENT)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            background = Ui.bg(Ui.ACCENT, 18f, null, a); elevation = Ui.dp(a, 4f).toFloat()
-            contentDescription = "Xem hướng dẫn màn này"
-            setOnClickListener { show(root, screen, steps()) }
-        }
-        val s = Ui.dp(a, 36f)
-        root.addView(b, FrameLayout.LayoutParams(s, s, Gravity.TOP or Gravity.END).apply {
-            topMargin = Ui.dp(a, 44f); rightMargin = Ui.dp(a, 16f)
-        })
-    }
-
     private class Dim(c: Context) : View(c) {
         var hole: RectF? = null
         private val dim = Paint().apply { color = Color.argb(185, 0, 0, 0) }
         private val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
-        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ACCENT; strokeWidth = 5f }
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ACCENT; strokeWidth = Ui.dp(c, 2.5f).toFloat() }
         init { setLayerType(LAYER_TYPE_HARDWARE, null) }
         override fun onDraw(c: Canvas) {
             c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
-            hole?.let { c.drawRoundRect(it, 24f, 24f, clear); c.drawRoundRect(it, 24f, 24f, ring) }
+            val r = Ui.dp(context, 26f).toFloat()
+            hole?.let { val k = minOf(r, it.height() / 2); c.drawRoundRect(it, k, k, clear); c.drawRoundRect(it, k, k, ring) }
         }
         override fun onTouchEvent(e: MotionEvent) = true // chặn chạm xuống màn bên dưới
     }
@@ -87,12 +72,12 @@ object Coach {
         layer.addView(dim, FrameLayout.LayoutParams(-1, -1))
         val card = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
-            val p = Ui.dp(c, 16f); setPadding(p, p, p, Ui.dp(c, 10f))
-            background = Ui.bg(Ui.CARD, 16f, Ui.ACCENT, c)
+            val p = Ui.dp(c, 20f); setPadding(p, p, p, Ui.dp(c, 14f))
+            background = Ui.bg(Ui.CARD, 26f, null, c); elevation = Ui.dp(c, 12f).toFloat(); isClickable = true
         }
-        val title = Ui.text(c, "", 17f, Ui.TEXT, true)
-        val body = Ui.text(c, "", 14f, Ui.TEXT).apply { setPadding(0, Ui.dp(c, 6f), 0, Ui.dp(c, 10f)); setLineSpacing(0f, 1.15f) }
-        val count = Ui.text(c, "", 12f, Ui.MUTED)
+        val title = Ui.text(c, "", 19f, Ui.TEXT, true)
+        val body = Ui.text(c, "", 15f, Ui.MUTED).apply { setPadding(0, Ui.dp(c, 7f), 0, Ui.dp(c, 12f)); setLineSpacing(0f, 1.18f) }
+        val count = Ui.text(c, "", 13f, Ui.MUTED, true)
         card.addView(title); card.addView(body)
         val btns = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fun link(t: String, color: Int, f: () -> Unit) = Ui.text(c, t, 14f, color, true).apply {
@@ -103,12 +88,12 @@ object Coach {
             prefs(c).edit().putBoolean("coach_$screen", true).apply { if (all) putBoolean("coachOff", true) }.apply()
             root.removeView(layer)
         }
-        val next = Ui.button(c, "Tiếp", true) {}
+        val next = Ui.button(c, "Tiếp", true) {}.apply { minHeight = Ui.dp(c, 44f); setPadding(Ui.dp(c, 22f), 0, Ui.dp(c, 22f), 0) }
         btns.addView(link("Bỏ qua", Ui.MUTED) { finish(false) })
-        btns.addView(link("Bỏ qua tất cả", Color.rgb(255, 120, 120)) { finish(true) })
+        btns.addView(link("Tắt hết", Ui.MUTED) { finish(true) })
         btns.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
         btns.addView(count, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = Ui.dp(c, 10f) })
-        btns.addView(next, LinearLayout.LayoutParams(-2, -2))
+        btns.addView(next, LinearLayout.LayoutParams(-2, Ui.dp(c, 44f)))
         card.addView(btns)
         val cardW = minOf(Ui.dp(c, 360f), (root.width * 0.9f).toInt().takeIf { it > 0 } ?: Ui.dp(c, 360f))
         layer.addView(card, FrameLayout.LayoutParams(cardW, -2))

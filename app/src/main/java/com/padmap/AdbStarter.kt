@@ -99,7 +99,10 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                     val grants = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; " +
                         "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
                         "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; "
-                    val cmd = "${grants}pkill -x padmap_server; sleep 0.3; export CLASSPATH=$apk; $how echo started"
+                    // Tắt phần chạy nền cũ (cài lại app hoặc xóa dữ liệu thì nó giữ mã cũ và chiếm cổng).
+                    // Tên tiến trình trong máy là "main" nên phải tìm theo dòng lệnh; ^ để không tự giết phiên shell này
+                    val kill = "pkill -x padmap_server; pkill -f '^padmap_server'; "
+                    val cmd = "${grants}${kill}sleep 0.3; export CLASSPATH=$apk; $how echo started"
                     val st = m.openStream("shell:$cmd")
                     try {
                         val out = readFor(st, 3000, "started")

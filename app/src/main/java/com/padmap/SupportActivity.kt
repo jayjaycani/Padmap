@@ -5,12 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.Toast
 import kotlin.concurrent.thread
 
@@ -25,51 +20,43 @@ class SupportActivity : Activity() {
         Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        Ui.fitInsets(body, Ui.dp(this, 20f))
-        body.addView(Ui.title(this, "Hỗ trợ & góp ý"))
-        body.addView(Ui.text(this, "Mình đọc hết và trả lời qua email trong 1–2 ngày.", 14f, Ui.MUTED))
+        body.addView(Ui.text(this, "Mình đọc hết và trả lời qua email trong 1 đến 2 ngày.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, 0, 0) })
 
-        body.addView(Ui.header(this, "Loại"))
-        val types = arrayOf("Báo lỗi", "Góp ý", "Hoàn tiền", "Khác")
-        val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        types.forEachIndexed { i, t -> group.addView(RadioButton(this).apply { id = 100 + i; text = t; setTextColor(Ui.TEXT); isChecked = i == 0 }) }
-        body.addView(group)
+        body.addView(Ui.header(this, "Bạn cần gì?"))
+        val types = listOf("Báo lỗi", "Góp ý", "Hoàn tiền", "Khác")
+        var type = 0
+        body.addView(Ui.choices(this, types, 0) { type = it })
 
         body.addView(Ui.header(this, "Nội dung"))
-        val msg = EditText(this).apply {
-            hint = "Bạn gặp gì? Lúc nào, ở game nào, bấm gì thì lỗi…"; minLines = 5; gravity = android.view.Gravity.TOP
-            setTextColor(Ui.TEXT); setHintTextColor(Ui.MUTED); background = Ui.bg(Ui.CARD, 12f, Ui.LINE, context)
-            val p = Ui.dp(context, 12f); setPadding(p, p, p, p)
-        }
+        val msg = Ui.field(this, "Lúc nào, ở game nào, bấm gì thì bị…").apply { minLines = 5; gravity = android.view.Gravity.TOP; background = Ui.bg(Ui.CARD, 20f, null, context) }
         body.addView(msg)
         body.addView(Ui.header(this, "Email để mình trả lời"))
-        val mail = EditText(this).apply {
-            hint = "ban@gmail.com"; inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or android.text.InputType.TYPE_CLASS_TEXT
-            setTextColor(Ui.TEXT); setHintTextColor(Ui.MUTED); background = Ui.bg(Ui.CARD, 12f, Ui.LINE, context)
-            val p = Ui.dp(context, 12f); setPadding(p, p, p, p)
-            setText(getSharedPreferences("padmap", MODE_PRIVATE).getString("contactEmail", ""))
+        val mail = Ui.field(this, "ban@gmail.com", getSharedPreferences("padmap", MODE_PRIVATE).getString("contactEmail", "") ?: "").apply {
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or android.text.InputType.TYPE_CLASS_TEXT
+            typeface = Ui.font(context, 400); background = Ui.bg(Ui.CARD, 20f, null, context)
         }
         body.addView(mail)
 
-        val info = CheckBox(this).apply { text = "Gửi kèm thông tin máy và nhật ký lỗi"; isChecked = true; setTextColor(Ui.TEXT) }
-        body.addView(info, Ui.lp(top = Ui.dp(this, 12f)))
-        body.addView(Ui.text(this, "Gồm: phiên bản PadMap, đời máy, Android, độ phân giải, tên tay cầm, nhật ký gần nhất. Không có mật khẩu hay dữ liệu cá nhân.", 12f, Ui.MUTED))
-        body.addView(Ui.text(this, "Muốn gửi ảnh chụp màn hình: đính kèm trong app email ở bước sau.", 12f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 6f), 0, 0) })
+        var info = true
+        val card = Ui.card(this)
+        card.addView(Ui.switchRow(this, 0, "Gửi kèm thông tin máy", "Đời máy, Android, tên tay cầm, nhật ký lỗi gần nhất. Không có mật khẩu hay dữ liệu cá nhân", true, divider = false) { info = it; true })
+        body.addView(card, Ui.lp(top = Ui.dp(this, 16f)))
+        body.addView(Ui.text(this, "Muốn gửi ảnh chụp màn hình thì đính kèm trong app email ở bước sau.", 13f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), Ui.dp(context, 12f), 0, 0) })
 
-        body.addView(Ui.button(this, "Gửi", primary = true) {
+        val send = Ui.button(this, "Gửi", primary = true) {
             val text = msg.text.toString().trim()
-            if (text.isEmpty()) { Toast.makeText(this, "Gõ nội dung trước đã", Toast.LENGTH_SHORT).show(); return@button }
-            val type = types[(group.checkedRadioButtonId - 100).coerceIn(0, 3)]
+            if (text.isEmpty()) { Toast.makeText(this, "Gõ nội dung trước đã", Toast.LENGTH_SHORT).show(); msg.requestFocus(); return@button }
             val email = mail.text.toString().trim()
             getSharedPreferences("padmap", MODE_PRIVATE).edit().putString("contactEmail", email).apply()
+            val kind = types[type]
             thread {
-                val extra = if (info.isChecked) "\n\n----- Thông tin tự gửi kèm -----\n" + deviceInfo() else ""
-                val full = "Loại: $type\nEmail liên hệ: ${email.ifEmpty { "(không ghi)" }}\n\n$text$extra"
-                runOnUiThread { send("[PadMap] $type", full) }
+                val extra = if (info) "\n\n----- Thông tin tự gửi kèm -----\n" + deviceInfo() else ""
+                val full = "Loại: $kind\nEmail liên hệ: ${email.ifEmpty { "(không ghi)" }}\n\n$text$extra"
+                runOnUiThread { send("[PadMap] $kind", full) }
             }
-        }.apply { minHeight = Ui.dp(context, 54f) }, Ui.lp(top = Ui.dp(this, 20f)))
-
-        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        }
+        val foot = LinearLayout(this).apply { addView(send, LinearLayout.LayoutParams(-1, Ui.dp(context, 54f))) }
+        Ui.screen(this, "Hỗ trợ và góp ý", body, foot)
     }
 
     private fun send(subject: String, text: String) {

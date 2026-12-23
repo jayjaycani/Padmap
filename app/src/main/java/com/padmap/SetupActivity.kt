@@ -3,6 +3,8 @@ package com.padmap
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -10,9 +12,12 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
@@ -21,75 +26,91 @@ class SetupActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var codeField: EditText
+    private val steps = ArrayList<Step>()
+
+    /** Một bước: số thứ tự (thành dấu tích khi xong), việc cần làm, nút bấm. */
+    private inner class Step(val n: Int, title: String, text: String, action: String, tg: String, onClick: () -> Unit) : LinearLayout(this@SetupActivity) {
+        private val badge = FrameLayout(context)
+        private val num = Ui.text(context, "$n", 15f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
+        private val tick = ImageView(context).apply { setImageResource(R.drawable.ic_check); val p = Ui.dp(context, 8f); setPadding(p, p, p, p) }
+        val btn = Ui.button(context, action) { onClick() }
+        init {
+            orientation = VERTICAL; tag = tg
+            val p = Ui.dp(context, 18f); setPadding(p, p, p, p)
+            background = Ui.bg(Ui.CARD, 24f, null, context)
+            val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            badge.addView(num, FrameLayout.LayoutParams(-1, -1)); badge.addView(tick, FrameLayout.LayoutParams(-1, -1))
+            head.addView(badge, LayoutParams(Ui.dp(context, 32f), Ui.dp(context, 32f)))
+            head.addView(Ui.text(context, title, 17f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 12f), 0, 0, 0) }, Ui.lp(w = 0, weight = 1f))
+            addView(head)
+            addView(Ui.text(context, text, 14.5f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 10f), 0, Ui.dp(context, 14f)); setLineSpacing(0f, 1.14f) })
+            addView(btn, Ui.lp(h = Ui.dp(context, 50f)))
+        }
+        fun show(done: Boolean, now: Boolean) {
+            num.visibility = if (done) View.INVISIBLE else View.VISIBLE; tick.visibility = if (done) View.VISIBLE else View.GONE
+            badge.background = Ui.bg(if (done) Color.argb(40, 61, 200, 120) else if (now) Ui.ACCENT else Ui.CARD2, 16f, null, context)
+            tick.imageTintList = ColorStateList.valueOf(Ui.OK); num.setTextColor(if (now) Ui.ON_ACCENT else Ui.TEXT)
+            btn.background = Ui.bg(if (now) Ui.ACCENT else Ui.CARD2, 100f, null, context); btn.setTextColor(if (now) Ui.ON_ACCENT else Ui.TEXT)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        Ui.fitInsets(body, Ui.dp(this, 20f))
-        body.addView(Ui.title(this, "Kích hoạt PadMap"))
-        body.addView(Ui.text(this, "Làm một lần. Không cần cài thêm app nào. Máy cần bật Wi‑Fi (không cần có mạng).", 14f, Ui.MUTED))
-
-        status = Ui.text(this, "", 14f, Ui.ACCENT_TEXT, true).apply {
-            setPadding(0, Ui.dp(context, 12f), 0, 0); setOnClickListener { showDiag(this@SetupActivity) }
+        body.addView(Ui.text(this, "Làm một lần, không cần máy tính. Máy cần bật Wi‑Fi, có mạng hay không đều được.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), 0) })
+        status = Ui.text(this, "", 14.5f, Ui.ACCENT_TEXT, true).apply {
+            background = Ui.bg(Ui.ACCENT_SOFT, 18f, null, context); val p = Ui.dp(context, 14f); setPadding(p, p, p, p); visibility = View.GONE
+            setOnClickListener { showDiag(this@SetupActivity) }
         }
-        body.addView(status)
+        body.addView(status, Ui.lp(top = Ui.dp(this, 14f)))
 
-        body.addView(step(1, "Bật Tùy chọn nhà phát triển",
-            "Cài đặt → Thông tin điện thoại → Thông tin phần mềm → chạm 7 lần vào \"Số hiệu bản tạo\" (Build number).",
-            "Mở Thông tin điện thoại") { open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number") })
+        steps += Step(1, "Bật Tùy chọn nhà phát triển", "Vào Thông tin phần mềm, chạm 7 lần vào \"Số hiệu bản tạo\" (Build number).",
+            "Mở Thông tin điện thoại", "c:s1") { open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number") }
+        steps += Step(2, "Bật Gỡ lỗi không dây", "Trong Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" (Wireless debugging) rồi chọn Cho phép.",
+            "Tới Gỡ lỗi không dây", "c:s2") { openWireless() }
+        val s3 = Step(3, "Ghép nối", "Bấm nút dưới, rồi trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã ghép nối\". Kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap và gõ 6 số đang hiện.",
+            "Bắt đầu ghép nối", "c:s3") { startPairing() }
+        steps += s3
+        codeField = Ui.field(this, "Hoặc gõ mã 6 số ở đây").apply { inputType = InputType.TYPE_CLASS_NUMBER; typeface = Ui.font(context, 400) }
+        s3.addView(codeField, Ui.lp(top = Ui.dp(this, 10f)))
+        val pair = Ui.button(this, "Ghép nối bằng mã này") { manualPair() }.apply { visibility = View.GONE }
+        s3.addView(pair, Ui.lp(h = Ui.dp(this, 50f), top = Ui.dp(this, 10f)))
+        codeField.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable) { pair.visibility = if (e.isNotEmpty()) View.VISIBLE else View.GONE }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        steps += Step(4, "Kích hoạt", "Lần sau, ví dụ khi khởi động lại máy, PadMap tự kích hoạt. Không được thì bật Gỡ lỗi không dây rồi bấm nút này.",
+            "Kích hoạt ngay", "c:s4") { activate() }
+        for (s in steps) body.addView(s, Ui.lp(top = Ui.dp(this, 14f)))
 
-        body.addView(step(2, "Bật Gỡ lỗi không dây",
-            "Trong Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" (Wireless debugging) và chọn Cho phép.",
-            "Tới Gỡ lỗi không dây") { openWireless() })
-
-        val s3 = step(3, "Ghép nối (chỉ lần đầu)",
-            "Bấm nút dưới, rồi trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã ghép nối\". " +
-                "Kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap và gõ 6 số đang hiện.",
-            "Bắt đầu ghép nối", primary = true) { startPairing() }
-        codeField = EditText(this).apply {
-            hint = "Hoặc gõ mã 6 số ở đây (khi chia đôi màn hình)"
-            inputType = InputType.TYPE_CLASS_NUMBER; setTextColor(Ui.TEXT); setHintTextColor(Ui.MUTED)
-        }
-        s3.addView(codeField, Ui.lp(top = Ui.dp(this, 6f)))
-        s3.addView(Ui.button(this, "Ghép nối bằng mã này") { manualPair() }, Ui.lp(top = Ui.dp(this, 6f)))
-        body.addView(s3)
-
-        body.addView(step(4, "Kích hoạt",
-            "Đã ghép nối rồi thì chỉ cần bật Gỡ lỗi không dây và bấm nút này (ví dụ sau khi khởi động lại máy). " +
-                "Kích hoạt xong có thể tắt Gỡ lỗi không dây.",
-            "Kích hoạt ngay", primary = true) { activate() })
-
-        body.getChildAt(3)?.tag = "c:s1"; body.getChildAt(4)?.tag = "c:s2"; s3.tag = "c:s3"; body.getChildAt(body.childCount - 1)?.tag = "c:s4"
-        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
-        val steps = listOf(
-            Coach.Step(null, "Kích hoạt PadMap (làm 1 lần)", "Để PadMap chạm thay bạn, Android cần cấp quyền qua \"Gỡ lỗi không dây\". Không cần máy tính, không cần root. Làm lần lượt 4 bước dưới đây."),
-            Coach.Step("c:s1", "Bước 1", "Mở Thông tin điện thoại → Thông tin phần mềm → chạm 7 lần vào \"Số hiệu bản tạo\" cho tới khi báo đã bật chế độ nhà phát triển."),
-            Coach.Step("c:s2", "Bước 2", "Vào Tùy chọn nhà phát triển → bật \"Gỡ lỗi không dây\" → Cho phép. Máy phải đang bật Wi‑Fi (không cần có mạng)."),
-            Coach.Step("c:s3", "Bước 3 – Ghép nối", "Bấm \"Bắt đầu ghép nối\" → trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã\" → kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap, gõ 6 số đang hiện. Chỉ làm lần đầu."),
-            Coach.Step("c:s4", "Bước 4 – Kích hoạt", "Bấm \"Kích hoạt ngay\". Những lần sau (vd sau khi khởi động lại máy) PadMap tự kích hoạt, hoặc chỉ cần bật Gỡ lỗi không dây rồi bấm nút này."),
+        val coach = listOf(
+            Coach.Step(null, "Kích hoạt PadMap", "Để PadMap chạm thay bạn, Android cần cấp quyền qua \"Gỡ lỗi không dây\". Không cần máy tính, không cần root. Bước nào xong sẽ có dấu tích xanh."),
+            Coach.Step("c:s1", "Bước 1", "Mở Thông tin điện thoại, vào Thông tin phần mềm, chạm 7 lần vào \"Số hiệu bản tạo\" cho tới khi báo đã bật chế độ nhà phát triển."),
+            Coach.Step("c:s2", "Bước 2", "Vào Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" rồi Cho phép. Máy phải đang bật Wi‑Fi."),
+            Coach.Step("c:s3", "Bước 3", "Bấm \"Bắt đầu ghép nối\", trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã\", kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap rồi gõ 6 số đang hiện. Chỉ làm lần đầu."),
+            Coach.Step("c:s4", "Bước 4", "Bấm \"Kích hoạt ngay\". Từ lần sau PadMap tự kích hoạt."),
         )
-        Coach.auto(this, "setup", steps)
-        Coach.helpButton(this, "setup") { steps }
+        Ui.screen(this, "Kích hoạt", body, help = { Coach.show(window.decorView as ViewGroup, "setup", coach) })
+        Coach.auto(this, "setup", coach)
+        mark()
         if (Build.VERSION.SDK_INT < 30)
-            setStatus("Máy Android 10 trở xuống không có Gỡ lỗi không dây. Hãy dùng Shizuku ở mục Công cụ.")
+            setStatus("Máy Android 10 trở xuống không có Gỡ lỗi không dây. Hãy dùng Shizuku: Cài đặt › Kích hoạt bằng Shizuku.")
     }
 
-    private fun step(n: Int, title: String, text: String, action: String, primary: Boolean = false, onClick: () -> Unit) =
-        Ui.card(this).apply {
-            val p = Ui.dp(context, 16f); setPadding(p, p, p, p)
-            val head = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            head.addView(TextView(context).apply {
-                this.text = "$n"; textSize = 14f; setTextColor(Ui.ON_ACCENT); gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                background = Ui.bg(Ui.ACCENT, 14f, null, context)
-            }, LinearLayout.LayoutParams(Ui.dp(context, 28f), Ui.dp(context, 28f)))
-            head.addView(Ui.text(context, title, 16f, Ui.TEXT, true).apply { setPadding(Ui.dp(context, 12f), 0, 0, 0) })
-            addView(head)
-            addView(Ui.text(context, text, 14f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 10f)) })
-            addView(Ui.button(context, action, primary) { onClick() })
-            layoutParams = Ui.lp(top = Ui.dp(context, 14f))
-        }
+    /** Đánh dấu bước đã xong, tô cam bước cần làm tiếp. */
+    private fun mark() {
+        fun on(k: String) = try { Settings.Global.getInt(contentResolver, k, 0) == 1 } catch (_: Throwable) { false }
+        val active = Bridge.svc != null
+        val paired = active || AdbStarter.paired(this)
+        val dev = active || on(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)
+        // Đã từng kích hoạt thì PadMap tự bật Gỡ lỗi không dây được, khỏi cần làm lại bước 2
+        val wifi = active || on("adb_wifi_enabled") || paired && Starter.canToggleWireless(this)
+        val done = listOf(dev, wifi, paired, active)
+        val next = done.indexOf(false)
+        steps.forEachIndexed { i, s -> s.show(done[i], i == next) }
+    }
 
     /** Mở trang Cài đặt; [highlight] = khóa của mục cần cuộn tới và nháy sáng. */
     private fun open(action: String, highlight: String? = null) {
@@ -101,7 +122,7 @@ class SetupActivity : Activity() {
         try { startActivity(i) } catch (_: Throwable) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
 
-    private fun setStatus(s: String) = ui.post { status.text = s }
+    private fun setStatus(s: String) = ui.post { status.text = s; status.visibility = if (s.isEmpty()) View.GONE else View.VISIBLE; mark() }
 
     private fun startPairing() {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -136,7 +157,8 @@ class SetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        PairService.status.takeIf { it.isNotEmpty() }?.let { status.text = it }
+        PairService.status.takeIf { it.isNotEmpty() }?.let { setStatus(it) }
+        mark()
         if (Bridge.svc != null && PairService.status == "Đã kích hoạt") { PairService.status = ""; finish() }
     }
 
@@ -144,7 +166,7 @@ class SetupActivity : Activity() {
         fun explain(r: String?): String? = when (r) {
             null -> null
             Starter.NEED_PAIR -> "Chưa ghép nối. Làm bước 3."
-            Starter.NEED_WIRELESS -> "Chưa kết nối được Gỡ lỗi không dây. Bấm \"Mở Gỡ lỗi qua Wi‑Fi\", tắt rồi bật lại công tắc, quay lại bấm Kích hoạt."
+            Starter.NEED_WIRELESS -> "Chưa nối được Gỡ lỗi không dây. Mở mục đó, tắt rồi bật lại công tắc, quay lại đây bấm Kích hoạt."
             Starter.FAILED -> "Không khởi động được PadMap. Bấm \"Chi tiết lỗi\" để xem và gửi cho người hỗ trợ."
             else -> r
         }
@@ -161,11 +183,8 @@ class SetupActivity : Activity() {
         /** Hộp hiện chi tiết kỹ thuật của lỗi, có nút sao chép. */
         fun showDiag(a: Activity) {
             val d = Starter.lastDiag ?: return
-            val tv = TextView(a).apply {
-                text = d; textSize = 11f; setTextIsSelectable(true); typeface = android.graphics.Typeface.MONOSPACE
-                val p = Ui.dp(a, 16f); setPadding(p, p, p, p)
-            }
-            android.app.AlertDialog.Builder(a).setTitle("Chi tiết lỗi").setView(ScrollView(a).apply { addView(tv) })
+            val tv = Dlg.note(a, d).apply { textSize = 11.5f; setTextIsSelectable(true); typeface = android.graphics.Typeface.MONOSPACE }
+            Dlg(a).setTitle("Chi tiết lỗi").setView(tv)
                 .setPositiveButton("Sao chép") { _, _ ->
                     (a.getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText("PadMap", d))

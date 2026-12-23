@@ -31,7 +31,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
-- (Người dùng báo 23/12, ảnh build-70) Giữ thẻ trò chơi để kéo: thẻ nhấc lên có mảng xám loang dở (hiệu ứng chạm bị chụp giữa chừng, không phủ hết thẻ). Người dùng muốn: giữ thì CẢ thẻ phủ màu xám (giống lúc ấn), không loang dở. Cách sửa: khi giữ đủ lâu thì cho hiệu ứng chạm chạy hết (jumpDrawablesToCurrentState) rồi mới chụp bóng, hoặc vẽ bóng thẻ kèm lớp xám mờ phủ đều cả thẻ (bo góc).
+(trống)
 
 ## Gợi ý chờ người dùng duyệt
 - (22/12) Giao diện mới + giá + lộ trình: tài liệu https://claude.ai/artifact/VL2LL9FHeB4rTvUzCfN7Ku ; bản vẽ https://claude.ai/artifact/4tBC8g1p3Y4CsY2yudeguQ (nền tối, 1 màu nhấn cam, font Be Vietnam Pro, 3 tab Trang chủ / Bộ phím / Cài đặt, 1 nút nổi có menu + vùng kéo để ẩn, trang Pro: tuần 15.000đ, trọn đời 99.000đ / 49.000đ cho 100 người đầu). Chờ người dùng duyệt rồi mới làm lại giao diện.
@@ -50,6 +50,18 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **GIAO DIỆN MỚI (23/12, build kế tiếp build-72)** – làm lại toàn bộ sau khi người dùng chê khung chữ nhật quanh icon vuông (lỗi mình kéo khung theo bề ngang chữ):
+  · Trang chủ: "sân khấu" ở đầu màn đổi màu theo trạng thái (đêm = chưa kích hoạt, bình minh = sẵn sàng, cam rực có vòng sóng = đang chạy). Tay cầm chớp mắt, mắt nhìn theo cần analog thật, buồn khi chưa nối tay cầm. Hai ô nhỏ (Đã kích hoạt / tên tay cầm) bấm được. Lỗi kích hoạt hiện ngay ở đó kèm nút "Mở Gỡ lỗi không dây" / "Chi tiết lỗi".
+  · Thẻ game kiểu bìa: nền pha từ chính màu icon, icon vuông tràn viền, nút ▶ trắng. Giữ thẻ thì cả thẻ phủ xám đều rồi nhấc lên (sửa lỗi xám loang dở).
+  · Trang trò chơi: ảnh nền theo game, nút Chơi + Đặt nút, thẻ Đá AI hình sân cỏ, các mục còn lại gom vào 3 dòng.
+  · Hộp thoại nào cũng là tờ trượt từ dưới lên; chọn bố cục mẫu có hình thu nhỏ từng thể loại.
+  · Màn chỉnh trên game: chữ trong chấm = nút tay cầm (A, RT, RB+A…), chọn chấm thì đầu mũi tên ghi nút của từng hướng. Menu nút nổi và nút AI tự nhích vào khi sát mép màn.
+  · Phông Be Vietnam Pro, biểu tượng Phosphor, icon app cùng nét với linh vật trong app.
+  · Đi trong app bằng tay cầm: D‑pad di chuyển, A bấm, B quay lại, có viền rõ quanh chỗ đang chọn.
+  · Sửa thêm: bấm Kích hoạt rồi thoát ngay bị văng app; màn ngang nút chính bị che; cỡ chữ máy to bị cắt chữ.
+  · LỖI NẶNG tìm ra khi chạy thử thật trên máy ảo: gỡ app cài lại (hoặc xóa dữ liệu) mà không khởi động lại máy thì kích hoạt luôn thất bại, vì phần chạy nền cũ còn chiếm cổng mà lệnh tắt nó sai tên. Đã sửa. Quan trọng cho lúc đổi khóa ký để bán (mọi người phải gỡ rồi cài lại).
+  · Đã soi trên máy ảo: Android 15 và Android 9, sáng / tối, chữ to, máy nhỏ 360dp, tablet, màn ngang, tay cầm ảo tên GameSir. CHƯA thử trên máy thật.
+  · Cách soi: đẩy lên nhánh `ui2` là CI tự mở máy ảo, chụp ~100 màn, đưa ảnh vào nhánh `ui-shots` (Android 15) và `ui-shots-28` (Android 9). Có cả bài chạy thật đầu cuối: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm (`real.txt`).
 - build-72 (23/12): màn chính kiểu Mantis: thanh 3 tab dưới đáy (Trang chủ / Trò chơi / Cài đặt), thanh trên gọn (logo + đổi nền + ?), thẻ trạng thái mới (tiêu đề Sẵn sàng / Đang chạy, 2 dòng chấm màu Kích hoạt + Tay cầm), hàng game chơi nhanh ở Trang chủ (chạm = chơi, giữ = thiết lập), thẻ "Mới dùng PadMap?". Cài đặt + Trợ giúp gộp thành danh sách phẳng có nhóm, thêm dòng Phiên bản. Nút Back ở tab khác về Trang chủ.
 - build-71 (23/12): bù chỗ thua Mantis cho trò tự tạo (eFootball không đổi):
   · Xoay camera bằng cần phải (vùng xoay, gạt nhẹ chậm / mạnh nhanh, hết tầm tự đặt lại tay; chỉnh tốc độ + tầm trong màn đặt nút).

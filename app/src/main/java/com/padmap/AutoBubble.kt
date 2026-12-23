@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -17,7 +16,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import kotlin.math.abs
@@ -54,46 +52,34 @@ class AutoBubble(private val ctx: Context) {
         if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
 
-    /** Nút tròn vẽ tay: dòng trên "AI" (hoặc 2 sọc trắng khi tạm dừng), dòng dưới số trận. */
+    /** Nút tròn vẽ tay: dòng trên "AI" (hoặc 2 vạch khi tạm dừng), dòng dưới số trận. Xanh cỏ = đang chạy, cam = tạm dừng. */
     private class Round(c: Context) : View(c) {
         var paused = false
         var count = ""
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
-        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER }
+        private val f1 = Ui.font(c, 800); private val f2 = Ui.font(c, 700)
+        init {
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { val m = v.width / 24; o.setOval(m, m, v.width - m, v.height - m) }
+            }
         }
-        private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val r = w / 2
-            ring.strokeWidth = w * 0.045f
-            bg.color = if (paused) Color.rgb(222, 150, 40) else Color.rgb(30, 150, 90)
+            ring.strokeWidth = w * 0.042f
+            val (a, b) = if (paused) Color.rgb(255, 154, 58) to Color.rgb(226, 88, 12) else Color.rgb(38, 158, 100) to Color.rgb(12, 92, 56)
+            bg.shader = android.graphics.LinearGradient(0f, 0f, 0f, w, a, b, android.graphics.Shader.TileMode.CLAMP)
             c.drawCircle(r, r, r - ring.strokeWidth, bg)
             c.drawCircle(r, r, r - ring.strokeWidth, ring)
-            txt.textSize = w * 0.25f
             if (paused) {
-                val bh = w * 0.2f; val bw = w * 0.07f; val gap = w * 0.06f; val top = w * 0.2f
-                c.drawRoundRect(r - gap - bw, top, r - gap, top + bh, 2f, 2f, bar)
-                c.drawRoundRect(r + gap, top, r + gap + bw, top + bh, 2f, 2f, bar)
-            } else c.drawText("AI", r, w * 0.42f, txt)
-            c.drawText(count, r, w * 0.73f, txt)
-        }
-    }
-
-    /** Biểu tượng trong menu: 0 = 2 sọc trắng, 1 = ▶ trắng, 2 = ■ đỏ. */
-    private class Icon(c: Context, val kind: Int) : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(c: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat(); val s = minOf(w, h) * 0.38f
-            val cx = w / 2; val cy = h / 2
-            p.color = if (kind == 2) Color.rgb(255, 110, 110) else Color.WHITE
-            when (kind) {
-                0 -> { val bw = s * 0.5f
-                    c.drawRoundRect(cx - s * 0.8f, cy - s, cx - s * 0.8f + bw, cy + s, 2f, 2f, p)
-                    c.drawRoundRect(cx + s * 0.8f - bw, cy - s, cx + s * 0.8f, cy + s, 2f, 2f, p) }
-                1 -> c.drawPath(Path().apply { moveTo(cx - s * 0.75f, cy - s); lineTo(cx + s, cy); lineTo(cx - s * 0.75f, cy + s); close() }, p)
-                else -> c.drawRect(cx - s * 0.8f, cy - s * 0.8f, cx + s * 0.8f, cy + s * 0.8f, p)
-            }
+                val bh = w * 0.2f; val bw = w * 0.07f; val gap = w * 0.055f; val top = w * 0.21f
+                txt.alpha = 255
+                c.drawRoundRect(r - gap - bw, top, r - gap, top + bh, bw / 2, bw / 2, txt)
+                c.drawRoundRect(r + gap, top, r + gap + bw, top + bh, bw / 2, bw / 2, txt)
+            } else { txt.typeface = f1; txt.textSize = w * 0.25f; c.drawText("AI", r, w * 0.43f, txt) }
+            txt.typeface = f2; txt.textSize = w * if (count.length > 3) 0.2f else 0.24f
+            c.drawText(count, r, w * 0.72f, txt)
         }
     }
 
@@ -230,30 +216,32 @@ class AutoBubble(private val ctx: Context) {
     private fun toggleMenu() {
         if (menu != null) { closeMenu(); return }
         val b = lp ?: return
+        val w = dp(196f)
         val box = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = dp(6f); setPadding(pad, pad, pad, pad)
-            background = Ui.bg(Color.argb(235, 25, 27, 34), 16f, null, ctx)
+            orientation = LinearLayout.VERTICAL; clipToOutline = true
+            setPadding(0, dp(6f), 0, dp(6f))
+            background = Ui.bg(Ui.CARD, 24f, null, ctx); elevation = dp(8f).toFloat()
         }
-        fun item(icon: Int?, t: String, color: Int, act: () -> Unit) {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14f), dp(10f), dp(18f), dp(10f))
-                setOnClickListener { closeMenu(); act() }
-            }
-            if (icon != null) row.addView(Icon(ctx, icon), LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { rightMargin = dp(10f) })
-            row.addView(TextView(ctx).apply {
-                text = t; textSize = 15f; setTextColor(color); typeface = android.graphics.Typeface.DEFAULT_BOLD
-            })
-            box.addView(row)
-        }
-        if (st == "pause") item(1, "Tiếp tục", Color.WHITE) { send("resume") }
-        else item(0, "Tạm dừng", Color.WHITE) { send("pause") }
-        item(2, "Dừng hẳn", Color.rgb(255, 110, 110)) { send("stop") }
-        item(null, "Đóng", Color.rgb(170, 170, 180)) {}
+        fun item(icon: Int, t: String, tint: Int, color: Int, act: () -> Unit) = box.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48f)
+            setPadding(dp(18f), 0, dp(18f), 0)
+            addView(android.widget.ImageView(ctx).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(tint) },
+                LinearLayout.LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(14f) })
+            addView(Ui.text(ctx, t, 15f, color, true)); foreground = Ui.ripple(ctx)
+            setOnClickListener { closeMenu(); act() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        if (st == "pause") item(R.drawable.ic_play, "Tiếp tục", Ui.ACCENT_TEXT, Ui.TEXT) { send("resume") }
+        else item(R.drawable.ic_pause, "Tạm dừng", Ui.ACCENT_TEXT, Ui.TEXT) { send("pause") }
+        item(R.drawable.ic_stop, "Dừng hẳn", Ui.DANGER, Ui.DANGER) { send("stop") }
+        item(R.drawable.ic_x, "Đóng menu", Ui.MUTED, Ui.MUTED) {}
         box.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) closeMenu(); false }
-        val p = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, outside = true).apply {
-            x = b.x + dp(64f); y = b.y
+        // Nút nổi sát mép phải thì menu mở sang trái; nằm thấp thì nhích lên cho vừa màn
+        val pt = android.graphics.Point()
+        @Suppress("DEPRECATION") (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(pt)
+        box.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val p = params(w, WindowManager.LayoutParams.WRAP_CONTENT, outside = true).apply {
+            x = if (b.x + dp(29f) > pt.x / 2) b.x - w - dp(8f) else b.x + dp(66f)
+            y = b.y.coerceIn(dp(8f), (pt.y - box.measuredHeight - dp(8f)).coerceAtLeast(dp(8f)))
         }
         runCatching { wm.addView(box, p) }.onSuccess { menu = box }
     }
