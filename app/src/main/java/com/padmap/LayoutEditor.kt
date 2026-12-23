@@ -43,7 +43,7 @@ class LayoutEditor(private val ctx: Context) {
     private var trash: View? = null
     private var editor: View? = null
 
-    private fun overlayParams(w: Int, h: Int, touchable: Boolean, focusable: Boolean = false) = WindowManager.LayoutParams(
+    internal fun overlayParams(w: Int, h: Int, touchable: Boolean, focusable: Boolean = false) = WindowManager.LayoutParams(
         w, h,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         (if (focusable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) or
@@ -63,14 +63,14 @@ class LayoutEditor(private val ctx: Context) {
         if (Build.VERSION.SDK_INT >= 30 && w == WindowManager.LayoutParams.MATCH_PARENT && h == WindowManager.LayoutParams.MATCH_PARENT) fitInsetsTypes = 0
     }
 
-    private fun realSize(): Pair<Int, Int> {
+    internal fun realSize(): Pair<Int, Int> {
         val d = (ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
         val p = android.graphics.Point()
         @Suppress("DEPRECATION") d.getRealSize(p)
         return p.x to p.y
     }
 
-    private fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
+    internal fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
 
     // =====================================================================
     // Bút nổi
@@ -196,8 +196,9 @@ class LayoutEditor(private val ctx: Context) {
         tile(R.drawable.ic_card, "Bảng phím", false) { showChart(now) }
         card.addView(quick)
         card.addView(item(R.drawable.ic_move, "Sửa vị trí nút") { openEditor() })
-        val efb = ConfigStore.isEfootball(ctx)
-        // Chụp bố cục đọc màn Button Configuration của eFootball, game khác không có
+        val efb = ConfigStore.isEfootball(ctx) || ConfigStore.activeGame(ctx).name.startsWith("eFootball") // cả bản sao "eFootball 2"
+        // eFootball thì chụp ảnh màn cài nút là tự đặt; game khác thì chỉ tay vào từng nút
+        if (!efb) card.addView(item(R.drawable.ic_touch, "Đặt nút nhanh") { openQuick() })
         if (efb) card.addView(item(R.drawable.ic_camera, "Chụp bố cục") { onCapture?.invoke() ?: toast("Mở từ trang trò chơi › Tự đặt nút") })
         card.addView(item(if (aiOn) R.drawable.ic_stop else if (efb) R.drawable.ic_ball else R.drawable.ic_touch,
             (if (aiOn) "Dừng " else "Bật ") + if (efb) "Đá AI" else "tự bấm") {
@@ -464,6 +465,7 @@ class LayoutEditor(private val ctx: Context) {
                     lowBattery()
                     ui.post {
                         if (menu == null) v.visibility = if (away) View.GONE else View.VISIBLE
+                        if (menu == null && chart == null && editor == null) (v.layoutParams as? WindowManager.LayoutParams)?.let { quick.nudge(it.x, it.y, v.width, away) }
                         val mood = when (st) { "running" -> Mascot.Mood.HAPPY; "waiting" -> Mascot.Mood.SAD; else -> Mascot.Mood.SLEEP }
                         val cur = v.background as? Mascot
                         if (cur == null || cur.mood != mood) v.background = Mascot(mood)
@@ -476,7 +478,7 @@ class LayoutEditor(private val ctx: Context) {
     }
 
     fun hideAll() {
-        closeMenu(); closeChart(); dismissChip()
+        closeMenu(); closeChart(); dismissChip(); quick.hideNudge(); if (quick.open) quick.close(false)
         floater?.let { runCatching { wm.removeView(it) } }; floater = null
         hideTrash()
         editor?.let { runCatching { wm.removeView(it) } }; editor = null
@@ -747,7 +749,7 @@ class LayoutEditor(private val ctx: Context) {
             "joystick" -> listOf(c("joystickRadius", 0.16)) to (0.05 to 0.30)
             "aim" -> listOf(c("aimRadiusX", 0.3), c("aimRadiusY", 0.45)) to (0.05 to 0.70)
             "pen" -> listOf(c("penRadiusX", 0.3), c("penRadiusY", 0.5)) to (0.10 to 0.80)
-            "dash" -> (if (ConfigStore.isEfootball(ctx)) listOf(c("flickDist", 0.2)) else emptyList()) to (0.05 to 0.40)
+            "dash" -> (if (ConfigStore.hasFlick(cfg)) listOf(c("flickDist", 0.2)) else emptyList()) to (0.05 to 0.40)
             else -> {
                 val g = cfg.optDouble("swipeDist", 0.12)
                 // Cả cụm hướng vuốt của điểm này cùng co giãn
@@ -772,26 +774,49 @@ class LayoutEditor(private val ctx: Context) {
     // ----- Mở / đóng -----
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun openEditor() {
+    internal fun openEditor() {
+        if (editor != null) return
         realSize().let { (w, h) ->
             if (w < h) { toast("Mở game (màn hình ngang) rồi bấm nút tay cầm nổi để chỉnh"); return }
         }
         floater?.let { runCatching { wm.removeView(it) } }; floater = null
-        OverlayService.instance?.hud?.hideAll()
-        // Chụp màn game trước khi phủ lớp chỉnh, để kính lúp phóng to đúng nút của game
+        withShot("Đang mở màn chỉnh…") { shot = it; openCanvas() }
+    }
+
+    /** Chụp màn game trước khi phủ lớp chỉnh, để kính lúp phóng to đúng nút của game. Chụp chậm quá thì đi tiếp, không có lúp. */
+    private fun withShot(msg: String, then: (android.graphics.Bitmap?) -> Unit) {
+        OverlayService.instance?.hud?.hideAll(); quick.hideNudge()
         val sv = Bridge.svc
-        if (sv == null) { openCanvas(); return }
+        if (sv == null) { then(null); return }
         // Báo ngay là đang mở; dòng này nằm dưới thanh công cụ nên không lẫn vào ảnh kính lúp
-        val wait = Ui.text(ctx, "Đang mở màn chỉnh…", 14.5f, Ui.TEXT, true).apply { background = Ui.bg(Ui.CARD, 100f, null, ctx); includeFontPadding = false; setPadding(Ui.dp(ctx, 18f), Ui.dp(ctx, 11f), Ui.dp(ctx, 18f), Ui.dp(ctx, 11f)) }
+        val wait = Ui.text(ctx, msg, 14.5f, Ui.TEXT, true).apply { background = Ui.bg(Ui.CARD, 100f, null, ctx); includeFontPadding = false; setPadding(Ui.dp(ctx, 18f), Ui.dp(ctx, 11f), Ui.dp(ctx, 18f), Ui.dp(ctx, 11f)) }
         runCatching { wm.addView(wait, overlayParams(WRAP_CONTENT, WRAP_CONTENT, false).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 22f) }) }
-        var opened = false
-        val open = { if (!opened) { opened = true; runCatching { wm.removeView(wait) }; openCanvas() } }
-        ui.postDelayed(open, 1200) // chụp chậm quá thì vào luôn, không cần lúp
+        var gone = false
+        fun go(b: android.graphics.Bitmap?) { if (!gone) { gone = true; runCatching { wm.removeView(wait) }; then(b) } }
+        ui.postDelayed({ go(null) }, 1200)
         thread {
             Thread.sleep(90)
             val b = try { sv.auto("shot").takeIf { it.length > 100 }?.let { val by = android.util.Base64.decode(it, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size) } } catch (_: Throwable) { null }
-            ui.post { if (!opened) shot = b; open() }
+            ui.post { go(b) }
         }
+    }
+
+    // ----- Đặt nút nhanh -----
+    internal val quick by lazy { QuickPlace(ctx, this) }
+
+    /** Mở ngay (đang ở trong trận). */
+    internal fun openQuick() {
+        if (editor != null || quick.open) return
+        val (w, h) = realSize()
+        if (w < h) { toast("Vào trận (màn hình ngang) rồi bấm Đặt nút nhanh"); return }
+        floater?.let { runCatching { wm.removeView(it) } }; floater = null
+        withShot("Đang mở…") { quick.start(it) }
+    }
+
+    /** Từ trang trò chơi: hiện nút nổi, vào trận rồi bấm. */
+    fun armQuick() {
+        armChip(R.drawable.ic_touch, "Đặt nút nhanh") { openQuick() }
+        toast("Vào trận rồi bấm \"Đặt nút nhanh\". Không dùng nữa: bấm ✕.")
     }
 
     /** Ảnh màn game lúc mở màn chỉnh (cho kính lúp), null nếu không chụp được. */
@@ -933,7 +958,7 @@ class LayoutEditor(private val ctx: Context) {
                         "joystick" -> cfg.optDouble("joystickRadius", 0.16) * sh to cfg.optDouble("joystickRadius", 0.16) * sh
                         "aim" -> cfg.optDouble("aimRadiusX", 0.3) * sw to cfg.optDouble("aimRadiusY", 0.45) * sh
                         "pen" -> cfg.optDouble("penRadiusX", 0.3) * sw to cfg.optDouble("penRadiusY", 0.5) * sh
-                        "dash" -> if (ConfigStore.isEfootball(ctx)) cfg.optDouble("flickDist", 0.2) * sh to cfg.optDouble("flickDist", 0.2) * sh else 0.0 to 0.0
+                        "dash" -> if (ConfigStore.hasFlick(cfg)) cfg.optDouble("flickDist", 0.2) * sh to cfg.optDouble("flickDist", 0.2) * sh else 0.0 to 0.0
                         else -> pts.firstOrNull { it.key == k }?.acts?.firstOrNull { it.optString("dir") in setOf("aim", "look") }?.let {
                             val r = it.optDouble("dist", if (it.optString("dir") == "look") 0.22 else 0.14) * sh; r to r } ?: (0.0 to 0.0)
                     }
@@ -1197,6 +1222,7 @@ class LayoutEditor(private val ctx: Context) {
             ConfigStore.syncModes(cfg)
             cfg.optJSONObject("pos")?.let { ConfigStore.storePos(ctx, cfg, it) }
             ConfigStore.save(ctx, cfg)
+            QuickPlace.markDone(ctx) // đã tự kéo cho khớp thì khỏi nhắc đặt nhanh
             toast("Đã lưu")
         }
         if (pausedMapping) {
@@ -1573,8 +1599,8 @@ class LayoutEditor(private val ctx: Context) {
 
         // Thông số riêng của điểm (joystick, phạt góc, pen, flick)
         params[p.key]?.let { list ->
-            if (p.key == "dash" && !ConfigStore.isEfootball(ctx)) return@let
             for (pr in list) {
+                if (pr.key.startsWith("rDrag") && !cfg.optBoolean("rDrag", true)) continue
                 val cur = cfg.optDouble(pr.key, pr.def)
                 bx.addView(slider(pr.name, cur, true, pr.min, pr.max, pr.step, pr.unit,
                     onReset = { cfg.put(pr.key, defOf(pr.key, pr.def)); canvasView.invalidate(); showPanel(p) }) { x ->

@@ -46,7 +46,8 @@ object SettingsPage {
         h.addView(Ui.row(a, R.drawable.ic_gift, "Có gì mới") { News.show(a) })
         h.addView(Ui.row(a, R.drawable.ic_intro, "Xem nhanh trong 1 phút") { go(IntroActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_book, "Hướng dẫn sử dụng") { go(GuideActivity::class.java) })
-        h.addView(Ui.row(a, R.drawable.ic_chat, "Hỗ trợ và góp ý", "Báo lỗi, góp ý, yêu cầu hoàn tiền") { go(SupportActivity::class.java) })
+        val mail = Inbox.unread(a)
+        h.addView(Ui.row(a, R.drawable.ic_chat, "Hỗ trợ và góp ý", if (mail > 0) "PadMap đã trả lời thư của bạn" else "Báo lỗi, góp ý, yêu cầu hoàn tiền", value = if (mail > 0) "$mail thư mới" else null, chevron = true) { go(SupportActivity::class.java) })
         h.addView(Ui.row(a, R.drawable.ic_shield, "Điều khoản sử dụng", divider = false) { Terms.show(a, needAgree = false) })
         body.addView(h)
 

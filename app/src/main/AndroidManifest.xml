@@ -72,6 +72,8 @@
         <activity android:name=".IntroActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".PadTestActivity" android:exported="false" />
         <activity android:name=".SupportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ThreadActivity" android:exported="false" android:launchMode="singleTop" />
+        <service android:name=".ReplyJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".GuideActivity" android:exported="false" />
         <activity android:name=".AutoRulesActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

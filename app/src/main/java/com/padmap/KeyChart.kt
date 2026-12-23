@@ -50,6 +50,7 @@ object KeyChart {
             efb && layout == "corner" -> one += Item("rs:", "Kéo hướng đá phạt góc")
             efb && layout == "penalty" -> one += Item("rs:", "Kéo rồi buông để sút pen")
             efb -> one += Item("rs:", "Gạt: skill, giữ: kéo Dash")
+            ConfigStore.hasFlick(cfg) -> one += Item("rs:", "Kỹ thuật theo hướng gạt")
         }
         for (a in acts) for (k in ConfigStore.combos(a)) (if ('+' in k) two else one) += Item(k, short(a) + (Press.summary(a).let { if (it.isEmpty()) "" else " (" + it.replaceFirstChar { ch -> ch.lowercase() } + ")" }), a.optString("id"))
         val lays = ConfigStore.layoutList(cfg)

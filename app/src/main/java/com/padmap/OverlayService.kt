@@ -62,6 +62,7 @@ class OverlayService : Service() {
             return START_STICKY
         }
         if (intent?.action == ACTION_CAPTURE) { armCapture(); return START_STICKY }
+        if (intent?.action == ACTION_QUICK) { if (Settings.canDrawOverlays(this)) layoutEditor.armQuick(); return START_STICKY }
         if (intent?.action == ACTION_AUTO_MAP) { startMapWatch(); return START_STICKY }
         if (intent?.action == ACTION_PICK_POINT) {
             val act = intent.getStringExtra("act") ?: "tap"
@@ -236,6 +237,7 @@ class OverlayService : Service() {
 
     companion object {
         const val ACTION_CAPTURE = "com.padmap.CAPTURE"
+        const val ACTION_QUICK = "com.padmap.QUICK_PLACE"
         const val ACTION_AUTO_MAP = "com.padmap.AUTO_MAP"
         const val ACTION_AUTO_BUBBLE = "com.padmap.AUTO_BUBBLE"
         const val ACTION_PICK_POINT = "com.padmap.PICK_POINT"

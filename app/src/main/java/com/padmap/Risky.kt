@@ -15,9 +15,10 @@ object Risky {
         "com.activision.callofduty.shooter", "com.garena.game.codm", "com.vng.codmvn",
         "com.riotgames.league.wildrift", "com.riotgames.league.wildriftvn", "com.mobile.legends",
         "com.tencent.tmgp.sgame", "com.riotgames.valorant", "com.tencent.lolm",
+        "com.garena.game.fcmobilevn", "com.ea.gp.fifamobile",
     )
     private val words = listOf("pubg", "free fire", "freefire", "liên quân", "lien quan", "arena of valor", "call of duty", "cod mobile",
-        "tốc chiến", "wild rift", "mobile legends", "valorant", "honor of kings")
+        "tốc chiến", "wild rift", "mobile legends", "valorant", "honor of kings", "fc mobile", "fcmobile", "fifa mobile")
 
     fun isRisky(pkg: String?, name: String?): Boolean {
         if (pkg != null && pkg in pkgs) return true
@@ -29,13 +30,28 @@ object Risky {
         "PadMap không sửa game, nhưng không thể bảo đảm an toàn cho tài khoản của bạn.\n\n" +
         "• Nên thử trên tài khoản phụ trước.\n• Tài khoản bị khóa do game không được hoàn tiền."
 
+    /** Thêm luật riêng của nhà phát hành nếu họ nói rõ mức phạt. */
+    private fun msg(pkg: String?) = if (pkg == "com.garena.game.fcmobilevn")
+        "Garena ghi rõ: dùng phần mềm thứ ba có thể bị khóa 30 ngày hoặc vĩnh viễn ngay từ lần đầu. $MSG" else MSG
+
     /** Hỏi trước khi thêm game có rủi ro; game bình thường thì chạy luôn. */
     fun confirm(a: Activity, pkg: String?, name: String?, onOk: () -> Unit) {
         if (!isRisky(pkg, name)) { onOk(); return }
+        ask(a, pkg, name, "Vẫn thêm", "Không thêm", onOk)
+    }
+
+    /** Trò PadMap tự thêm (xem [Ready]) thì chưa ai được hỏi: hỏi một lần trước khi chơi lần đầu. */
+    fun gate(a: Activity, id: String, pkg: String?, name: String?, onOk: () -> Unit) {
+        val p = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE)
+        if (!p.getBoolean("auto_$id", false) || !isRisky(pkg, name)) { onOk(); return }
+        ask(a, pkg, name, "Vẫn chơi", "Thôi") { p.edit().remove("auto_$id").apply(); onOk() }
+    }
+
+    private fun ask(a: Activity, pkg: String?, name: String?, yes: String, no: String, onOk: () -> Unit) {
         val cb = Ui.check(a, "Tôi hiểu và tự chịu trách nhiệm")
         val box = LinearLayout(a).apply { val p = Ui.dp(a, 18f); setPadding(p, 0, p, 0); addView(cb) }
-        val d = Dlg(a).setTitle("${name ?: "Game này"} có chống gian lận").setMessage(MSG).setView(box)
-            .setPositiveButton("Vẫn thêm") { _, _ -> onOk() }.setNegativeButton("Không thêm", null)
+        val d = Dlg(a).setTitle("${name ?: "Game này"} có chống gian lận").setMessage(msg(pkg)).setView(box)
+            .setPositiveButton(yes) { _, _ -> onOk() }.setNegativeButton(no, null)
         d.setOnShowListener {
             val b = d.getButton(Dlg.BUTTON_POSITIVE); Ui.enable(b, false)
             cb.setOnCheckedChangeListener { _, on -> Ui.enable(b, on) }
@@ -43,8 +59,8 @@ object Risky {
         d.show()
     }
 
-    fun info(a: Activity, name: String?) {
-        Dlg(a).setTitle("${name ?: "Game này"} có chống gian lận").setMessage(MSG).setPositiveButton("Đã hiểu", null).show()
+    fun info(a: Activity, name: String?, pkg: String? = null) {
+        Dlg(a).setTitle("${name ?: "Game này"} có chống gian lận").setMessage(msg(pkg)).setPositiveButton("Đã hiểu", null).show()
     }
 
     /** Đá AI trên eFootball: cảnh báo một lần lúc bật lần đầu. */

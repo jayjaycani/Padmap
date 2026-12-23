@@ -59,7 +59,7 @@ object Crash {
         val t = try { f.readText() } catch (_: Throwable) { "" }
         f.delete(); if (t.isEmpty()) return false
         Dlg(a).setTitle("Lần trước PadMap bị thoát đột ngột").setMessage("Gửi báo lỗi để sửa nhanh hơn. Nội dung chỉ gồm tên máy, phiên bản và chỗ bị lỗi.")
-            .setPositiveButton("Gửi báo lỗi") { _, _ -> a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "PadMap báo lỗi").putExtra(Intent.EXTRA_TEXT, t), "Gửi báo lỗi")) }
+            .setPositiveButton("Gửi báo lỗi") { _, _ -> a.startActivity(Intent(a, SupportActivity::class.java).putExtra("crash", t)) }
             .setNegativeButton("Bỏ qua", null).show()
         return true
     }
@@ -68,12 +68,13 @@ object Crash {
 /** "Có gì mới": hiện một lần sau khi cập nhật, xem lại trong Cài đặt. */
 object News {
     /** Tăng khi danh sách dưới đây đổi. */
-    private const val ID = 2
+    private const val ID = 3
     private val LINES = listOf(
-        Triple(R.drawable.ic_macro, "Macro", "Bấm một nút, tay cầm tự bấm cả chuỗi. Ghi thẳng bằng tay cầm."),
-        Triple(R.drawable.ic_repeat, "Kiểu bấm mới", "Liên tục (turbo), bấm để giữ, nhiều lần, lần lượt nhiều chỗ."),
+        Triple(R.drawable.ic_ball, "FC Mobile có sẵn bộ phím", "Máy cài FC Mobile là trò tự hiện, đủ cứa lòng, sút lốp, giả sút, kỹ thuật."),
+        Triple(R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, PadMap hỏi nút nào thì chạm vào nút đó. Khỏi phải kéo."),
+        Triple(R.drawable.ic_chat, "Trả lời ngay trong app", "Gửi góp ý xong, câu trả lời hiện thẳng trên máy bạn."),
+        Triple(R.drawable.ic_macro, "Macro và turbo", "Bấm một nút ra cả chuỗi, ghi thẳng bằng tay cầm. Giữ nút là chạm liên tục."),
         Triple(R.drawable.ic_pad, "Nhận mọi loại tay cầm", "PlayStation, Xbox, Nintendo, 8BitDo… đúng nút, đúng ký hiệu."),
-        Triple(R.drawable.ic_text, "Tên nút ngay trên game", "Bật ở nút tay cầm nổi. Có cả bảng phím để xem và gửi bạn bè."),
         Triple(R.drawable.ic_tile, "Bật nhanh", "Nút PadMap trên thanh cài đặt nhanh, lối tắt từng game ra màn hình chính."),
     )
 

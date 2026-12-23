@@ -92,6 +92,9 @@ object ConfigStore {
 
     fun isEfootball(c: Context) = activeId(c) == EFOOTBALL
 
+    /** Trò có nút tăng tốc nhận vuốt (điểm "dash", vd eFootball, FC Mobile): cần phải gạt ra kỹ thuật. */
+    fun hasFlick(j: JSONObject) = j.optJSONObject("pos")?.has("dash") == true
+
     /** Bộ mặc định của trò đang chọn: eFootball có bộ phím sẵn, trò tự tạo thì trống. */
     fun defaultText(c: Context): String {
         if (isEfootball(c)) return Config.DEFAULT

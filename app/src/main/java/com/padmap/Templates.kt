@@ -12,11 +12,13 @@ object Templates {
     class T(val id: String, val name: String, val games: String, val desc: String)
 
     val list = listOf(
+        T("fcmobile", "FC Mobile", "Bản Garena Việt Nam và bản quốc tế",
+            "A chuyền, Y chọc khe, B sút, X chuyền bổng, RT tăng tốc. Giữ RB, LB hoặc LT rồi bấm A, B, X, Y ra cứa lòng, sút lốp, sút uy lực, giả sút… Cần phải là kỹ thuật."),
         T("shooter", "Bắn súng", "PUBG, Free Fire, CODM, Blood Strike…",
             "Cần trái đi, cần phải xoay camera. RT bắn, LT ngắm, A nhảy, B ngồi, X nạp đạn. Có layout Đi bộ (D-pad ↑) và Lái xe (D-pad ↓)."),
         T("moba", "MOBA", "Liên Quân, Mobile Legends, Vương Giả…",
             "A đánh thường. Giữ LB / RB / LT + gạt cần phải để ngắm chiêu 1 / 2 / 3, nhả là tung. Y bổ trợ, X hồi máu, B về nhà."),
-        T("football", "Bóng đá", "FC Mobile, Dream League…",
+        T("football", "Bóng đá", "Các game bóng đá khác",
             "A chuyền, Y chọc khe, B sút, RT chạy nhanh. Phòng ngự dùng chung các nút này."),
         T("action", "Nhập vai hành động", "Genshin, Wuthering Waves, Zenless…",
             "Cần phải xoay camera. RT đánh, A nhảy, B lướt, X kỹ năng, Y tuyệt kỹ, D-pad đổi nhân vật."),
@@ -26,6 +28,7 @@ object Templates {
 
     /** Màu của từng thể loại, dùng cho hình xem trước. */
     val COLORS = mapOf(
+        "fcmobile" to (0xFF12233F.toInt() to 0xFF1C8F74.toInt()),
         "shooter" to (0xFF3F4C22.toInt() to 0xFF9A8431.toInt()), "moba" to (0xFF1D3488.toInt() to 0xFF6E43D8.toInt()),
         "football" to (0xFF0D4A30.toInt() to 0xFF1F8E5A.toInt()), "action" to (0xFF5B3FB6.toInt() to 0xFFCF76B0.toInt()))
 
@@ -58,12 +61,13 @@ object Templates {
         dlg.show()
     }
 
-    private val KEYS = mapOf(
+    private val KEYS = linkedMapOf(
+        "fcmobile" to listOf("fcmobile", "fifamobile", "fc mobile", "fifa mobile", "ea sports fc"),
         "shooter" to listOf("pubg", "tencent.ig", "freefire", "free fire", "callofduty", "codm", "call of duty", "bloodstrike",
             "blood strike", "farlight", "standoff", "deltaforce", "delta force", "arenabreakout", "arena breakout", "rules of survival"),
         "moba" to listOf("kgvn", "liên quân", "lien quan", "arena of valor", "mobile.legends", "mobilelegends", "mobile legends", "mlbb",
             "sgame", "honor of kings", "vương giả", "wildrift", "wild rift", "tốc chiến", "pokemonunite", "pokemon unite", "onmyoji arena"),
-        "football" to listOf("fifamobile", "fc mobile", "fcmobile", "fifa", "dreamleague", "dream league", "dls", "football", "soccer", "bóng đá"),
+        "football" to listOf("fifa", "dreamleague", "dream league", "dls", "football", "soccer", "bóng đá"),
         "action" to listOf("genshin", "wuthering", "kurogame", "zenless", "honkai impact", "punishing", "naraka", "tower of fantasy", "toweroffantasy"),
     )
 
@@ -82,6 +86,7 @@ object Templates {
         j.put("mouseToggle", "select")
         val b = B(j)
         when (t.id) {
+            "fcmobile" -> fcmobile(b)
             "shooter" -> shooter(b)
             "moba" -> moba(b)
             "football" -> football(b)
@@ -118,7 +123,45 @@ object Templates {
             return a
         }
 
+        /** Một kiểu đá trên nút [key] của game: nhiều kiểu chung một chỗ, khác hướng vuốt. [twice] = chạm đúp. */
+        fun kick(id: String, key: String, name: String, dir: String, vararg combos: String, twice: Boolean = false) {
+            val a = JSONObject().put("id", id).put("name", name).put("group", names.optString(key)).put("custom", true).put("mode", "all")
+                .put("at", key).put("dir", dir).put("combos", JSONArray(combos.toList()))
+            if (twice) a.put("press", "multi").put("count", 2).put("gap", 110)
+            acts.put(a)
+        }
+
         fun look(x: Double = 0.66, y: Double = 0.36) = btn("clook", "Xoay camera", x, y, dir = "look", dist = 0.22, speed = 1.0)
+    }
+
+    /**
+     * FC Mobile: bốn nút bên phải, mỗi nút chạm, giữ hay vuốt một hướng là một kiểu đá khác nhau. Lúc thủ, game đổi tên nút
+     * tại đúng chỗ cũ (Chuyền thành Đổi người, Sút thành Xoạc…) nên một bộ phím dùng được cả hai.
+     * Điểm "dash" (nút Tăng tốc) cho RT giữ để chạy và cần phải vuốt ra kỹ thuật, giống cách chạy của eFootball.
+     */
+    private fun fcmobile(b: B) {
+        fun p(k: String, name: String, x: Double, y: Double) { b.pos.put(k, JSONArray(listOf(x, y))); b.names.put(k, name) }
+        b.pos.put("joystick", JSONArray(listOf(0.145, 0.74)))
+        p("pass", "Chuyền", 0.785, 0.84); p("through", "Chọc khe", 0.80, 0.62); p("shoot", "Sút", 0.90, 0.57); p("dash", "Tăng tốc", 0.895, 0.81)
+        b.j.put("rDrag", false).put("flickDist", 0.18).put("swipeDist", 0.13)
+        b.acts.put(JSONObject().put("id", "dash").put("name", "Tăng tốc (giữ), tắc bóng").put("group", "Di chuyển").put("mode", "all")
+            .put("at", "dash").put("dir", "tap").put("combos", JSONArray(listOf("rt"))))
+        b.kick("fc_pass", "pass", "Chuyền, đổi người", "tap", "a", "lb")
+        b.kick("fc_lob", "pass", "Chuyền bổng, tạt", "up", "x")
+        b.kick("fc_drive", "pass", "Chuyền sệt mạnh", "right", "rb+a")
+        b.kick("fc_driveup", "pass", "Chuyền bổng mạnh", "left", "rb+x")
+        b.kick("fc_go", "pass", "Chuyền rồi chạy chỗ", "down", "lb+a")
+        b.kick("fc_dink", "pass", "Chuyền lốp nhẹ", "tap", "lt+a", twice = true)
+        b.kick("fc_thru", "through", "Chọc khe, gọi hậu vệ 2", "tap", "y")
+        b.kick("fc_thruup", "through", "Chọc khe bổng", "up", "lb+y")
+        b.kick("fc_gk", "through", "Thủ môn lao ra", "down", "rb+y")
+        b.kick("fc_thrudink", "through", "Chọc khe lốp nhẹ", "tap", "lt+y", twice = true)
+        b.kick("fc_shot", "shoot", "Sút, xoạc, phá bóng", "tap", "b")
+        b.kick("fc_curl", "shoot", "Sút cứa lòng", "down", "rb+b")
+        b.kick("fc_chip", "shoot", "Sút lốp", "up", "lb+b")
+        b.kick("fc_power", "shoot", "Sút uy lực", "right", "lt+b")
+        b.kick("fc_fake", "shoot", "Giả sút", "left", "lt+x")
+        b.kick("fc_skill", "dash", "Kỹ thuật nhanh", "tap", "r3")
     }
 
     private fun shooter(b: B) {
@@ -264,7 +307,7 @@ class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, 
         p.color = android.graphics.Color.WHITE; p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 1.1f * u; p.strokeCap = android.graphics.Paint.Cap.ROUND
         val cx = w * .47f; val cy = h * .46f
         when (scene) {
-            "football" -> {
+            "football", "fcmobile" -> {
                 p.alpha = 46
                 c.drawLine(cx, 0f, cx, h, p); c.drawCircle(cx, h / 2, 13f * u, p)
                 c.drawRect(-u, h * .18f, 17f * u, h * .82f, p); c.drawRect(w - 17f * u, h * .18f, w + u, h * .82f, p)

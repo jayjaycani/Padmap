@@ -81,6 +81,7 @@ class BindingsActivity : Activity(), NeedsPad {
         val rows = ArrayList<Pair<String, String>>()
         rows.add("Cần trái" to "Joystick")
         if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill, tay ảo phạt góc, sút pen")
+        else if (ConfigStore.hasFlick(cfg)) rows.add("Cần phải" to "Kỹ thuật: gạt hướng nào thì vuốt nút ${ConfigStore.pointName(cfg, "dash")} hướng đó")
         for (l in ConfigStore.layoutList(cfg)) l.optString("key").takeIf { it.isNotEmpty() }?.let {
             rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
         }

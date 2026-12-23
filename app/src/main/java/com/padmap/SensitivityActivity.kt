@@ -60,10 +60,10 @@ class SensitivityActivity : Activity() {
         body.addView(Ui.text(this, "Áp dụng cho ${ConfigStore.activeGame(this).name}. Tự lưu khi bạn bấm Xong hoặc quay lại.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, 0, 0) })
         val efb = ConfigStore.isEfootball(this)
         for ((g, items) in groups) {
-            if (!efb && (g.startsWith("Flick") || g == "Phạt góc" || g == "Đá pen")) continue
+            if (!efb && (g.startsWith("Flick") && !ConfigStore.hasFlick(cfg) || g == "Phạt góc" || g == "Đá pen")) continue
             body.addView(Ui.header(this, g))
             val card = Ui.card(this).apply { val p = Ui.dp(context, 6f); setPadding(0, p, 0, p) }
-            for (it in items) card.addView(slider(it))
+            for (it in items) if (!it.key.startsWith("rDrag") || cfg.optBoolean("rDrag", true)) card.addView(slider(it))
             body.addView(card)
         }
         Ui.screen(this, "Độ nhạy", body, Ui.footer(this, Ui.button(this, "Mặc định") {

@@ -92,10 +92,8 @@ class MainActivity : Activity() {
         }.also { frame.addView(it, FrameLayout.LayoutParams(-1, -1)); pages.add(it) }
         homeScroll = page(homePage())
         val games = page(gamesPage())
-        val settings = page(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(pageTitle("Cài đặt")); addView(SettingsPage.build(this@MainActivity))
-        })
+        settingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val settings = page(settingsBox)
         // Dải nền sau thanh trạng thái khi cuộn quá sân khấu
         topShade = View(this).apply { setBackgroundColor(Ui.BG); alpha = 0f }
         frame.addView(topShade, FrameLayout.LayoutParams(-1, 0))
@@ -132,6 +130,7 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         Ui.drawBehindBars(this)
+        mailDot()
         showTab(tab, false)
         refresh(null)
         if (tab == 0) Coach.auto(this, "main", coachSteps())
@@ -178,12 +177,15 @@ class MainActivity : Activity() {
         private val pill = View(context).apply { background = Ui.bg(Ui.ACCENT_SOFT, 17f, null, context); alpha = 0f }
         private val icon = ImageView(context)
         private val text = Ui.text(context, label, 12f, Ui.MUTED, true).apply { gravity = Gravity.CENTER; includeFontPadding = false }
+        /** Chấm cam: trong mục này có thứ chưa xem. */
+        val dot = View(context).apply { background = Ui.bg(Ui.ACCENT, 5f, null, context); visibility = View.GONE }
         init {
             orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; tag = tg
             setPadding(0, Ui.dp(context, 9f), 0, Ui.dp(context, 11f))
             val f = FrameLayout(context)
             f.addView(pill, FrameLayout.LayoutParams(-1, -1))
             f.addView(icon, FrameLayout.LayoutParams(Ui.dp(context, 25f), Ui.dp(context, 25f), Gravity.CENTER))
+            f.addView(dot, FrameLayout.LayoutParams(Ui.dp(context, 9f), Ui.dp(context, 9f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { leftMargin = Ui.dp(context, 24f); topMargin = Ui.dp(context, 3f) })
             addView(f, LayoutParams(Ui.dp(context, 62f), Ui.dp(context, 33f)))
             addView(text, Ui.lp(w = -2, top = Ui.dp(context, 5f)))
             isClickable = true; isFocusable = true; contentDescription = label
@@ -197,6 +199,17 @@ class MainActivity : Activity() {
             else { pill.scaleX = 1f; pill.alpha = if (sel) 1f else 0f }
         }
     }
+
+    /** Có thư trả lời chưa đọc: chấm ở tab Cài đặt. */
+    private fun mailDot() {
+        val n = Inbox.unread(this)
+        navItems.lastOrNull()?.dot?.visibility = if (n > 0) View.VISIBLE else View.GONE
+        if (n == mailCount) return
+        mailCount = n
+        settingsBox.removeAllViews(); settingsBox.addView(pageTitle("Cài đặt")); settingsBox.addView(SettingsPage.build(this))
+    }
+    private var mailCount = -1
+    private lateinit var settingsBox: LinearLayout
 
     private fun showTab(i: Int, anim: Boolean) {
         val change = tab != i
@@ -297,7 +310,7 @@ class MainActivity : Activity() {
         return GameCover(this, g.id, g.name, tpl, g.id == ConfigStore.activeId(this), iconDp,
             { startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id)) },
             if (can) ({ play(g.id, pkg!!) }) else null,
-            if (Risky.isRisky(pkg, g.name)) ({ Risky.info(this, g.name) }) else null)
+            if (Risky.isRisky(pkg, g.name)) ({ Risky.info(this, g.name, pkg) }) else null)
     }
 
     private fun addTile(onClick: () -> Unit) = LinearLayout(this).apply {
@@ -406,7 +419,7 @@ class MainActivity : Activity() {
     }
 
     /** ▶ Chơi: dùng bộ phím của trò này, bật map phím rồi mở thẳng game. */
-    private fun play(id: String, pkg: String) {
+    private fun play(id: String, pkg: String) = Risky.gate(this, id, pkg, ConfigStore.games(this).firstOrNull { it.id == id }?.name) {
         ConfigStore.setActive(this, id)
         renderGames()
         pendingLaunch = pkg
@@ -427,19 +440,19 @@ class MainActivity : Activity() {
         Dlg(this).setTitle("Thêm game")
             .setItems(listOf("Chọn game đã cài trên máy", "Tự đặt tên"), intArrayOf(R.drawable.ic_games, R.drawable.ic_edit)) { _, w ->
                 if (w == 0) GameApps.pick(this, "Chọn game") { app ->
-                    Risky.confirm(this, app.pkg, app.label) {
+                    Ready.confirm(this, app.pkg, app.label) { Risky.confirm(this, app.pkg, app.label) {
                         Templates.choose(this, Templates.guess(app.pkg, app.label), "Bố cục cho ${app.label}") { t ->
                             val g = ConfigStore.addGame(this, app.label, Templates.build(t) ?: Config.blank())
                             GameApps.setPkg(this, g.id, app.pkg)
                             openNewGame(g.id, t != null)
                         }
-                    }
+                    } }
                 } else createGameByName()
             }.show()
     }
 
     private fun createGameByName() {
-        val f = Ui.field(this, "Vd: FC Mobile, PUBG…")
+        val f = Ui.field(this, "Vd: Blue Lock, PUBG…")
         Dlg(this).setTitle("Tên trò chơi").setView(f)
             .setMessage("Bước sau chọn bố cục mẫu (bắn súng, MOBA, bóng đá…) hoặc để trống.")
             .setPositiveButton("Tiếp") { _, _ ->
@@ -453,7 +466,7 @@ class MainActivity : Activity() {
 
     private fun openNewGame(id: String, templated: Boolean) {
         startActivity(Intent(this, GameActivity::class.java).putExtra("id", id))
-        Toast.makeText(this, if (templated) "Đã tạo. Bấm \"Đặt nút\", vào game kéo các chấm khớp với nút của bạn."
+        Toast.makeText(this, if (templated) "Đã tạo. Bấm \"Đặt nút nhanh\" rồi vào trận, chạm lần lượt vào từng nút của game."
             else "Đã tạo trò trống. Bấm \"Đặt nút\" để thêm nút.", Toast.LENGTH_LONG).show()
     }
 
@@ -496,11 +509,9 @@ class MainActivity : Activity() {
         // Bấm đúp (tay hoặc nút A) thì tính một lần, không bật rồi tắt ngay
         val now = android.os.SystemClock.uptimeMillis(); if (now - mainAt < 900) return
         mainAt = now
-        when {
-            svc == null -> activate(thenStart = true)
-            Bridge.running -> { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." } }
-            else -> run()
-        }
+        if (svc != null && Bridge.running) { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." }; return }
+        val g = ConfigStore.activeGame(this)
+        Risky.gate(this, g.id, GameApps.pkgOf(this, g.id), g.name) { if (svc == null) activate(thenStart = true) else run() }
     }
 
     /** Nối tới PadMap nền; nếu chưa chạy thì tự khởi động qua Gỡ lỗi không dây. */
@@ -594,8 +605,12 @@ class MainActivity : Activity() {
         Bridge.resumeAfterEdit(this)
         AutoMap.ensure(this)
         renderGames()
+        // Máy vừa cài game có bộ phím sẵn (vd FC Mobile): thêm luôn vào danh sách
+        thread { val add = Ready.sync(this); if (add.isNotEmpty()) ui.post { if (!isFinishing) { renderGames(); Toast.makeText(this, "Đã thêm sẵn bộ phím ${add.joinToString(", ")}", Toast.LENGTH_LONG).show() } } }
         if (!prefs.getBoolean("introSeen", false)) startActivity(Intent(this, IntroActivity::class.java))
-        else if (!Crash.ask(this)) News.auto(this)
+        else if (!Crash.ask(this) && !Inbox.popup(this)) News.auto(this)
+        thread { if (Inbox.poll(this, 10 * 60_000L).isNotEmpty()) ui.post { if (!isFinishing && !isDestroyed) { Inbox.popup(this); mailDot() } } }
+        mailDot()
         thread { Shortcuts.update(this) }
         Updater.check(this) { tag, url -> showUpdate(tag, url) }
         (getSystemService(INPUT_SERVICE) as InputManager).registerInputDeviceListener(padWatch, ui)

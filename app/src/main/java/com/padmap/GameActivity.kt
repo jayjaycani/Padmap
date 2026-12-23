@@ -152,6 +152,7 @@ class GameActivity : Activity() {
         val card = Ui.card(this).apply { tag = "c:setup" }
         val cfg = ConfigStore.load(this)
         if (efb) card.addView(Ui.row(this, R.drawable.ic_camera, "Tự đặt nút từ ảnh game", "Mở màn chỉnh nút của game rồi bấm chụp. Dễ nhất khi đổi máy") { startCapture() }.apply { tag = "c:capture" })
+        else card.addView(Ui.row(this, R.drawable.ic_touch, "Đặt nút nhanh", "Vào trận, chạm lần lượt vào từng nút của game") { startQuick() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
         card.addView(Ui.row(this, R.drawable.ic_card, "Bảng phím", "Nút nào làm gì, gửi ảnh cho bạn bè") { startActivity(Intent(this, KeyChartActivity::class.java)) })
         card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần, cò, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
@@ -285,7 +286,7 @@ class GameActivity : Activity() {
         Coach.Step("c:ai", if (efb) "Đá AI" else "Tự bấm theo hình", if (efb) "PadMap mở game, tự vào sự kiện VS AI và tự bấm qua mọi màn giữa các trận tới khi xong hết sự kiện."
             else "Khoanh một hình trên màn game, PadMap tự chạm khi thấy hình đó."),
         Coach.Step("c:setup", "Thiết lập", if (efb) "Tự đặt nút từ ảnh: vào Cài đặt nút (Button Configuration) của game, tab Attacking, bấm nút chụp nổi. PadMap tự đặt chấm đúng chỗ.\nGán nút và độ nhạy cũng ở đây."
-            else "Gán nút, độ nhạy, chuột ảo để bấm menu, bố cục mẫu theo thể loại."),
+            else "Đặt nút nhanh: vào trận, PadMap hỏi nút nào thì bạn chạm vào nút đó của game.\nGán nút, độ nhạy, chuột ảo để bấm menu, bố cục mẫu theo thể loại."),
         Coach.Step("c:more", "Thêm", "Tùy chọn tự đá, đổi game và ảnh thẻ, gửi bộ phím cho bạn bè."),
     )
 
@@ -302,10 +303,17 @@ class GameActivity : Activity() {
 
     companion object { private const val PICK_IMG = 41 }
 
-    private fun startCapture() {
+    private fun startCapture() = startInGame(OverlayService.ACTION_CAPTURE)
+    private fun startQuick() {
+        if (pkg == null) { toast("Bấm Chọn game trước, để PadMap mở đúng game"); return }
+        startInGame(OverlayService.ACTION_QUICK)
+    }
+
+    /** Hiện nút nổi của [action] rồi mở game, người chơi vào đúng màn thì bấm. */
+    private fun startInGame(action: String) {
         if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở Trang chủ trước", Toast.LENGTH_LONG).show(); return }
         if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_CAPTURE))
+        startForegroundService(Intent(this, OverlayService::class.java).setAction(action))
         GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }?.let { GameApps.launch(this, it) }
     }
 
