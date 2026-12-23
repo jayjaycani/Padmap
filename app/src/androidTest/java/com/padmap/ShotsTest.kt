@@ -45,7 +45,7 @@ class ShotsTest {
     @Before fun seed() {
         prefs.edit().clear()
             .putBoolean("introSeen", true).putBoolean("coachOff", true).putBoolean("termsOk", true).putBoolean("askedOverlay", true)
-            .putLong("updAt", System.currentTimeMillis()).putInt("theme", 0).commit()
+            .putLong("updAt", System.currentTimeMillis()).putInt("theme", 0).putInt("newsSeen", 99).commit()
         File(ctx.filesDir, "icon_efootball.png").delete()
         ctx.filesDir.listFiles()?.filter { it.name.startsWith("icon_") }?.forEach { it.delete() }
         art("efootball", 0xFF1B0B6B.toInt(), 0xFFFF2BD6.toInt(), 0xFF17E3F0.toInt())
@@ -325,6 +325,8 @@ class ShotsTest {
         home("f02_home") ; home("f02_settings", 2) { scroll(it, 900) }
         home("f03_news", 2) { scroll(it, 5000); tap("Có gì mới", 900) }
         home("f03_tile", 2) { scroll(it, 900); tap("Ô bật nhanh", 1500) }
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(700) // đóng hộp mời thêm ô của hệ thống
+        home("f02_shelf_hold") { val v = byDescStart("PUBG") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis(); touch(0, x, y, t); Thread.sleep(1100); put2("giữ thẻ ở Trang chủ cũng ra menu: ${roots().any { find(it, "Đổi tên") != null }}"); touch(1, x, y, t); Thread.sleep(300) }
         shot("f04_hub", GameActivity::class.java, "efootball") { scroll(it, 700) }
         shot("f04_display", GameActivity::class.java, "efootball") { prefs.edit().putBoolean("labels", true).commit(); tap("Hiển thị khi chơi") }
         prefs.edit().putBoolean("labels", false).commit()
@@ -408,7 +410,8 @@ class ShotsTest {
                 if (e.actionMasked != 2) { val i = e.actionIndex; touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)) }
                 else for (i in 0 until e.pointerCount) touches.add(Triple(System.currentTimeMillis(), 2, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
             Thread.sleep(800)
-            for (p in pads) {
+            teach(sv, ::put, touches)
+            for (p in pads) if (!p.startsWith("0_")) {
                 ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/$p"); val t0 = System.currentTimeMillis(); Thread.sleep(3200)
                 val info = try { org.json.JSONObject(sv.auto("pad")) } catch (e: Throwable) { put("$p: không đọc được hồ sơ $e"); Thread.sleep(13000); continue }
                 put("\n=== $p  ${info.optString("name")} ${info.optString("key")} bảng=${info.optString("layout")}\n  nút ${info.opt("buttons")}\n  trục ${info.opt("axes")}")
@@ -437,6 +440,20 @@ class ShotsTest {
         try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(500)
     }
+
+    /** Dạy lại nút: phần nền phải nghe đúng nút và cò, bộ phím phải theo mã mới. */
+    private fun teach(sv: IMapperService, put: (String) -> Unit, touches: MutableList<Triple<Long, Int, Pair<Float, Float>>>) {
+        ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/0_teach.json"); val t0 = System.currentTimeMillis(); Thread.sleep(4500)
+        val info = org.json.JSONObject(sv.auto("pad")); val a = sv.auto("padwait 6000"); val b = sv.auto("padwait 6000")
+        put("dạy lại nút: nghe được \"$a\" và \"$b\" (cần: key 304, abs 10 +)")
+        PadCal.teach(ctx, info, "a", "key 305"); PadCal.teach(ctx, info, "rt", b)
+        put("  đã nhớ: ${PadCal.all(ctx)}")
+        touches.clear(); Bridge.running = true; sv.start(ConfigStore.prepared(ctx)); Thread.sleep((t0 + 17_000 - System.currentTimeMillis()).coerceAtLeast(500)); sv.stop(); Bridge.running = false
+        put("  bấm mã 305 sau khi dạy là A: chạm ${touches.filter { it.second == 0 }.map { "%.2f,%.2f".format(it.third.first, it.third.second) }} (cần 0.20,0.30)")
+        PadCal.clear(ctx, info.getString("key")); Thread.sleep(3000)
+    }
+
+    private fun byDescStart(t: String): View? = roots().asReversed().firstNotNullOfOrNull { r -> fun go(v: View): View? { if (v.isShown && v.contentDescription?.startsWith(t) == true) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }; go(r) }
 
     private fun land() { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700) }
 

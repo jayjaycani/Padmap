@@ -321,7 +321,7 @@ class MainActivity : Activity() {
         val w = if (games.size == 1) minOf(room - gap - addW, Ui.dp(this, 330f)) else Ui.dp(this, 196f)
         // Game đang dùng đứng đầu kệ
         for (g in games.sortedBy { if (it.id == ConfigStore.activeId(this)) 0 else 1 })
-            shelf.addView(cover(g, 66f), LinearLayout.LayoutParams(w, h).apply { marginEnd = gap })
+            shelf.addView(cover(g, 66f).apply { setOnLongClickListener { gameMenu(g.id, g.name); true } }, LinearLayout.LayoutParams(w, h).apply { marginEnd = gap })
         shelf.addView(addTile { createGame() }, LinearLayout.LayoutParams(addW, h))
     }
 
@@ -342,7 +342,7 @@ class MainActivity : Activity() {
             onHold = { id -> ConfigStore.games(this@MainActivity).firstOrNull { it.id == id }?.let { gameMenu(it.id, it.name) } }
         }
         body.addView(gamesBox)
-        body.addView(Ui.text(this, "Giữ thẻ một lúc để đổi tên hoặc xóa, giữ rồi kéo để đổi chỗ", 13f, Ui.MUTED).apply {
+        body.addView(Ui.even(Ui.text(this, "Giữ thẻ một lúc để đổi tên hoặc xóa, giữ rồi kéo để đổi chỗ", 13f, Ui.MUTED)).apply {
             gravity = Gravity.CENTER; setPadding(Ui.dp(context, 24f), Ui.dp(context, 18f), Ui.dp(context, 24f), 0)
         })
         return body

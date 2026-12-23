@@ -32,7 +32,7 @@ object KeyChart {
     fun short(a: JSONObject): String {
         var n = a.optString("name", "?").substringBefore(" (")
         for ((k, v) in listOf(" · Chạm / giữ" to "", " · Chạm" to "", " · Vuốt lên" to " ↑", " · Vuốt xuống" to " ↓", " · Vuốt trái" to " ←", " · Vuốt phải" to " →")) n = n.replace(k, v)
-        return n.replace(" · ", " ")
+        return n.replace(" · ", " ").replace(Regex(" (?=[↑↓←→])"), "\u00A0") // mũi tên không rớt dòng một mình
     }
 
     private fun rank(k: String) = ORDER.indexOf(k).let { if (it < 0) 99 else it }
@@ -63,7 +63,7 @@ object KeyChart {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.dp(c, 6f), Ui.dp(c, 8f), Ui.dp(c, 6f))
         val icon = ComboView(c, i.combo, h)
         addView(LinearLayout(c).apply { minimumWidth = Ui.dp(c, minIcon); addView(icon) }, LinearLayout.LayoutParams(-2, -2))
-        addView(Ui.text(c, i.what, size, Ui.TEXT, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Ui.dp(c, 10f), 0, 0, 0); setLineSpacing(0f, 1.02f) }, Ui.lp(w = 0, weight = 1f))
+        addView(Ui.text(c, i.what, size, Ui.TEXT, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Ui.dp(c, if (minIcon == 0f) 8f else 10f), 0, 0, 0); setLineSpacing(0f, 1.02f) }, Ui.lp(w = 0, weight = 1f))
     }
 
     private fun grid(c: Context, list: List<Item>, cols: Int, h: Float, size: Float, minIcon: Float) = LinearLayout(c).apply {
@@ -83,7 +83,8 @@ object KeyChart {
         addView(grid(c, one, cols, h, sz, h * 1.35f))
         if (two.isNotEmpty()) {
             addView(View(c).apply { setBackgroundColor(Ui.LINE) }, LinearLayout.LayoutParams(-1, maxOf(1, Ui.dp(c, 1f))).apply { topMargin = Ui.dp(c, 8f); bottomMargin = Ui.dp(c, 8f) })
-            addView(grid(c, two, if (small) maxOf(2, cols - 1) else maxOf(1, cols), h, sz, 0f))
+            // Tổ hợp dài hơn nút đơn: thu nhỏ một chút cho vừa hai cột
+            addView(grid(c, two, if (small) maxOf(2, cols - 1) else maxOf(1, cols), if (small) h else 26f, if (small) sz else 13.5f, 0f))
         }
         if (free.isNotEmpty() && !small) addView(Ui.text(c, "Nút còn trống: " + free.joinToString(", ") { ConfigStore.prettyKey(it) }, 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(c, 12f), 0, 0) })
     }

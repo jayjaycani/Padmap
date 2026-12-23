@@ -81,9 +81,9 @@ class BindingsActivity : Activity() {
             rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
         }
         if (ConfigStore.isEfootball(this)) {
-            rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
+            rows.add("${PadLabel.of("lt")} (phạt góc)" to "Bật / tắt con trỏ")
             rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ. Con trỏ tắt: tay ảo kéo hướng đá")
-            rows.add("RT (phạt góc)" to "Chạm vào chỗ con trỏ đang đứng (khi con trỏ bật)")
+            rows.add("${PadLabel.of("rt")} (phạt góc)" to "Chạm vào chỗ con trỏ đang đứng (khi con trỏ bật)")
         }
         for ((k, v) in rows) fixed.addView(infoRow(k, v))
         list.addView(fixed)

@@ -440,6 +440,17 @@ class LayoutEditor(private val ctx: Context) {
 
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private var batAt = 0L; private var batWarned = 101
+    /** Pin tay cầm yếu thì nhắc trong game: một lần ở 15%, một lần ở 5%. */
+    private fun lowBattery() {
+        val now = System.currentTimeMillis(); if (now - batAt < 60_000 || !Bridge.running) return
+        batAt = now
+        val b = PadLabel.device()?.let { PadLabel.battery(it) } ?: return
+        if (b > 20) { batWarned = 101; return }
+        val step = if (b <= 5) 5 else if (b <= 15) 15 else return
+        if (step < batWarned) { batWarned = step; ui.post { toast("Pin tay cầm còn $b%") } }
+    }
+
     private fun pollStatus(v: TextView) {
         val r = object : Runnable {
             override fun run() {
@@ -450,6 +461,7 @@ class LayoutEditor(private val ctx: Context) {
                     val st = if (s == null || !Bridge.running) "stopped" else try { s.status() } catch (_: Throwable) { "stopped" }
                     // Chỉ hiện nút nổi trong game của bộ phím đang dùng (ẩn ở màn chính, trong PadMap, app khác)
                     val away = GameApps.away(ctx)
+                    lowBattery()
                     ui.post {
                         if (menu == null) v.visibility = if (away) View.GONE else View.VISIBLE
                         val mood = when (st) { "running" -> Mascot.Mood.HAPPY; "waiting" -> Mascot.Mood.SAD; else -> Mascot.Mood.SLEEP }
