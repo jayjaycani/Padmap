@@ -83,7 +83,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
 
     val title: TextView = Ui.text(c, "", 29f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     val note: TextView = Ui.even(Ui.text(c, "", 14f, Ui.TEXT)).apply { gravity = Gravity.CENTER; visibility = GONE; setPadding(Ui.dp(c, 8f), Ui.dp(c, 4f), Ui.dp(c, 8f), 0) }
-    val links = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+    val links = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; isBaselineAligned = false }
     private val bar = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val word = Ui.text(c, "PadMap", 20f, Ui.TEXT, true).apply { typeface = Ui.font(c, 800) }
     private val barBtns = ArrayList<ImageView>()
@@ -131,11 +131,11 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         info.addView(note)
         chips.addView(actChip); chips.addView(padChip)
         info.addView(chips, Ui.lp(top = Ui.dp(c, 11f)))
-        info.addView(links)
+        info.addView(links, Ui.lp(top = Ui.dp(c, 6f)))
         cta.addView(ctaSpin, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 10f) })
         cta.addView(ctaIcon, LinearLayout.LayoutParams(Ui.dp(c, 20f), Ui.dp(c, 20f)).apply { marginEnd = Ui.dp(c, 9f) })
         cta.addView(ctaText)
-        cta.setOnClickListener { tapAt = SystemClock.uptimeMillis(); onMain() }
+        cta.setOnClickListener { tapAt = SystemClock.uptimeMillis(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onMain() }
         Ui.press(cta)
         info.addView(cta, Ui.lp(top = Ui.dp(c, 17f)))
         addView(col, LayoutParams(-1, -2))
@@ -191,6 +191,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         note.text = noteText ?: ""; note.visibility = if (noteText.isNullOrEmpty()) GONE else VISIBLE
         (actChip.getChildAt(1) as TextView).text = actText; (padChip.getChildAt(1) as TextView).text = padText
         actOk = act; hasPad = pad; actor.mood = m
+        links.visibility = if ((0 until links.childCount).any { links.getChildAt(it).visibility == VISIBLE }) VISIBLE else GONE
         ctaText.text = button; ctaIcon.setImageResource(icon)
         ctaIcon.visibility = if (busy) GONE else VISIBLE; ctaSpin.visibility = if (busy) VISIBLE else GONE
         cta.isEnabled = !busy; cta.contentDescription = button

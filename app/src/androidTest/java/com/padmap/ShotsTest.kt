@@ -307,6 +307,8 @@ class ShotsTest {
         val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "real.txt").writeText(log.toString()) }
         prefs.edit().putString("serverToken", "ci").commit()
         val ai = ctx.applicationInfo
+        // Tay cầm ảo tự bấm bắt đầu sau 19 giây, lúc đó màn trận đấu đã hiện
+        ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pad_loop.json"); val padAt = System.currentTimeMillis()
         ins.uiAutomation.executeShellCommand("sh /data/local/tmp/pm_server.sh ${ai.sourceDir} ci ${ai.nativeLibraryDir}")
         Thread.sleep(4000); land()
         val touches = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -320,7 +322,7 @@ class ShotsTest {
             match(a)
             ins.runOnMainSync { a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).setOnTouchListener { v, e ->
                 val i = e.actionIndex; touches.add("%d ngón=%d %.3f %.3f".format(e.actionMasked, e.pointerCount, e.getRawXCompat(i) / v.width, e.getRawYCompat(i) / v.height)); true } }
-            Thread.sleep(9000)
+            Thread.sleep((padAt + 27_000 - System.currentTimeMillis()).coerceAtLeast(3000))
             put("chạm nhận được khi đang chạy: ${touches.size}"); touches.filter { !it.startsWith("2") }.take(40).forEach { put("  $it") }
             val mv = touches.filter { it.startsWith("2") }; put("  di chuyển: ${mv.size}, vd ${mv.take(3)} … ${mv.takeLast(2)}")
             val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)); put("vị trí: pass=${pos.optJSONArray("pass")} joystick=${pos.optJSONArray("joystick")}")

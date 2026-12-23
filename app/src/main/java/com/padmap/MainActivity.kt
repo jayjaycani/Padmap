@@ -235,7 +235,7 @@ class MainActivity : Activity() {
         // Việc cần làm ngay khi kích hoạt lỗi: hiện ngay trên sân khấu
         fun link(icon: Int, t: String, f: () -> Unit) = Ui.link(this, icon, t, 14f, Ui.TEXT) { f() }.apply {
             minHeight = Ui.dp(context, 42f); setPadding(Ui.dp(context, 14f), 0, Ui.dp(context, 16f), 0); visibility = View.GONE
-            stage.links.addView(this, LinearLayout.LayoutParams(-2, -2).apply { val m = Ui.dp(this@MainActivity, 4f); setMargins(m, m * 3, m, 0) })
+            stage.links.addView(this, LinearLayout.LayoutParams(-2, -2).apply { val m = Ui.dp(this@MainActivity, 4f); setMargins(m, m, m, m) })
         }
         wifiBtn = link(R.drawable.ic_bolt, "Mở Gỡ lỗi không dây") { SetupActivity.openWireless(this) }
         diagBtn = link(R.drawable.ic_info, "Chi tiết lỗi") { SetupActivity.showDiag(this) }
