@@ -573,12 +573,17 @@ class ShotsTest {
         put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
         // Bật tên nút trên một app khác đang nằm ngang: lớp phủ không được làm Android chặn chạm (máy chặn khi lớp phủ đậm từ 80%).
         // Lớp phủ đặc là để biết phép thử có tác dụng
-        GameApps.setPkg(ctx, "efootball", "com.android.settings"); ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
-        if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2000) }
-        if (!wide()) forceWide()
+        // Không dùng app Cài đặt: nó tự giấu mọi lớp phủ. Cần app chạy được màn ngang
+        for (p in listOf("com.google.android.deskclock", "com.google.android.contacts", "com.android.chrome", "com.google.android.documentsui")) {
+            val go = ctx.packageManager.getLaunchIntentForPackage(p) ?: continue
+            GameApps.setPkg(ctx, "efootball", p); ctx.startActivity(go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
+            if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2000) }
+            if (!wide()) forceWide()
+            put("thử lớp nhãn trên $p: màn ngang=${wide()}"); if (wide()) break
+        }
         val on = MapSwitch.on(ctx); Thread.sleep(1500)
         fun blocked() = cmd("logcat -d -s InputDispatcher").lines().count { "untrusted touch" in it }
-        fun taps() { for (i in 0 until 5) tapAt(2340f * .42f, 1080f * .985f, 250) }
+        fun taps() { for (i in 0 until 5) tapAt(2340f * .6f, 1080f * .55f, 250) }
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = View(ctx); val b0 = blocked()
         ins.runOnMainSync { wm.addView(thick, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT)) }
