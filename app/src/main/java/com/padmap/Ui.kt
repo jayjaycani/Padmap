@@ -97,7 +97,7 @@ object Ui {
     fun dp(c: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics).toInt()
 
     /** Bề ngang nội dung tối đa trên tablet / màn ngang: phần thừa chia đều hai bên. */
-    fun sidePad(c: Context, pad: Int): Int = max(pad, (c.resources.displayMetrics.widthPixels - dp(c, 640f)) / 2)
+    fun sidePad(c: Context, pad: Int, used: Int = 0): Int = max(pad, (c.resources.displayMetrics.widthPixels - used - dp(c, 640f)) / 2)
 
     // ---------- Chữ ----------
 
@@ -339,34 +339,40 @@ object Ui {
      * [footer] dính đáy nếu có. Tự chừa thanh hệ thống và bàn phím, gom vào giữa trên màn rộng.
      */
     fun screen(a: Activity, name: String, body: View, footer: View? = null, help: (() -> Unit)? = null): android.widget.ScrollView {
-        val side = sidePad(a, dp(a, 20f))
         val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
-        val bar = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(a, 60f)
-            setPadding(side - dp(a, 11f), 0, side - dp(a, 11f), 0)
-        }
+        val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(a, 60f) }
         bar.addView(iconButton(a, R.drawable.ic_back, "Quay lại") { @Suppress("DEPRECATION") a.onBackPressed() })
         bar.addView(text(a, name, 21f, TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(a, 6f), 0, dp(a, 6f), 0) }, lp(w = 0, weight = 1f))
         if (help != null) bar.addView(iconButton(a, R.drawable.ic_help, "Xem hướng dẫn màn này") { help() })
         root.addView(bar)
         val hair = View(a).apply { setBackgroundColor(LINE); alpha = 0f }
         root.addView(hair, LinearLayout.LayoutParams(-1, max(1, dp(a, .75f))))
-        body.setPadding(side, dp(a, 4f), side, dp(a, 26f))
+        fun sides(used: Int) {
+            val side = sidePad(a, dp(a, 20f), used)
+            bar.setPadding(side - dp(a, 11f), 0, side - dp(a, 11f), 0)
+            body.setPadding(side, dp(a, 4f), side, dp(a, 26f))
+            footer?.setPadding(side, dp(a, 10f), side, dp(a, 12f))
+        }
+        sides(0)
         val scroll = android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(body) }
         scroll.setOnScrollChangeListener { _, _, y, _, _ -> hair.alpha = (y / dp(a, 16f).toFloat()).coerceIn(0f, 1f) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (footer != null) root.addView(footer.apply { setPadding(side, dp(a, 10f), side, dp(a, 12f)) }, LinearLayout.LayoutParams(-1, -2))
+        if (footer != null) root.addView(footer, LinearLayout.LayoutParams(-1, -2))
         root.setOnApplyWindowInsetsListener { v, ins ->
             val b = bars(ins); val ime = if (Build.VERSION.SDK_INT >= 30) ins.getInsets(WindowInsets.Type.ime()).bottom else 0
-            v.setPadding(b[0], b[1], b[2], max(b[3], ime)); ins
+            sides(b[0] + b[2]); v.setPadding(b[0], b[1], b[2], max(b[3], ime)); ins
         }
         a.setContentView(root)
         return scroll
     }
 
+    /** Nút khung cố định: chữ dài hoặc cỡ chữ máy to thì tự thu nhỏ cho vừa một dòng. */
+    fun shrink(v: TextView, max: Int = 16) = v.apply { maxLines = 1; setAutoSizeTextTypeUniformWithConfiguration(11, max, 1, TypedValue.COMPLEX_UNIT_SP) }
+
     /** Hai nút dưới đáy màn: phụ bên trái, chính bên phải. */
     fun footer(c: Context, left: View, right: View) = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL
+        for (b in listOf(left, right)) if (b is Button) { b.setPadding(dp(c, 12f), 0, dp(c, 12f), 0); shrink(b) }
         addView(left, LinearLayout.LayoutParams(0, dp(c, 52f), 1f))
         addView(right, LinearLayout.LayoutParams(0, dp(c, 52f), 1f).apply { marginStart = dp(c, 10f) })
     }

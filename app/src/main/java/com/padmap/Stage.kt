@@ -143,7 +143,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     }
 
     fun setInsets(top: Int, left: Int, right: Int) {
-        val s = Ui.sidePad(context, Ui.dp(context, 20f))
+        val s = Ui.sidePad(context, Ui.dp(context, 20f), left + right)
         col.setPadding(s + left, top, s + right, Ui.dp(context, 20f))
     }
 

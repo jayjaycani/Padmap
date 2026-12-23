@@ -240,7 +240,7 @@ class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, 
             p.color = android.graphics.Color.WHITE
             if (keys && d.kind != "joy" && d.kind != "look") {
                 // Bản lớn: ghi tên nút tay cầm trong từng chấm
-                val q = 5.6f * u; x = x.coerceIn(q * 1.3f, w - q * 1.3f); y = y.coerceIn(q * 1.3f, h - q * 1.3f)
+                val q = 5.1f * u; x = x.coerceIn(q * 1.3f, w - q * 1.3f); y = y.coerceIn(q * 1.3f, h - q * 1.3f)
                 p.alpha = 245; c.drawCircle(x, y, q, p)
                 p.color = col.first; p.textAlign = android.graphics.Paint.Align.CENTER; p.typeface = Ui.font(context, 800)
                 val s = when (d.key) { "start" -> "≡"; else -> d.key.uppercase() }

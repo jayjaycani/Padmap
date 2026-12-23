@@ -214,6 +214,9 @@ class GameIcon(c: Context, id: String, pkg: String?, name: String, private val s
 @SuppressLint("ViewConstructor")
 class GameCover(c: Context, val id: String, name: String, sub: String, active: Boolean, iconDp: Float,
                 onOpen: () -> Unit, onPlay: (() -> Unit)?, onWarn: (() -> Unit)?) : FrameLayout(c) {
+    private val icon: View
+    private val col: LinearLayout
+
     init {
         val rad = Ui.dp(c, 24f).toFloat()
         val pkg = GameApps.pkgOf(c, id)
@@ -224,18 +227,19 @@ class GameCover(c: Context, val id: String, name: String, sub: String, active: B
             if (!hit) { alpha = .35f; animate().alpha(1f).setDuration(180).start() }
         }
         val m = Ui.dp(c, 14f)
-        addView(GameIcon(c, id, pkg, name, iconDp, shadow = true), LayoutParams(Ui.dp(c, iconDp), Ui.dp(c, iconDp)).apply { setMargins(m, m, m, m) })
+        icon = GameIcon(c, id, pkg, name, iconDp, shadow = true)
+        addView(icon, LayoutParams(Ui.dp(c, iconDp), Ui.dp(c, iconDp)).apply { setMargins(m, m, m, m) })
         if (onWarn != null) addView(ImageView(c).apply {
             setImageResource(R.drawable.ic_warn); imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(255, 205, 92))
             val p = Ui.dp(c, 7f); setPadding(p, p, p, p); background = Ui.bg(Color.argb(105, 0, 0, 0), 17f, null, c)
             contentDescription = "Game có chống gian lận"; setOnClickListener { onWarn() }
         }, LayoutParams(Ui.dp(c, 34f), Ui.dp(c, 34f), Gravity.TOP or Gravity.END).apply { topMargin = Ui.dp(c, 12f); marginEnd = Ui.dp(c, 12f) })
-        val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(c, name, 16f, Color.WHITE, true).apply { typeface = Ui.font(c, 700); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(0f, 1.02f) })
+        col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(Ui.even(Ui.text(c, name, 16f, Color.WHITE, true)).apply { typeface = Ui.font(c, 700); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(0f, 1.02f) })
         col.addView(Ui.text(c, "", 12.5f, Color.argb(225, 255, 255, 255)).apply {
             text = if (active) dot("Đang dùng") else sub; typeface = Ui.font(c, 600); one(); setPadding(0, Ui.dp(c, 2f), 0, 0)
         })
-        addView(col, LayoutParams(-1, -2, Gravity.BOTTOM).apply { marginStart = m; marginEnd = Ui.dp(c, if (onPlay != null) 62f else 14f); bottomMargin = Ui.dp(c, 13f) })
+        addView(col, LayoutParams(-1, -2, Gravity.BOTTOM).apply { marginStart = m; marginEnd = Ui.dp(c, if (onPlay != null) 60f else 14f); bottomMargin = Ui.dp(c, 13f) })
         if (onPlay != null) addView(Ui.iconButton(c, R.drawable.ic_play, "Chơi $name", Color.rgb(30, 14, 2), Color.WHITE, 44f, 12.5f) { onPlay() },
             LayoutParams(Ui.dp(c, 44f), Ui.dp(c, 44f), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = Ui.dp(c, 12f); marginEnd = Ui.dp(c, 12f) })
         isClickable = true; isFocusable = true
@@ -243,6 +247,14 @@ class GameCover(c: Context, val id: String, name: String, sub: String, active: B
         contentDescription = "$name, ${if (active) "đang dùng" else sub}. Chạm để thiết lập"
         setOnClickListener { onOpen() }
         Ui.press(this)
+    }
+
+    /** Tên dài hai dòng hoặc cỡ chữ máy to: thu icon lại, không để đè lên chữ. */
+    override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(ch, l, t, r, b)
+        val room = col.top - icon.top - Ui.dp(context, 8f)
+        val k = (room / icon.height.toFloat()).coerceIn(.45f, 1f)
+        icon.pivotX = 0f; icon.pivotY = 0f; icon.scaleX = k; icon.scaleY = k
     }
 
     private fun TextView.one() { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }

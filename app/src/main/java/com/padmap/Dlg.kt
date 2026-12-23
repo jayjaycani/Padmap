@@ -80,6 +80,8 @@ class Dlg(private val c: Context) : DialogInterface {
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(): Dlg {
+        // Màn đã đóng (bấm rồi thoát ngay): không còn chỗ để hiện, bỏ qua thay vì văng app
+        (c as? android.app.Activity)?.let { if (it.isFinishing || it.isDestroyed) { closing = true; return this } }
         d = object : Dialog(c, if (Ui.light) R.style.PadSheetLight else R.style.PadSheet) {
             @Deprecated("Deprecated in Java")
             override fun onBackPressed() { if (cancelable) close(null) }
@@ -188,6 +190,7 @@ class Dlg(private val c: Context) : DialogInterface {
             val v = Ui.button(c, b.text, main) { close { b.f?.invoke(this, which) } }
             if (del) { v.background = Ui.bg(Color.rgb(214, 48, 49), 100f, null, c); v.setTextColor(Color.WHITE) }
             views[which] = v
+            v.setPadding(dp(12f), 0, dp(12f), 0); Ui.shrink(v)
             box.addView(v, if (stack) Ui.lp(h = dp(52f), top = if (i == 0) 0 else dp(8f))
                 else LinearLayout.LayoutParams(0, dp(52f), 1f).apply { if (i > 0) marginStart = dp(10f) })
         }
@@ -198,6 +201,7 @@ class Dlg(private val c: Context) : DialogInterface {
     private fun close(then: (() -> Unit)?) {
         if (closing) return
         closing = true
+        if (!::d.isInitialized) { then?.invoke(); return }
         val end = { try { d.dismiss() } catch (_: Throwable) {}; then?.invoke(); Unit }
         if (!animOn || !sheet.isAttachedToWindow) { end(); return }
         ValueAnimator.ofInt(root.background.alpha, 0).apply { duration = 150; addUpdateListener { root.background.alpha = it.animatedValue as Int }; start() }

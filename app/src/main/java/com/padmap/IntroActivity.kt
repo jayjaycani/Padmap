@@ -20,7 +20,7 @@ class IntroActivity : Activity() {
     private class Page(val look: Stage.Look, val mood: Mascot.Mood, val title: String, val text: String, val art: Int = 0)
 
     private val pages = listOf(
-        Page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Chơi game cảm ứng bằng tay cầm", "PadMap biến nút tay cầm thành thao tác chạm trên màn hình. Không cần root, không cần máy tính."),
+        Page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Chơi game cảm\u00A0ứng bằng tay\u00A0cầm", "PadMap biến nút tay cầm thành thao tác chạm trên màn hình. Không cần root, không cần máy tính."),
         Page(Stage.Look.NIGHT, Mascot.Mood.SLEEP, "Đánh thức một lần", "Lần đầu cần bật Gỡ lỗi không dây và ghép mã 6 số, app chỉ từng bước. Những lần sau PadMap tự kích hoạt."),
         Page(Stage.Look.DAWN, Mascot.Mood.READY, "Đặt nút cho khớp game", "Vào game, kéo từng chấm tới đúng nút trên màn hình rồi Lưu. Mỗi game làm một lần.", 1),
         Page(Stage.Look.DAWN, Mascot.Mood.READY, "Một nút làm nhiều việc", "Giữ nút phụ rồi bấm nút chính để ra tổ hợp. Bấm D‑pad để đổi cả bộ nút ngay trong trận.", 2),
@@ -98,6 +98,7 @@ class IntroActivity : Activity() {
         val lastPage = i == pages.size - 1
         next.text = if (lastPage) "Bắt đầu" else "Tiếp"
         skip.visibility = if (lastPage) View.GONE else View.VISIBLE
+        (next.layoutParams as? LinearLayout.LayoutParams)?.let { it.marginStart = if (lastPage) 0 else Ui.dp(this, 10f); next.layoutParams = it }
     }
 
     /** Phím nổi khối kiểu nút tay cầm. */

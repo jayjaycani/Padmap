@@ -139,7 +139,7 @@ class GameActivity : Activity() {
             val s = maxOf(width, height)
             dst.set((width - s) / 2, (height - s) / 2, (width + s) / 2, (height + s) / 2)
             p.shader = null; p.alpha = 255
-            c.save(); c.clipRect(0, 0, width, height); c.drawBitmap(a, null, dst, p); c.restore()
+            c.save(); c.clipRect(0, 0, width, height - 3); c.drawBitmap(a, null, dst, p); c.restore()
             val bg = Ui.BG
             p.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), intArrayOf(Color.argb(46, 0, 0, 0), bg and 0x00FFFFFF, bg and 0x00FFFFFF or (0xB8 shl 24), bg), floatArrayOf(0f, .28f, .74f, .97f), Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
@@ -161,7 +161,7 @@ class GameActivity : Activity() {
             val mk = ConfigStore.mouseKey(cfg)
             card.addView(Ui.row(this, R.drawable.ic_mouse, "Chuột ảo", if (mk.isEmpty()) "Con trỏ để bấm menu bằng tay cầm" else "Cần phải di chuyển, A bấm, B tắt",
                 value = if (mk.isEmpty()) "Tắt" else ConfigStore.prettyKey(mk)) { pickMouseKey() })
-            card.addView(Ui.switchRow(this, R.drawable.ic_stick, "D‑pad thay cần trái", "Khi cần trái hỏng hoặc thích bấm phím", cfg.optBoolean("dpadJoy", false)) { on -> dpadJoy(on) })
+            card.addView(Ui.switchRow(this, R.drawable.ic_stick, "D‑pad thay cần trái", "Khi cần trái hỏng hoặc bị trôi", cfg.optBoolean("dpadJoy", false)) { on -> dpadJoy(on) })
             val tpl = Templates.byId(cfg.optString("template"))
             card.addView(Ui.row(this, R.drawable.ic_layout, "Bố cục mẫu", "Thay hết nút bằng bố cục có sẵn", value = tpl?.name ?: "Trống", divider = false) { template(tpl?.id) })
         }

@@ -779,8 +779,11 @@ class LayoutEditor(private val ctx: Context) {
                     drawArrow(c, sx(p.key) + v[0] * dot, sy(p.key) + v[1] * dot, sx(p.key) + v[0] * len, sy(p.key) + v[1] * len)
                     // Đang chọn chấm này: ghi nút của từng hướng ở đầu mũi tên
                     val k = ConfigStore.combos(a).firstOrNull()
-                    if (p.key == selected && k != null) { val o = len + Ui.dp(ctx, 15f)
-                        drawKey(c, shortKey(k), sx(p.key) + v[0] * o, sy(p.key) + v[1] * o, Ui.dp(ctx, 60f).toFloat(), Ui.dp(ctx, 13f).toFloat()) }
+                    if (p.key == selected && k != null) {
+                        val s = shortKey(k); val sz = Ui.dp(ctx, 13f).toFloat(); key.textSize = sz
+                        val o = len + if (v[0] != 0f) key.measureText(s) / 2 + Ui.dp(ctx, 6f) else Ui.dp(ctx, 12f).toFloat()
+                        drawKey(c, s, sx(p.key) + v[0] * o, sy(p.key) + v[1] * o, Ui.dp(ctx, 80f).toFloat(), sz)
+                    }
                 }
                 selected?.let { k ->
                     val (rx, ry) = when (k) {
@@ -930,7 +933,7 @@ class LayoutEditor(private val ctx: Context) {
             }
             addView(panelBox)
         }
-        root.addView(panel, FrameLayout.LayoutParams(Ui.dp(ctx, 320f), (minOf(sw, sh) * 0.74f).toInt(),
+        root.addView(panel, FrameLayout.LayoutParams(Ui.dp(ctx, 320f), minOf(minOf(sw, sh) * 0.74f, minOf(sw, sh) - Ui.dp(ctx, 126f).toFloat()).toInt(),
             Gravity.START or Gravity.BOTTOM).apply { leftMargin = Ui.dp(ctx, 16f); rightMargin = Ui.dp(ctx, 16f); bottomMargin = Ui.dp(ctx, 12f) })
 
         val top = LinearLayout(ctx).apply {

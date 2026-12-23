@@ -39,7 +39,7 @@ class ShotsTest {
         override fun setCallback(cb: ICursorCallback?) {}
         override fun status() = if (Bridge.running) "running" else "stopped"
         override fun trace() = ""
-        override fun auto(cmd: String?) = when (cmd) { "fg" -> GAME; "state" -> STATE; else -> "Đang tắt" }
+        override fun auto(cmd: String?) = when (cmd) { "fg" -> GAME; "state" -> STATE; "status" -> STATUS; else -> "Đang tắt" }
     }
 
     @Before fun seed() {
@@ -115,6 +115,8 @@ class ShotsTest {
             val a = ins.startActivitySync(i)
             Thread.sleep(wait)
             body(a)
+            @Suppress("DEPRECATION")
+            File(out, "flags.txt").appendText("$name icon tối=${a.window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR != 0} sáng=${Ui.light}\n")
             save(name)
             ins.runOnMainSync { a.finish() }
             Thread.sleep(200)
@@ -155,6 +157,10 @@ class ShotsTest {
         asleep {
             home("01_home_sleep_dark"); theme(1); home("04_home_sleep_light"); theme(0)
             home("06_home_busy_dark") { ins.runOnMainSync { byTag("c:mainbtn")?.performClick() }; Thread.sleep(700) }
+            home("07_home_error") { a ->
+                MainActivity::class.java.getDeclaredField("lastResult").apply { isAccessible = true }.set(a, Starter.NEED_WIRELESS)
+                MainActivity::class.java.getDeclaredMethod("refresh", String::class.java).apply { isAccessible = true }.invoke(a, SetupActivity.explain(Starter.NEED_WIRELESS)); Thread.sleep(500)
+            }
             shot("50_setup", SetupActivity::class.java); theme(1); shot("50_setup_light", SetupActivity::class.java) { scroll(it, 5000) }; theme(0)
         }
         Bridge.svc = Fake()
@@ -167,6 +173,8 @@ class ShotsTest {
         Bridge.svc = Fake()
         home("10_home_ready_dark")
         Bridge.running = true; home("11_home_running_dark"); Bridge.running = false
+        STATUS = "Đang tự đá · trận 3"; home("16_home_ai_on"); STATUS = "Đang tắt"
+        home("17_home_update") { a -> MainActivity::class.java.getDeclaredMethod("showUpdate", String::class.java, String::class.java).apply { isAccessible = true }.let { m -> ins.runOnMainSync { m.invoke(a, "build-99", "https://example.com") } }; Thread.sleep(400) }
         theme(1); home("12_home_ready_light")
         Bridge.running = true; home("13_home_running_light"); Bridge.running = false; theme(0)
         moreGames()
@@ -190,8 +198,8 @@ class ShotsTest {
         theme(1); shot("54_intro3_light", IntroActivity::class.java) { repeat(2) { tap("Tiếp", 350) } }; theme(0)
         shot("55_sensitivity", SensitivityActivity::class.java)
         shot("56_bindings", BindingsActivity::class.java)
-        shot("56_bindings_edit", BindingsActivity::class.java) { tap("Chuyền · Vuốt lên") }
-        shot("56_bindings_edit2", BindingsActivity::class.java) { tap("Chuyền · Vuốt lên"); tap("Bấm nút trên tay cầm") }
+        shot("56_bindings_edit", BindingsActivity::class.java) { tap("Vuốt lên") }
+        shot("56_bindings_edit2", BindingsActivity::class.java) { tap("Vuốt lên"); tap("Bấm nút trên tay cầm") }
         shot("57_autorules", AutoRulesActivity::class.java)
         dialogs(pubg)
     }
@@ -286,5 +294,5 @@ class ShotsTest {
         Bridge.svc = null; asleep { home("9${g}_0sleep") }
     }
 
-    companion object { @Volatile var GAME = ""; @Volatile var STATE = "{}" }
+    companion object { @Volatile var GAME = ""; @Volatile var STATE = "{}"; @Volatile var STATUS = "Đang tắt" }
 }

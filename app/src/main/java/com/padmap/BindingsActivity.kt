@@ -60,24 +60,29 @@ class BindingsActivity : Activity() {
             groups.getOrPut(a.optString("group", "Khác")) { ArrayList() }.add(a)
         }
         var firstCard = true
-        for ((g, items) in groups) {
+        fun group(g: String, items: List<JSONObject>) {
+            if (items.isEmpty()) return
             list.addView(Ui.header(this, g))
             val card = Ui.card(this)
             if (firstCard) { card.tag = "c:acts"; firstCard = false }
             items.forEachIndexed { i, a -> card.addView(row(a, i < items.size - 1)) }
             list.addView(card)
         }
+        // Nhóm chỉ có một nút trùng tên nhóm thì gom chung một thẻ cho gọn
+        val solo = groups.filter { (g, its) -> its.size == 1 && its[0].optString("name") == g }
+        group("Các nút", solo.values.map { it[0] })
+        for ((g, items) in groups) if (g !in solo) group(g, items)
         list.addView(Ui.header(this, "Cố định"))
         val fixed = Ui.card(this)
         val rows = ArrayList<Pair<String, String>>()
         rows.add("Cần trái" to "Joystick")
-        if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill · tay ảo phạt góc · sút pen")
+        if (ConfigStore.isEfootball(this)) rows.add("Cần phải" to "Flick skill, tay ảo phạt góc, sút pen")
         for (l in ConfigStore.layoutList(cfg)) l.optString("key").takeIf { it.isNotEmpty() }?.let {
             rows.add(ConfigStore.prettyKey(it) to "Chuyển sang layout \"${l.optString("name")}\"")
         }
         if (ConfigStore.isEfootball(this)) {
             rows.add("LT (phạt góc)" to "Bật / tắt con trỏ")
-            rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ · con trỏ tắt: tay ảo kéo hướng đá")
+            rows.add("Cần phải (phạt góc)" to "Con trỏ bật: di con trỏ. Con trỏ tắt: tay ảo kéo hướng đá")
             rows.add("RT (phạt góc)" to "Chạm vào chỗ con trỏ đang đứng (khi con trỏ bật)")
         }
         for ((k, v) in rows) fixed.addView(infoRow(k, v))
@@ -198,17 +203,18 @@ class BindingsActivity : Activity() {
             .setNegativeButton("Hủy", null).show()
     }
 
-    private fun describe(a: JSONObject): String {
-        val custom = a.optBoolean("custom", false)
+    /** Phần cần nói thêm ngoài tên: kiểu vuốt, độ nhạy riêng, dùng ở mọi layout. Không có gì đặc biệt thì để trống. */
+    private fun describe(a: JSONObject, title: String): String {
         val kind = when (a.optString("dir", "tap")) {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
-            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ + gạt cần phải để ngắm"; "look" -> "Xoay camera bằng cần phải"
-            else -> "Chạm (giữ nút = giữ tay)"
+            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ rồi gạt cần phải để ngắm"; "look" -> "Gạt cần phải để xoay góc nhìn"; else -> ""
         }
-        val lay = a.optString("mode", "all").let { if (it == "all") "" else " · " + ConfigStore.layoutName(cfg, it) }
-        if (a.optString("id") == "dash") return "Giữ nút = giữ tay ở nút chạy$lay"
-        val own = if (a.has("dist") || a.has("timeMs")) " · độ nhạy riêng" else ""
-        return (if (custom) "Tự tạo · $kind" else kind) + own + lay
+        val out = ArrayList<String>()
+        if (a.optString("id") == "dash") out.add("Giữ nút là giữ tay ở nút chạy")
+        else if (kind.isNotEmpty() && !title.contains(kind, true)) out.add(kind)
+        if (a.optString("dir") !in setOf("aim", "look") && (a.has("dist") || a.has("timeMs"))) out.add("độ nhạy riêng")
+        if (a.optString("mode", "all") == "all" && ConfigStore.layoutList(cfg).size > 1) out.add("mọi layout")
+        return out.joinToString(" · ").replaceFirstChar { it.uppercase() }
     }
 
     private fun row(a: JSONObject, divider: Boolean) = LinearLayout(this).apply {
@@ -221,13 +227,16 @@ class BindingsActivity : Activity() {
         foreground = Ui.ripple(context)
 
         val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        left.addView(Ui.text(context, a.optString("name", "?"), 15.5f, Ui.TEXT, true))
-        left.addView(Ui.text(context, describe(a), 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(context, 2f), Ui.dp(context, 8f), 0) })
+        // Tên nhóm đã ghi ở trên thẻ, không nhắc lại ("Chuyền · Vuốt lên" thành "Vuốt lên")
+        val name = a.optString("name", "?").removePrefix(a.optString("group") + " · ")
+        left.addView(Ui.text(context, name, 15.5f, Ui.TEXT, true))
+        describe(a, name).takeIf { it.isNotEmpty() }?.let { left.addView(Ui.even(Ui.text(context, it, 13f, Ui.MUTED)).apply { setPadding(0, Ui.dp(context, 2f), Ui.dp(context, 8f), 0) }) }
         addView(left, Ui.lp(w = 0, weight = 1f))
 
         val right = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val combos = ConfigStore.combos(a)
-        if (combos.isEmpty()) right.addView(Ui.chip(context, "Gán nút", dashed = true))
+        if (a.optString("dir") == "look") right.addView(Ui.chip(context, "Cần phải"))
+        else if (combos.isEmpty()) right.addView(Ui.chip(context, "Gán nút", dashed = true))
         else combos.forEachIndexed { i, c ->
             if (i > 0) right.addView(Ui.text(context, " / ", 13f, Ui.MUTED))
             right.addView(Ui.chip(context, ConfigStore.pretty(c)))

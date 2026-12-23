@@ -56,6 +56,8 @@ class MainActivity : Activity() {
     private var lastResult: String? = null
     private var busy = false
     private var barTop = 0
+    /** Các khối ở Trang chủ thụt lề theo màn (kệ game thì tràn mép). */
+    private val insetViews = ArrayList<View>()
 
     private val pages = ArrayList<View>()
     private val navItems = ArrayList<NavItem>()
@@ -117,7 +119,11 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { _, insets ->
             val b = Ui.bars(insets); barTop = b[1]
             stage.setInsets(b[1], b[0], b[2])
-            val side = Ui.sidePad(this, 0)
+            val side = Ui.sidePad(this, Ui.dp(this, 20f), b[0] + b[2]) - Ui.dp(this, 20f)
+            // Trang chủ: các khối dưới sân khấu thụt theo, riêng kệ game trượt tràn mép
+            val edge = Ui.dp(this, 20f)
+            for (v in insetViews) v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { marginStart = side + edge + b[0]; marginEnd = side + edge + b[2] }
+            shelf.setPadding(side + edge + b[0], 0, side + edge + b[2], 0)
             for (s in listOf(games, settings)) s.setPadding(side + b[0], b[1], side + b[2], 0)
             topShade.layoutParams = topShade.layoutParams.apply { height = b[1] }
             nav.setPadding(side + b[0], 0, side + b[2], 0)
@@ -238,23 +244,24 @@ class MainActivity : Activity() {
         body.addView(stage)
 
         val side = Ui.sidePad(this, Ui.dp(this, 20f))
-        fun inset(top: Float) = Ui.lp(top = Ui.dp(this, top)).apply { marginStart = side; marginEnd = side }
+        insetViews.clear()
+        fun put(v: View, top: Float) { body.addView(v, Ui.lp(top = Ui.dp(this, top)).apply { marginStart = side; marginEnd = side }); insetViews.add(v) }
         updateBox = Ui.card(this).apply { visibility = View.GONE }
-        body.addView(updateBox, inset(14f))
+        put(updateBox, 14f)
 
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(Ui.text(this, "Trò chơi", 20f, Ui.TEXT, true), Ui.lp(w = 0, weight = 1f))
         head.addView(Ui.text(this, "Tất cả", 14.5f, Ui.ACCENT_TEXT, true).apply {
             val p = Ui.dp(context, 10f); setPadding(p, p, 0, p); setOnClickListener { showTab(1, true) }
         })
-        body.addView(head, inset(9f))
+        put(head, 9f)
         shelf = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; tag = "c:quick"; setPadding(side, 0, side, 0) }
         body.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; clipToPadding = false; addView(shelf) }, Ui.lp())
 
         aiCard = AiCard(this, { toggleAi() }, { startActivity(Intent(this, GameActivity::class.java).putExtra("id", ConfigStore.activeId(this))) })
-        body.addView(aiCard, inset(12f))
+        put(aiCard, 12f)
 
-        if (!prefs.getBoolean("tipDone", false)) body.addView(tip(body), inset(12f))
+        if (!prefs.getBoolean("tipDone", false)) put(tip(body), 12f)
         return body
     }
 
