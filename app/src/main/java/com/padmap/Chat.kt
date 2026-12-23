@@ -92,10 +92,12 @@ object Chat {
         if (visible || sp(c).getInt("toldMsg", 0) >= id) return
         sp(c).edit().putInt("toldMsg", id).apply()
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("reply", "Trả lời góp ý", NotificationManager.IMPORTANCE_HIGH))
+        // Đang trong trận thì báo lặng, không nhô ra che màn hình
+        val ch = if (Bridge.running) "reply_quiet" else "reply"
+        nm.createNotificationChannel(NotificationChannel(ch, if (Bridge.running) "Trả lời góp ý, lúc đang chơi" else "Trả lời góp ý", if (Bridge.running) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_HIGH))
         val go = PendingIntent.getActivity(c, 9, Intent(c, ChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val t = r.optString("text")
-        try { nm.notify(9, Notification.Builder(c, "reply").setSmallIcon(R.drawable.ic_stat).setColor(Ui.ACCENT).setContentTitle("PadMap trả lời bạn").setContentText(t)
+        try { nm.notify(9, Notification.Builder(c, ch).setSmallIcon(R.drawable.ic_stat).setColor(Ui.ACCENT).setContentTitle("PadMap trả lời bạn").setContentText(t)
             .setStyle(Notification.BigTextStyle().bigText(t)).setContentIntent(go).setAutoCancel(true).build()) } catch (_: Throwable) {}
     }
 

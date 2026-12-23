@@ -94,10 +94,10 @@ object Gate {
         if (gone && (Bridge.running || ai)) {
             if (ai) try { Bridge.svc?.auto("stop") } catch (_: Throwable) {}
             MapSwitch.off()
-            tell(c, "PadMap đã dừng ở máy này", if (s.plan == "blocked") "Tài khoản đang bị khóa." else "Tài khoản vừa chuyển sang chơi ở ${other(s)}.", MainActivity::class.java)
+            tell(c, "PadMap đã dừng ở máy này", if (s.plan == "blocked") "Tài khoản đang bị khóa." else "Tài khoản vừa chuyển sang chơi ở ${other(s)}.", MainActivity::class.java, loud = true)
         }
         // Quá giờ đá nốt mà vẫn chưa tắt (để chạy qua ngày để khỏi mua): dừng
-        if (s.plan == "over" && s.end > 0 && Cloud.now(c) - s.end > Ve.SLACK && Bridge.running) { MapSwitch.off(); tell(c, "Hết dùng thử", "Mở khóa để chơi tiếp. Bộ phím và cài đặt vẫn còn nguyên.", BuyActivity::class.java) }
+        if (s.plan == "over" && s.end > 0 && Cloud.now(c) - s.end > Ve.SLACK && Bridge.running) { MapSwitch.off(); tell(c, "Hết dùng thử", "Mở khóa để chơi tiếp. Bộ phím và cài đặt vẫn còn nguyên.", BuyActivity::class.java, loud = true) }
         else if (s.plan == "over" && Bridge.running) once(c, "overTold", s.end) { tell(c, "Hết dùng thử", "Trận này cứ đá nốt. Mở khóa để chơi tiếp từ trận sau.", BuyActivity::class.java) }
         if (s.plan == "trial" && s.end - Cloud.now(c) in 0..86_400 && Bridge.running) once(c, "lastDayTold", s.end) { tell(c, "Còn chưa đầy một ngày dùng thử", "Mở khóa bây giờ thì chơi liền mạch, không bị ngắt.", BuyActivity::class.java) }
         if (s.unread > 0) Chat.notify(c, s)
@@ -109,11 +109,12 @@ object Gate {
         p.edit().putLong(k, v).apply(); f()
     }
 
-    private fun tell(c: Context, title: String, text: String, go: Class<out Activity>) {
-        val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("account", "Tài khoản", NotificationManager.IMPORTANCE_HIGH))
+    /** [loud] = nhô ra trên màn hình (map vừa bị dừng, phải biết ngay). Còn lại chỉ nằm trên thanh thông báo, không che trận đang đá. */
+    private fun tell(c: Context, title: String, text: String, go: Class<out Activity>, loud: Boolean = false) {
+        val nm = c.getSystemService(NotificationManager::class.java); val ch = if (loud) "account" else "account_quiet"
+        nm.createNotificationChannel(NotificationChannel(ch, if (loud) "Tài khoản" else "Nhắc hạn dùng thử", if (loud) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW))
         val i = PendingIntent.getActivity(c, go.name.hashCode(), Intent(c, go).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        try { nm.notify(8, Notification.Builder(c, "account").setSmallIcon(R.drawable.ic_stat).setColor(Ui.ACCENT).setContentTitle(title).setContentText(text)
+        try { nm.notify(8, Notification.Builder(c, ch).setSmallIcon(R.drawable.ic_stat).setColor(Ui.ACCENT).setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(i).setAutoCancel(true).build()) } catch (_: Throwable) {}
     }
 

@@ -10,3 +10,4 @@ local.properties
 # Khóa đã mở, không bao giờ đưa lên kho
 khoa/mo/
 *.keystore.tmp
+__pycache__/

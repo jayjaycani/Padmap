@@ -188,7 +188,7 @@ class ShotsTest {
         home("10_home_ready_dark")
         Bridge.running = true; home("11_home_running_dark"); Bridge.running = false
         STATUS = "Đang tự đá · trận 3"; home("16_home_ai_on"); STATUS = "Đang tắt"
-        home("17_home_update") { a -> MainActivity::class.java.getDeclaredMethod("showUpdate", String::class.java, String::class.java).apply { isAccessible = true }.let { m -> ins.runOnMainSync { m.invoke(a, "build-99", "https://example.com") } }; Thread.sleep(400) }
+        prefs.edit().putString("updJson", "{\"build\":9999,\"name\":\"0.99\",\"notes\":\"Sửa chọc khe ra sút trên màn 20:9.\",\"url\":\"https://example.com/a.apk\"}").commit(); if (!Cloud.on) home("17_home_update"); prefs.edit().remove("updJson").commit()
         theme(1); home("12_home_ready_light")
         Bridge.running = true; home("13_home_running_light"); Bridge.running = false; theme(0)
         moreGames()
@@ -641,7 +641,7 @@ class ShotsTest {
         Bridge.svc = Fake(); val pk = pkgs()[3]; val g = Ready.add(ctx, Ready.LIST[0], pk, asked = true); GAME = pk; ConfigStore.setActive(ctx, g.id); land()
         val want = listOf("joystick" to (.170 to .700), "pass" to (.760 to .800), "shoot" to (.925 to .520), "through" to (.835 to .585), "dash" to (.880 to .860))
         home("h29_end") {
-            Bridge.running = true; match(it)
+            Bridge.running = true; match(it); if (!wide()) { put2("  (máy ảo trả về màn dọc, ép nằm ngang)"); forceWide(); match(it) }
             ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(3200); save("h20_nudge")
             check(shown("Đặt nút nhanh"), "trò mới thì tự nhắc cạnh nút nổi")
             tap("Đặt nút nhanh", 2600); save("h21_first"); check(!Bridge.running, "đang chỉ chỗ thì tạm dừng map")
@@ -769,7 +769,8 @@ class ShotsTest {
         // Cài lại app vẫn là máy cũ
         Cloud.forget(ctx); val again = Cloud.ping(ctx); check(again.plan == "trial" && again.end - again.j.getLong("now") > 0, "gỡ ra cài lại: vẫn tính tiếp, không được thử lại từ đầu")
         // Hết hạn
-        home("k07_over_run") { main(); until(9000) { Bridge.running }; web("/dev/lui?ngay=4"); Cloud.ping(ctx); Gate.after(ctx); check(Bridge.running && Bridge.svc?.status() != "stopped", "hết thử giữa trận: không cắt ngang"); check(Bridge.reload(ctx)?.startsWith("HET") == false, "giữa trận vẫn chỉnh nút được"); Thread.sleep(500); main(); Thread.sleep(900) }
+        home("k07_over_run") { main(); until(9000) { Bridge.running }; web("/dev/lui?ngay=3"); Thread.sleep(1500); Cloud.ping(ctx); Gate.after(ctx); check(Cloud.state(ctx)?.plan == "over" && Bridge.running && Bridge.svc?.status() != "stopped", "hết thử giữa trận: không cắt ngang"); check(Bridge.reload(ctx)?.startsWith("HET") == false, "giữa trận vẫn chỉnh nút được"); Thread.sleep(500)
+            web("/dev/lui?ngay=1"); Cloud.ping(ctx); Gate.after(ctx); Thread.sleep(700); check(!Bridge.running && Bridge.svc?.status() == "stopped", "hết thử đã lâu mà vẫn để chạy: dừng") }
         check(ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any { it.id == 8 }, "có thông báo hết dùng thử")
         home("k08_over") { Thread.sleep(400); check(shown("Mở khóa để chơi") && shown("Hết dùng thử"), "Trang chủ: hết dùng thử, nút thành mở khóa") }; theme(1); home("k08_over_light"); theme(0)
         check(MapSwitch.on(ctx)?.contains("Hết dùng thử") == true && !Bridge.running, "ô bật nhanh cũng không bật được"); check(Gate.quiet(ctx) != null, "tự bật và Đá AI cũng bị chặn")
@@ -794,7 +795,7 @@ class ShotsTest {
         }
         check(Cloud.state(ctx)?.plan == "full" && Cloud.state(ctx)?.account?.optString("plan") == "life", "tài khoản đã là trọn đời")
         home("k15_full") { main(); check(until(9000) { Bridge.running && Bridge.svc?.status() != "stopped" }, "mua xong chơi được ngay"); check(Cloud.state(ctx)?.seat == true && Cloud.allowed(ctx), "đang giữ chỗ chơi"); check(byTag("c:plan")?.visibility == View.GONE, "đã mua thì không còn nhắc dùng thử"); main(); Thread.sleep(800) }
-        home("k16_settings_full", 2)
+        home("k16_settings_full", 2); fresh(selling = false)
     }
 
     /** Một tài khoản một máy: máy thứ hai giành chỗ, máy này dừng, chuyển lại, hết lượt; mã kích hoạt; đăng xuất. */
@@ -818,7 +819,7 @@ class ShotsTest {
         val o = web("/api/start", obj("take" to true), b, "2.2.2.2"); check(o.optBoolean("seat"), "máy đang giữ chỗ thì vẫn chơi bình thường")
         // Đăng xuất rồi vào lại cùng máy không mất lượt; đuổi máy kia
         shot("k29_kick", AccountActivity::class.java) { tapExact("Đăng xuất", 900); save("k29_kick_dlg") }
-        val left = Cloud.state(ctx)?.movesLeft; Cloud.logout(ctx); check(Cloud.state(ctx)?.account == null && !Cloud.allowed(ctx), "đăng xuất: hết quyền"); login(null, null); check(Cloud.state(ctx)?.movesLeft == left, "đăng nhập lại không mất lượt")
+        val left = Cloud.state(ctx)?.movesLeft; Cloud.logout(ctx); check(Cloud.state(ctx)?.account == null && !Cloud.allowed(ctx), "đăng xuất: hết quyền"); login(null, null); check(Cloud.state(ctx)?.movesLeft == left, "đăng nhập lại không mất lượt"); fresh(selling = false)
     }
 
     /** Nhắn tin trong app: gửi chữ, gửi ảnh, mất mạng gửi lại, chủ app trả lời, thông báo khi không mở app. */
@@ -844,7 +845,7 @@ class ShotsTest {
         ql("tin/$id", "text" to "Cần gì cứ nhắn nhé"); Cloud.ping(ctx); home("k37_popup") { check(until(8000) { shown("PadMap trả lời bạn") }, "mở app thì mời xem trả lời"); Thread.sleep(500) }; home("k38_dot"); home("k39_settings", 2) { check(shown("tin mới"), "Cài đặt ghi số tin mới") }
         // Thông báo chung và lỗi văng app
         ql("cai-dat", "notice_title" to "eFootball vừa cập nhật", "notice_text" to "Nút Sút đổi chỗ. Vào trận bấm Đặt nút nhanh một lần là khớp lại."); Cloud.ping(ctx); home("k40_notice") { check(shown("eFootball vừa cập nhật"), "thông báo chung hiện ở Trang chủ"); desc("Ẩn thông báo", 600); check(!shown("eFootball vừa cập nhật"), "ẩn được") }
-        shot("k41_crash", ChatActivity::class.java, wait = 100) {}; Chat.reset(ctx)
+        shot("k41_crash", ChatActivity::class.java, wait = 100) {}; Chat.reset(ctx); fresh(selling = false)
     }
 
     /** Có bản mới: thẻ ở Trang chủ, bắt buộc cập nhật. Tự cài thật thì thử ở .github/e2e.sh vì app bị thay giữa chừng. */
@@ -853,7 +854,7 @@ class ShotsTest {
         ql("ban", "build" to 9001, "name" to "0.99", "notes" to "Sửa chọc khe ra sút trên màn 20:9.", "main" to obj("url" to "/apk/khong-co.apk", "size" to 14_000_000, "sha" to "00"), "test" to obj("url" to "/apk/t.apk", "size" to 1, "sha" to "00"))
         check(Cloud.ping(ctx).update == null, "chưa duyệt thì khách không thấy"); ql("ban/9001/phat-hanh", "percent" to 100); Cloud.ping(ctx); check(Updater.known(ctx)?.build == 9001, "duyệt rồi thì khách thấy bản mới")
         home("k50_update") { check(shown("Có bản mới 0.99"), "thẻ bản mới ở Trang chủ"); tapExact("Cập nhật", 300); check(until(15000) { shown("Chưa tải được bản mới") }, "tải lỗi thì báo, bấm lại được") }; theme(1); home("k50_update_light"); theme(0)
-        ql("cai-dat", "min_build" to 9001); Cloud.ping(ctx); home("k51_must") { check(until(5000) { shown("Cần cập nhật để chơi tiếp") }, "bản quá cũ thì bắt cập nhật"); Thread.sleep(500) }
+        ql("cai-dat", "min_build" to 9001); Cloud.ping(ctx); home("k51_must") { check(until(5000) { shown("Cần cập nhật để chơi tiếp") }, "bản quá cũ thì bắt cập nhật"); Thread.sleep(500) }; fresh(selling = false)
     }
 
     private fun android.view.MotionEvent.getRawXCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawX(i) else getX(i)
