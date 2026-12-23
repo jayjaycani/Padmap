@@ -149,6 +149,12 @@ class ShotsTest {
         Thread.sleep(wait)
     }
 
+    private fun tapExact(t: String, wait: Long = 700) {
+        fun go(v: View): View? { if (v is TextView && v.isShown && v.text.toString() == t) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }
+        ins.runOnMainSync { var x: View? = roots().asReversed().firstNotNullOfOrNull { go(it) }; while (x != null && !x.isClickable) x = x.parent as? View; x?.performClick() ?: put2("không thấy đúng chữ: $t") }
+        Thread.sleep(wait)
+    }
+
     private fun scroll(a: Activity, y: Int) {
         ins.runOnMainSync {
             fun go(v: View) { if (v is ScrollView && v.isShown) v.scrollTo(0, y) else if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }
@@ -349,18 +355,18 @@ class ShotsTest {
         shot("f08_macro_empty", MacroActivity::class.java, mid)
         // Ghi macro bằng tín hiệu tay cầm giả: A, RB+A, gạt cần phải sang phải rồi xoay xuống, RB bấm riêng
         shot("f08_macro_recorded", MacroActivity::class.java, mid) {
-            tap("Ghi", 900); fun k(c: Int, d: Boolean) = padKey(c, d)
+            tapExact("Ghi", 900); fun k(c: Int, d: Boolean) = padKey(c, d)
             k(96, true); Thread.sleep(80); k(96, false); Thread.sleep(200)
             k(103, true); Thread.sleep(60); k(96, true); Thread.sleep(120); k(96, false); Thread.sleep(30); k(103, false); Thread.sleep(150)
             stick(.95f, 0f); Thread.sleep(120); stick(.68f, .68f); Thread.sleep(60); stick(0f, .95f); Thread.sleep(120); stick(0f, 0f); Thread.sleep(200)
             k(103, true); Thread.sleep(70); k(103, false); Thread.sleep(200); save("f08_macro_recording")
-            tap("Xong", 900)
+            tapExact("Xong", 900)
         }
         cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == mid) put2("macro ghi được: ${a.getJSONObject(i).opt("steps")}\n  (cần: a, rb+a, rs:right, rs:down-right, rs:down, rb)") }
         shot("f09_edit_from_chart", KeyChartActivity::class.java) { tap("Chọc khe", 1500) }
         shot("f05_chart_press_a", KeyChartActivity::class.java) { padKey(96, true); Thread.sleep(80); padKey(96, false); Thread.sleep(500) }
         shot("f05_chart_press_l3", KeyChartActivity::class.java) { padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(500) }
-        shot("f05_chart_assign", KeyChartActivity::class.java) { padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(400); tap("Gán", 900) }
+        shot("f05_chart_assign", KeyChartActivity::class.java) { padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(400); tapExact("Gán", 900) }
         shot("f09_bind_macro", BindingsActivity::class.java) { scroll(it, 5000) }
         // Ký hiệu theo hãng
         for ((n, s) in listOf("ps" to 1, "nin" to 2)) { PadLabel.setPref(ctx, s); shot("f10_test_$n", PadTestActivity::class.java); shot("f10_bind_$n", BindingsActivity::class.java); shot("f10_chart_$n", KeyChartActivity::class.java) }
