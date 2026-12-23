@@ -907,7 +907,8 @@ class LayoutEditor(private val ctx: Context) {
                 // Đường vuốt vẽ tay
                 for (p in pts) for (a in p.acts) if (a.optString("dir") == "path") a.optJSONArray("path")?.let { q ->
                     val n = q.length(); if (n < 2) return@let
-                    fun px(i: Int) = sx(p.key) + q.getJSONArray(i).getDouble(0).toFloat() * sw; fun py(i: Int) = sy(p.key) + q.getJSONArray(i).getDouble(1).toFloat() * sh
+                    fun px(i: Int) = sx(p.key) + q.getJSONArray(i).getDouble(0).toFloat() * sw
+                    fun py(i: Int) = sy(p.key) + q.getJSONArray(i).getDouble(1).toFloat() * sh
                     for (i in 1 until n - 1) c.drawLine(px(i - 1), py(i - 1), px(i), py(i), arrow)
                     drawArrow(c, px(n - 2), py(n - 2), px(n - 1), py(n - 1))
                 }

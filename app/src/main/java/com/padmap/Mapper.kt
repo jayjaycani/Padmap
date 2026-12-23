@@ -222,7 +222,8 @@ class Mapper(
     private fun playPath(a: ActionDef) {
         if (a.path.size < 2) return
         val pid = allocPid() ?: return
-        fun x(p: FloatArray) = (a.at[0] + p[0]).coerceIn(1f, cfg.screenW - 2); fun y(p: FloatArray) = (a.at[1] + p[1]).coerceIn(1f, cfg.screenH - 2)
+        fun x(p: FloatArray) = (a.at[0] + p[0]).coerceIn(1f, cfg.screenW - 2)
+        fun y(p: FloatArray) = (a.at[1] + p[1]).coerceIn(1f, cfg.screenH - 2)
         inj.down(pid, x(a.path[0]), y(a.path[0]))
         var last = a.path[0]
         for (p in a.path.drop(1)) {

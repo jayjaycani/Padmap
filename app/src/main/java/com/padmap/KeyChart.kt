@@ -188,7 +188,7 @@ class KeyChartActivity : Activity() {
         val list = ConfigStore.actions(cfg).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
             .filter { val m = it.optString("mode", "all"); (m == "all" || layout == null || m == layout) && it.optString("dir") != "look" }
         if (list.isEmpty()) { edit(null); return }
-        Dlg(this).setTitle("${ConfigStore.prettyKey(key)} dùng để").setItems((list.map { a -> KeyChart.short(a) + (ConfigStore.combos(a).firstOrNull()?.let { "   đang là " + ConfigStore.pretty(it) } ?: "") }).toTypedArray()) { _, w ->
+        Dlg(this).setTitle("${ConfigStore.prettyKey(key)} dùng để").setItems((list.map { a -> KeyChart.short(a) + (ConfigStore.combos(a).firstOrNull()?.let { " (" + ConfigStore.pretty(it) + ")" } ?: "") }).toTypedArray()) { _, w ->
             ConfigStore.setCombos(list[w], ConfigStore.combos(list[w]) + key); ConfigStore.save(this, cfg); render()
         }.show()
     }
