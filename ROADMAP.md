@@ -24,7 +24,6 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 ## Cách làm việc
 - CHỈ sửa khi người dùng nói "bây giờ sửa đi" / "sửa". "Bạn tự làm" = để mình tự nghĩ cách làm, KHÔNG phải cho phép sửa.
 - Ý tưởng / vấn đề Claude tự nghĩ ra: chỉ GỢI Ý cho người dùng, không tự ghi vào "Chờ sửa", không tự sửa. Người dùng duyệt mới ghi.
-- Ý tưởng / vấn đề Claude tự nghĩ ra: chỉ GỢI Ý cho người dùng, không tự ghi vào "Chờ sửa", không tự sửa. Người dùng duyệt mới ghi.
 - Không gửi lại file/tài liệu cho người dùng. Người dùng báo "ok phần N" → tự nhắc bước tiếp theo.
 - Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
@@ -56,8 +55,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Hai app từ một bộ mã: PadMap (`vn.padmap.app`, khóa ký mới, chỉ dựng được khi có secret `PADMAP_KHOA`) và PadMap Test (`vn.padmap.test`, biểu tượng nền xanh đêm). Cả hai đã rút gọn mã (R8). App cũ `com.padmap` thôi cập nhật; mở app mới lần đầu thì tự mời chép bộ phím cũ sang.
   · Máy chủ `server/` (Cloudflare Workers + D1), trang tải app có tay cầm bấm thử, trang quản lý trên điện thoại, điều khoản. CHƯA ĐƯA LÊN: chờ secret `CLOUDFLARE_API_TOKEN`. Bản dựng chưa có `khoa/may-chu.txt` nên PadMap Test hiện chạy như build-75, chưa có dùng thử / tài khoản / nhắn tin.
   · Khi có máy chủ: 3 ngày thử theo máy, đăng nhập mã email, một tài khoản một máy, mua bằng VietQR tự mở khóa (SePay hoặc bấm tay), mã kích hoạt, nhắn tin và gửi ảnh trong app, thông báo chung ở Trang chủ, cập nhật một chạm (tự tải, tự cài, tự mở lại).
-  · Đã sửa thêm: người mới cài không còn bị ba hộp chồng lên nhau lúc mở lần đầu; nhắc hạn và tin trả lời không nhô ra che màn hình khi đang trong trận.
-  · Đã thử trên máy ảo Android 15 (và 9 cho phần giao diện, nhắn tin) với máy chủ thật chạy tại chỗ: đủ đường dùng thử → hết hạn giữa trận → mua → tiền về → mở khóa, chuyển máy qua lại tới hết lượt, mất mạng gửi lại, tự cập nhật từ bản 0.201 lên 0.202 bằng đúng bản rút gọn, chép bộ phím từ app cũ. Bài thử: `k_buy`, `k_seat`, `k_chat`, `k_update` trong `ShotsTest.kt`, `.github/e2e.py`, `server/test/`.
+  · Đã sửa thêm: người mới cài không còn bị ba hộp chồng lên nhau lúc mở lần đầu; nhắc hạn và tin trả lời không nhô ra che màn hình khi đang trong trận; máy nằm ngang (gắn trên tay cầm) thì trang mua chia hai cột, giá và mã QR hiện trọn, bàn phím không che cả màn; cập nhật xong phần chạy nền tự đổi sang mã mới, không cần Wi‑Fi, không phải kích hoạt lại.
+  · Đã thử trên máy ảo Android 15 (và 9 cho phần giao diện, nhắn tin) với máy chủ thật chạy tại chỗ: đủ đường dùng thử → hết hạn giữa trận → mua → tiền về → mở khóa, chuyển máy qua lại tới hết lượt, mất mạng gửi lại, tự cập nhật từ bản 0.201 lên 0.202 bằng đúng bản rút gọn, chép bộ phím từ app cũ. Bài thử: `k_buy`, `k_seat`, `k_chat`, `k_update`, `k_wide` (máy nằm ngang) trong `ShotsTest.kt`, `.github/e2e.py` (bấm từ ngoài vào bản rút gọn, quyền shell như máy thật), `server/test/`.
   · CHƯA thử: máy thật, Cloudflare thật, Gmail gửi mã thật, ngân hàng thật.
   · Cần người dùng thử trên PadMap Test: (1) kích hoạt lại một lần rồi "Mang sang" bộ phím cũ, (2) eFootball và FC Mobile vẫn đá như bản cũ, (3) Đá AI còn chạy, (4) để cả app cũ và PadMap Test trên máy có gì lạ không.
 - **build-75 (23/12) FC MOBILE + HỘP THƯ TRẢ LỜI** (người dùng: "hai game đấy là đủ rồi", còn game khác người ta tự tạo; góp ý thì trả lời thẳng vào máy khách).
