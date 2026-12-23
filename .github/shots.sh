@@ -50,7 +50,7 @@ adb shell "pkill -f 'commands.[u]input'"; sleep 2
 if want e_real; then
 adb push .github/pad_loop.json /data/local/tmp/pad_loop.json; adb shell chmod 666 /data/local/tmp/pad_loop.json
 timeout 10 adb shell "ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/before.txt
-run e_real x 150
+run e_real x 200
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"

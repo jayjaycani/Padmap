@@ -332,6 +332,22 @@ class ShotsTest {
             Bridge.svc?.stop(); Bridge.running = false; Thread.sleep(700); touches.clear(); Thread.sleep(4000)
             put("chạm nhận được sau khi dừng: ${touches.size}")
         }
+        // Bấm Chơi ở trang trò chơi: mở đúng app, map chạy, nút nổi hiện
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(700)
+        val pkg = GameApps.pkgOf(ctx, "efootball")!!
+        fun fg() = try { Bridge.svc?.auto("fg") } catch (e: Throwable) { "$e" }
+        shot("a5_after_play", GameActivity::class.java, "efootball") {
+            tap("Chơi", 6000); put("bấm Chơi: đang mở=${fg()} cần=$pkg map=${Bridge.running}"); save("a4_play")
+        }
+        // Tự bật khi mở game, thoát thì tắt
+        try { Bridge.svc?.stop() } catch (_: Throwable) {}; Bridge.running = false; AutoMap.activeId = null
+        val home = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+        ins.uiAutomation.performGlobalAction(home); Thread.sleep(2500); AutoMap.set(ctx, "efootball", true); Thread.sleep(2500)
+        put("tự bật, chưa mở game: đang mở=${fg()} map=${Bridge.running}")
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(7000)
+        put("tự bật, đã mở game: đang mở=${fg()} map=${Bridge.running}"); save("a6_automap")
+        ins.uiAutomation.performGlobalAction(home); Thread.sleep(6000)
+        put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
         put("nhật ký:\n" + try { Bridge.svc?.log?.takeLast(1500) } catch (e: Throwable) { "$e" })
         try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
     }
