@@ -88,6 +88,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     private val word = Ui.text(c, "PadMap", 20f, Ui.TEXT, true).apply { typeface = Ui.font(c, 800) }
     private val barBtns = ArrayList<ImageView>()
     private val slot = View(c)
+    private val wide = Ui.flat(c)
     private val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     private val chips = Flow(c, Ui.dp(c, 8f))
     private val actChip = chip { onAct() }
@@ -121,11 +122,10 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         slot.setOnClickListener { poke() }; slot.isFocusable = false
         slot.isSoundEffectsEnabled = false; slot.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         // Điện thoại xoay ngang: linh vật bên trái, chữ và nút bên phải, để nút chính luôn nằm trong màn
-        val wide = cf.screenWidthDp > cf.screenHeightDp && hdp < 520
         val info = if (!wide) col else LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         if (wide) col.addView(LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(slot, LinearLayout.LayoutParams(0, Ui.dp(c, 164f), .8f))
+            addView(slot, LinearLayout.LayoutParams(0, Ui.dp(c, 164f), .72f))
             addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         }) else col.addView(slot, Ui.lp(h = Ui.dp(c, if (hdp < 700) 142f else 172f)))
         info.addView(title, Ui.lp(top = Ui.dp(c, 6f)))
@@ -196,6 +196,8 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
         note.text = noteText ?: ""; note.visibility = if (noteText.isNullOrEmpty()) GONE else VISIBLE
         (actChip.getChildAt(1) as TextView).text = actText; (padChip.getChildAt(1) as TextView).text = padText
         actOk = act; hasPad = pad; actor.mood = m
+        // Nằm ngang chỉ đủ chỗ cho một hàng: kích hoạt xong rồi thì nhường chỗ cho ô bản quyền
+        actChip.visibility = if (wide && act && planChip.visibility == VISIBLE) GONE else VISIBLE
         links.visibility = if ((0 until links.childCount).any { links.getChildAt(it).visibility == VISIBLE }) VISIBLE else GONE
         ctaText.text = button; ctaIcon.setImageResource(icon)
         ctaIcon.visibility = if (busy) GONE else VISIBLE; ctaSpin.visibility = if (busy) VISIBLE else GONE
@@ -357,13 +359,17 @@ class SceneView(c: Context) : View(c) {
     private var s = Stage.scene(Stage.Look.DAY)
     private var day = true
     var mascot = true
+    /** Chỉ có nền màu, để đặt thứ khác lên (mã QR). */
+    var plain = false
+    /** Nằm ở nửa trái màn ngang: bo hai góc bên phải thay cho hai góc dưới. */
+    var side = false; set(v) { field = v; invalidateOutline() }
     fun show(l: Stage.Look, m: Mascot.Mood) { s = Stage.scene(l); day = l == Stage.Look.DAY; actor.mood = m; actor.poke(); invalidate() }
     val textColor get() = s.text
 
     init {
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) { val r = Ui.dp(context, 36f); o.setRoundRect(0, -r * 2, v.width, v.height, r.toFloat()) }
+            override fun getOutline(v: View, o: Outline) { val r = Ui.dp(context, 36f); if (side) o.setRoundRect(-r * 2, 0, v.width, v.height, r.toFloat()) else o.setRoundRect(0, -r * 2, v.width, v.height, r.toFloat()) }
         }
         setOnClickListener { actor.poke(); invalidate() }; isSoundEffectsEnabled = false; isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -374,6 +380,7 @@ class SceneView(c: Context) : View(c) {
         val w = width.toFloat(); val h = height.toFloat(); val cx = w / 2; val cy = h * .54f; val r = minOf(w, h) * .33f
         p.style = Paint.Style.FILL
         p.shader = LinearGradient(0f, 0f, 0f, h, s.top, s.bottom, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p); p.shader = null
+        if (plain) return
         if (day) {
             p.style = Paint.Style.STROKE; p.strokeWidth = Ui.dp(context, 1.5f).toFloat(); p.color = Color.WHITE
             for (i in 0..2) { val t = if (live) ((now % 3600L) / 3600f + i / 3f) % 1f else (i + 1) / 4f; p.alpha = ((1f - t) * 120).toInt(); c.drawCircle(cx, cy, r * (1f + t * 1.05f), p) }

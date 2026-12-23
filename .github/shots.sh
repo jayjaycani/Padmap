@@ -53,12 +53,15 @@ run h_ready x 300
 run h_quick x 200
 run h_mail x 300
 # Có máy chủ chạy tại chỗ: dùng thử, mua, chuyển máy, nhắn tin, bản mới
+natural
 run k_chat x 400
 run k_update x 200
 adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
 sleep 4
 run k_buy x 500
 run k_seat x 400
+run k_wide x 400
+natural
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 if want h_engine; then
 natural; adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"

@@ -93,7 +93,9 @@ class BuyActivity : Activity() {
     }
 
     /** Phần đầu có linh vật, cùng kiểu Trang chủ. */
-    private fun page(l: Stage.Look, m: Mascot.Mood, title: String, text: String, tall: Float = 190f, body: LinearLayout, foot: View?) {
+    private fun page(l: Stage.Look, m: Mascot.Mood, title: String, text: String, tall: Float = 190f, body: LinearLayout, foot: View?, side: View? = null) {
+        val in_ = words(title, text, body)
+        if (Ui.flat(this)) { flat(l, m, in_, foot, side); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val top = android.widget.FrameLayout(this); val scene = SceneView(this).apply { show(l, m) }
@@ -101,10 +103,6 @@ class BuyActivity : Activity() {
         val back = Ui.iconButton(this, R.drawable.ic_back, "Quay lại", scene.textColor) { @Suppress("DEPRECATION") onBackPressed() }
         top.addView(back, android.widget.FrameLayout.LayoutParams(Ui.dp(this, 48f), Ui.dp(this, 48f)))
         col.addView(top, Ui.lp(h = Ui.dp(this, tall)))
-        val in_ = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        in_.addView(Ui.even(Ui.text(this, title, 26f, Ui.TEXT, true)).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 20f), 0, 0) })
-        if (text.isNotEmpty()) in_.addView(Ui.even(Ui.text(this, text, 15.5f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.14f); setPadding(Ui.dp(context, 8f), Ui.dp(context, 8f), Ui.dp(context, 8f), 0) })
-        in_.addView(body)
         col.addView(in_)
         root.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
         foot?.let { root.addView(it) }
@@ -116,6 +114,35 @@ class BuyActivity : Activity() {
             foot?.setPadding(side + i[0], Ui.dp(this, 8f), side + i[2], i[3] + Ui.dp(this, 14f)); ins
         }
         setContentView(root); Ui.drawBehindBars(this); Ui.barIcons(this, dark = l == Stage.Look.DAY || Ui.light)
+    }
+
+    private fun words(title: String, text: String, body: LinearLayout) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(Ui.even(Ui.text(context, title, 26f, Ui.TEXT, true)).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 20f), 0, 0) })
+        if (text.isNotEmpty()) addView(Ui.even(Ui.text(context, text, 15.5f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.14f); setPadding(Ui.dp(context, 8f), Ui.dp(context, 8f), Ui.dp(context, 8f), 0) })
+        addView(body)
+    }
+
+    /** Điện thoại nằm ngang: linh vật (hoặc mã QR) nửa trái, chữ và nút nửa phải, để giá và mã QR luôn hiện trọn. */
+    private fun flat(l: Stage.Look, m: Mascot.Mood, in_: LinearLayout, foot: View?, side: View?) {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Ui.BG) }
+        val scene = SceneView(this).apply { this.side = true; plain = side != null; show(l, m) }
+        val left = android.widget.FrameLayout(this).apply { addView(scene, android.widget.FrameLayout.LayoutParams(-1, -1)) }
+        side?.let { left.addView(it, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }
+        val back = Ui.iconButton(this, R.drawable.ic_back, "Quay lại", scene.textColor) { @Suppress("DEPRECATION") onBackPressed() }
+        left.addView(back, android.widget.FrameLayout.LayoutParams(Ui.dp(this, 48f), Ui.dp(this, 48f)))
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(in_) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        foot?.let { right.addView(it) }
+        root.addView(left, LinearLayout.LayoutParams(0, -1, .8f)); root.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
+        root.setOnApplyWindowInsetsListener { _, ins ->
+            val i = Ui.bars(ins); val pad = Ui.dp(this, 22f)
+            side?.let { it.translationX = i[0] / 2f; it.translationY = (i[1] - i[3]) / 2f }
+            (back.layoutParams as android.widget.FrameLayout.LayoutParams).setMargins(i[0] + Ui.dp(this, 8f), i[1] + Ui.dp(this, 4f), 0, 0); back.requestLayout()
+            in_.setPadding(pad, i[1], pad + i[2], if (foot == null) i[3] + Ui.dp(this, 24f) else Ui.dp(this, 12f))
+            foot?.setPadding(pad, Ui.dp(this, 8f), pad + i[2], i[3] + Ui.dp(this, 14f)); ins
+        }
+        setContentView(root); Ui.drawBehindBars(this); Ui.barIcons(this, dark = Ui.light)
     }
 
     // ---------- Giá ----------
@@ -203,11 +230,15 @@ class BuyActivity : Activity() {
 
     private fun pay(o: JSONObject) {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(LinearLayout(this).apply {
+        val flat = Ui.flat(this); val how = "Lưu ảnh QR, mở app ngân hàng, chọn quét mã rồi lấy ảnh từ thư viện."
+        val code = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Ui.bg(Color.WHITE, 26f, null, context); val p = Ui.dp(context, 14f); setPadding(p, p, p, p)
             addView(ImageView(context).apply { setImageBitmap(Qr.bitmap(o.getString("qr"), Ui.dp(context, 226f))); contentDescription = "Mã QR chuyển khoản"; tag = "buy:qr" }, LinearLayout.LayoutParams(Ui.dp(context, 226f), Ui.dp(context, 226f)))
-        }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@BuyActivity, 10f) })
-        body.addView(Ui.even(Ui.text(this, "Lưu ảnh QR, mở app ngân hàng, chọn quét mã rồi lấy ảnh từ thư viện.", 14f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setPadding(Ui.dp(context, 14f), Ui.dp(context, 12f), Ui.dp(context, 14f), Ui.dp(context, 14f)) })
+        }
+        if (!flat) {
+            body.addView(code, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@BuyActivity, 10f) })
+            body.addView(Ui.even(Ui.text(this, how, 14f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setPadding(Ui.dp(context, 14f), Ui.dp(context, 12f), Ui.dp(context, 14f), Ui.dp(context, 14f)) })
+        } else body.setPadding(0, Ui.dp(this, 14f), 0, 0)
         fun line(name: String, v: String, copy: String?, strong: Boolean = false, last: Boolean = false) = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = Ui.dp(context, 56f); setPadding(Ui.dp(context, 18f), Ui.dp(context, 7f), Ui.dp(context, 8f), Ui.dp(context, 7f))
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(Ui.text(context, name, 12.5f, Ui.MUTED)); addView(Ui.text(context, v, 16.5f, if (strong) Ui.ACCENT_TEXT else Ui.TEXT, true).apply { setTextIsSelectable(true) }) }, Ui.lp(w = 0, weight = 1f))
@@ -227,7 +258,7 @@ class BuyActivity : Activity() {
             addView(Ui.text(context, when { o.optString("status") == "short" -> "Mới nhận được một phần. Chuyển bù cho đủ, cùng nội dung trên."; auto -> "Đang chờ tiền về, thường dưới một phút"; told -> "Đã báo PadMap, kiểm tra xong là mở khóa"; else -> "Chuyển xong bấm nút Đã chuyển" }, 14f, Ui.TEXT, true).apply { tag = "buy:status" }, LinearLayout.LayoutParams(-2, -2))
         })
         val foot = Ui.footer(this, Ui.button(this, if (told) "Nhắn cho PadMap" else "Đã chuyển") { if (told) Chat.open(this) else tell(o) }, Ui.button(this, "Lưu ảnh QR", primary = true) { saveQr(o) })
-        page(Stage.Look.DAWN, Mascot.Mood.READY, "Chuyển " + Money.vnd(o.getInt("amount")), "", tall = 96f, body = body, foot = foot)
+        page(Stage.Look.DAWN, Mascot.Mood.READY, "Chuyển " + Money.vnd(o.getInt("amount")), if (flat) how else "", tall = 96f, body = body, foot = foot, side = if (flat) code else null)
     }
 
     private fun tell(o: JSONObject) = thread {

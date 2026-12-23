@@ -57,7 +57,7 @@ class AccountActivity : Activity() {
     }
 
     private fun head(title: String, text: String, mood: Mascot.Mood) {
-        body.addView(ImageView(this).apply { setImageDrawable(Mascot(mood, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(this, 128f), Ui.dp(this, 96f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@AccountActivity, 14f) })
+        if (!Ui.flat(this)) body.addView(ImageView(this).apply { setImageDrawable(Mascot(mood, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(this, 128f), Ui.dp(this, 96f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@AccountActivity, 14f) })
         body.addView(Ui.even(Ui.text(this, title, 24f, Ui.TEXT, true)).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, 0) })
         body.addView(Ui.even(Ui.text(this, text, 15f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.14f); setPadding(Ui.dp(context, 14f), Ui.dp(context, 7f), Ui.dp(context, 14f), Ui.dp(context, 20f)) })
     }
@@ -87,7 +87,7 @@ class AccountActivity : Activity() {
         val e = errView()
         val f = Ui.field(this, "Email của bạn", email).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; typeface = Ui.font(context, 400); background = Ui.bg(Ui.CARD, 18f, null, context); tag = "acc:mail"
-            imeOptions = EditorInfo.IME_ACTION_GO; isSingleLine = true; setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS)
+            imeOptions = EditorInfo.IME_ACTION_GO or Ui.IME_KEEP; isSingleLine = true; setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS)
         }
         lateinit var go: Button
         fun send() {
@@ -125,7 +125,7 @@ class AccountActivity : Activity() {
         val e = errView()
         val f = Ui.field(this, "······").apply {
             inputType = InputType.TYPE_CLASS_NUMBER; typeface = Ui.font(context, 700); textSize = 28f; letterSpacing = .35f; gravity = Gravity.CENTER; background = Ui.bg(Ui.CARD, 18f, null, context); tag = "acc:code"
-            filters = arrayOf(android.text.InputFilter.LengthFilter(8)); imeOptions = EditorInfo.IME_ACTION_GO
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8)); imeOptions = EditorInfo.IME_ACTION_GO or Ui.IME_KEEP
         }
         lateinit var go: Button
         fun login() {

@@ -278,7 +278,7 @@ class ChatActivity : Activity() {
 
     /** Chưa nhắn lần nào: mấy cách tự xử lý nhanh, vẫn vướng thì nhắn luôn. */
     private fun empty() {
-        body.addView(ImageView(this).apply { setImageDrawable(Mascot(Mascot.Mood.READY, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(this, 128f), Ui.dp(this, 96f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@ChatActivity, 12f) })
+        if (!Ui.flat(this)) body.addView(ImageView(this).apply { setImageDrawable(Mascot(Mascot.Mood.READY, withBg = false)) }, LinearLayout.LayoutParams(Ui.dp(this, 128f), Ui.dp(this, 96f)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@ChatActivity, 12f) })
         body.addView(Ui.even(Ui.text(this, "Vướng chỗ nào cứ nhắn", 22f, Ui.TEXT, true)).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, 0) })
         body.addView(Ui.even(Ui.text(this, "Người làm PadMap đọc và trả lời từng tin. Câu trả lời hiện ngay ở đây.", 14.5f, Ui.MUTED)).apply { gravity = Gravity.CENTER; setPadding(Ui.dp(context, 20f), Ui.dp(context, 6f), Ui.dp(context, 20f), 0) })
         body.addView(Ui.header(this, "Thử cách này trước cho nhanh"))

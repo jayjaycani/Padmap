@@ -849,6 +849,36 @@ class ShotsTest {
         shot("k41_crash", ChatActivity::class.java, wait = 100) {}; Chat.reset(ctx); fresh(selling = false)
     }
 
+    /** Thấy trọn vẹn trên màn, không bị cắt hay phải cuộn. */
+    private fun full(v: View?): Boolean { var ok = false; ins.runOnMainSync { val r = android.graphics.Rect(); ok = v != null && v.isShown && v.width > 0 && v.getGlobalVisibleRect(r) && r.width() >= v.width - 1 && r.height() >= v.height - 1 }; return ok }
+    private fun text(t: String): View? = roots().asReversed().firstNotNullOfOrNull { find(it, t) }
+    private fun keys(tag: String) { ins.runOnMainSync { byTag(tag)?.let { it.requestFocus(); ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) } }; Thread.sleep(2200) }
+
+    /** Điện thoại nằm ngang (gắn trên tay cầm): giá, ô đăng nhập, mã QR, khung nhắn tin vẫn hiện trọn. */
+    @Test fun k_wide() {
+        put2("== k_wide"); fresh(selling = true); Bridge.svc = Fake(); Cloud.ping(ctx); Cloud.start(ctx); land(); if (!wide()) forceWide(); check(wide(), "máy nằm ngang")
+        home("k60_trial") { check(full(byTag("c:mainbtn")), "đang dùng thử: nút chính hiện trọn") }
+        web("/dev/lui?ngay=4"); Cloud.ping(ctx); home("k61_over") { check(shown("Mở khóa để chơi") && full(byTag("c:mainbtn")), "hết dùng thử: nút mở khóa hiện trọn") }; theme(1); home("k61_over_light")
+        shot("k62_offer_light", BuyActivity::class.java); theme(0)
+        shot("k68_paid", BuyActivity::class.java) {
+            save("k62_offer"); check(full(text("49.000đ")) && full(byTag("buy:go")), "trang giá: thấy giá và nút mua")
+            tap("Mở khóa 49.000đ", 1500); save("k63_login"); check(full(byTag("acc:mail")) && full(text("Gửi mã")), "đăng nhập: thấy ô email và nút gửi mã")
+            keys("acc:mail"); save("k63_login_keys"); check(full(byTag("acc:mail")), "đang mở bàn phím vẫn thấy ô email")
+            typeIn("acc:mail", "nam.ngang@gmail.com"); tapExact("Gửi mã", 200); check(until(8000) { shown("Nhập mã 6 số") }, "gửi mã"); Thread.sleep(2200); save("k64_code_keys"); check(full(byTag("acc:code")), "đang mở bàn phím vẫn thấy ô mã")
+            typeIn("acc:code", web("/dev/ma?email=nam.ngang@gmail.com").getString("code"), 400); check(until(9000) { shown("Điều khoản sử dụng") }, "vào được, quay về mua tiếp"); Thread.sleep(700); save("k65_terms")
+            ins.runOnMainSync { for (r in roots()) { fun go(v: View) { if (v is android.widget.CheckBox) v.isChecked = true else if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }; go(r) } }; tapExact("Đồng ý", 400)
+            check(until(9000) { byTag("buy:qr") != null }, "ra màn chuyển khoản"); Thread.sleep(900); save("k66_qr"); check(full(byTag("buy:qr")), "mã QR hiện trọn, không phải cuộn")
+            val b = ins.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false); val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+            val qr = try { com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(b.width, b.height, px)))).text } catch (e: Throwable) { "$e" }
+            val id = ql("don").getJSONArray("list").getJSONObject(0).getString("id"); check(qr.contains(id), "chụp màn hình ngang đọc được QR")
+            theme(1); ins.runOnMainSync { it.recreate() }; Thread.sleep(1500); save("k66_qr_light"); check(byTag("buy:qr") != null, "xoay máy hay đổi nền giữa chừng vẫn giữ đơn")
+            web("/sepay", obj("id" to 992, "transferType" to "in", "transferAmount" to 49000, "content" to "CK $id", "gateway" to "MB"), "Apikey khoa"); check(until(14000) { shown("Mở khóa rồi") }, "tiền về là mở khóa"); Thread.sleep(700); check(full(text("Chơi ngay")), "nút Chơi ngay hiện trọn")
+        }; theme(0)
+        shot("k70_chat", ChatActivity::class.java) { save("k69_chat"); check(shown("Không kích hoạt được") && full(text("Không kích hoạt được")), "nhắn tin: thấy cách tự xử lý"); keys("chat:field"); check(full(byTag("chat:field")), "đang mở bàn phím vẫn thấy ô nhắn") }
+        shot("k71_account", AccountActivity::class.java); fresh(selling = false); Bridge.svc = null
+        cmd("wm size 1080x2340"); ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(700)
+    }
+
     /** Có bản mới: thẻ ở Trang chủ, bắt buộc cập nhật. Tự cài thật thì thử ở .github/e2e.sh vì app bị thay giữa chừng. */
     @Test fun k_update() {
         put2("== k_update"); fresh(selling = false); Bridge.svc = Fake()

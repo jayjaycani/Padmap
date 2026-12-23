@@ -97,6 +97,12 @@ object Ui {
 
     fun dp(c: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics).toInt()
 
+    /** Điện thoại đang nằm ngang (gắn trên tay cầm hay để vậy): bề cao rất ít, phải xếp hai cột hoặc bỏ bớt hình. */
+    fun flat(c: Context) = c.resources.configuration.let { it.screenWidthDp > it.screenHeightDp && it.screenHeightDp < 520 }
+
+    /** Máy nằm ngang thì bàn phím không được thay cả màn bằng ô gõ trắng của riêng nó. */
+    const val IME_KEEP = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
+
     /** Bề ngang nội dung tối đa trên tablet / màn ngang: phần thừa chia đều hai bên. */
     fun sidePad(c: Context, pad: Int, used: Int = 0): Int = max(pad, (c.resources.displayMetrics.widthPixels - used - dp(c, 640f)) / 2)
 
@@ -263,7 +269,7 @@ object Ui {
         val c = e.context
         e.setTextColor(TEXT); e.setHintTextColor(MUTED); e.textSize = 16f; e.typeface = font(c, 400)
         e.background = bg(CARD2, 16f, null, c)
-        val p = dp(c, 16f); e.setPadding(p, dp(c, 14f), p, dp(c, 14f))
+        val p = dp(c, 16f); e.setPadding(p, dp(c, 14f), p, dp(c, 14f)); e.imeOptions = e.imeOptions or IME_KEEP
     }
 
     fun toggle(c: Context, on: Boolean) = Switch(c).also { styleSwitch(it) }.apply { isChecked = on }
