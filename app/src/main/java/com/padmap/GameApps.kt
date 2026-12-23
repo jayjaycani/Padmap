@@ -1,7 +1,6 @@
 package com.padmap
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
@@ -9,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -21,7 +19,7 @@ object GameApps {
     /** Gói của eFootball trên Android. */
     const val EFOOTBALL_PKG = "jp.konami.pesam"
 
-    class App(val label: String, val pkg: String, val icon: Drawable)
+    class App(val label: String, val pkg: String, val game: Boolean)
 
     private fun prefs(c: Context) = c.getSharedPreferences("padmap", Context.MODE_PRIVATE)
 
@@ -41,6 +39,8 @@ object GameApps {
     }
 
     fun hasCustomIcon(c: Context, id: String) = iconFile(c, id).exists()
+    /** Đổi khi người dùng đổi ảnh riêng (0 = không có ảnh riêng). */
+    fun customIconStamp(c: Context, id: String): Long = iconFile(c, id).lastModified()
     fun clearCustomIcon(c: Context, id: String) { iconFile(c, id).delete() }
 
     /** Lưu ảnh người dùng chọn (cắt vuông, thu về 192px). */
@@ -67,42 +67,64 @@ object GameApps {
         return true
     }
 
-    /** Các app mở được từ màn hình chính (trừ chính PadMap), xếp theo tên. */
+    /** Các app mở được từ màn hình chính (trừ chính PadMap): game trước, rồi theo tên. */
     fun list(c: Context): List<App> {
         val pm = c.packageManager
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION")
         return pm.queryIntentActivities(q, 0)
             .map { it.activityInfo.packageName }.distinct()
             .filter { it != c.packageName }
-            .map { App(label(c, it), it, pm.getApplicationIcon(it)) }
-            .sortedBy { it.label.lowercase() }
+            .map { p ->
+                val ai = try { pm.getApplicationInfo(p, 0) } catch (_: Exception) { null }
+                App(label(c, p), p, ai != null && (ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME ||
+                    ai.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME != 0))
+            }
+            .sortedWith(compareBy({ !it.game }, { it.label.lowercase() }))
     }
 
-    /** Hộp chọn app đã cài (nạp danh sách ở luồng nền vì có máy nhiều app). */
+    /** Hộp chọn app đã cài: game lên đầu (nạp danh sách ở luồng nền vì có máy nhiều app). */
     fun pick(a: Activity, title: String, onPick: (App) -> Unit) {
-        val listView = ListView(a)
-        val dlg = AlertDialog.Builder(a).setTitle(title).setView(listView).setNegativeButton("Hủy", null).create()
+        val listView = ListView(a).apply { minimumHeight = Ui.dp(a, 320f) }
+        val wait = android.widget.ProgressBar(a).apply { indeterminateTintList = android.content.res.ColorStateList.valueOf(Ui.ACCENT) }
+        val dlg = Dlg(a).setTitle(title).setView(listView)
+        listView.addFooterView(LinearLayout(a).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(a, 60f), 0, Ui.dp(a, 60f)); addView(wait, LinearLayout.LayoutParams(Ui.dp(a, 34f), Ui.dp(a, 34f))) }.also { listView.tag = it }, null, false)
+        listView.adapter = android.widget.ArrayAdapter<String>(a, android.R.layout.simple_list_item_1)
         dlg.show()
         thread {
             val apps = list(a)
+            // Dòng = tên nhóm (String) hoặc app
+            val rows = ArrayList<Any>()
+            val games = apps.filter { it.game }
+            if (games.isNotEmpty()) { rows += "Game"; rows += games; rows += "Ứng dụng khác" }
+            rows += apps.filter { !it.game }
             a.runOnUiThread {
+                (listView.tag as? View)?.let { listView.removeFooterView(it) }
                 listView.adapter = object : BaseAdapter() {
-                    override fun getCount() = apps.size
-                    override fun getItem(p: Int) = apps[p]
+                    override fun getCount() = rows.size
+                    override fun getItem(p: Int) = rows[p]
                     override fun getItemId(p: Int) = p.toLong()
+                    override fun getViewTypeCount() = 2
+                    override fun getItemViewType(p: Int) = if (rows[p] is String) 0 else 1
+                    override fun isEnabled(p: Int) = rows[p] is App
                     override fun getView(p: Int, cv: View?, parent: ViewGroup): View {
+                        val it = rows[p]
+                        if (it is String) return (cv as? TextView ?: Ui.text(a, "", 14f, Ui.MUTED, true).apply { setPadding(Ui.dp(a, 22f), Ui.dp(a, 14f), 0, Ui.dp(a, 6f)) }).apply { text = it }
+                        val app = it as App
                         val row = (cv as? LinearLayout) ?: LinearLayout(a).apply {
                             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                            val pd = Ui.dp(a, 12f); setPadding(pd, pd / 2, pd, pd / 2)
-                            addView(ImageView(a), LinearLayout.LayoutParams(Ui.dp(a, 40f), Ui.dp(a, 40f)))
-                            addView(TextView(a).apply { textSize = 16f; setPadding(Ui.dp(a, 14f), 0, 0, 0) })
+                            setPadding(Ui.dp(a, 22f), Ui.dp(a, 8f), Ui.dp(a, 22f), Ui.dp(a, 8f))
+                            addView(android.widget.FrameLayout(a), LinearLayout.LayoutParams(Ui.dp(a, 46f), Ui.dp(a, 46f)))
+                            addView(Ui.text(a, "", 16f, Ui.TEXT, true).apply { setPadding(Ui.dp(a, 16f), 0, 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, Ui.lp(w = 0, weight = 1f))
                         }
-                        (row.getChildAt(0) as ImageView).setImageDrawable(apps[p].icon)
-                        (row.getChildAt(1) as TextView).text = apps[p].label
+                        (row.getChildAt(0) as ViewGroup).apply {
+                            removeAllViews(); addView(GameIcon(a, "pick", app.pkg, app.label, 46f), android.widget.FrameLayout.LayoutParams(-1, -1))
+                        }
+                        (row.getChildAt(1) as TextView).text = app.label
                         return row
                     }
                 }
-                listView.setOnItemClickListener { _, _, p, _ -> dlg.dismiss(); onPick(apps[p]) }
+                listView.setOnItemClickListener { _, _, p, _ -> (rows.getOrNull(p) as? App)?.let { x -> dlg.closeThen { onPick(x) } } }
             }
         }
     }

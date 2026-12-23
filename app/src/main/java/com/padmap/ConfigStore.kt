@@ -78,6 +78,11 @@ object ConfigStore {
         saveGames(c, games(c).map { if (it.id == id) Game(id, name.trim().ifEmpty { it.name }) else it })
     }
 
+    /** Thể loại mẫu của một trò (null nếu tạo trống). */
+    fun templateName(c: Context, id: String): String? = try {
+        prefs(c).getString(key(id), null)?.let { Templates.byId(JSONObject(it).optString("template"))?.name }
+    } catch (_: Exception) { null }
+
     fun deleteGame(c: Context, id: String) {
         if (id == EFOOTBALL) return
         saveGames(c, games(c).filter { it.id != id })

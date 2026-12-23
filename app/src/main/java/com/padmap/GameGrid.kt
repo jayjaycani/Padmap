@@ -51,18 +51,32 @@ class GameGrid(c: Context) : LinearLayout(c) {
         slots = cells.map { v -> Rect().also { v.getGlobalVisibleRect(it) } }
         curIndex = cells.indexOf(cell)
         // Bóng thẻ đi theo ngón tay
-        val bmp = Bitmap.createBitmap(cell.width, cell.height, Bitmap.Config.ARGB_8888).also { cell.draw(Canvas(it)) }
+        // Bỏ hiệu ứng chạm đang loang dở, vẽ thẻ sạch rồi phủ xám đều cả thẻ (như lúc ấn) và bo đúng góc
+        cell.isPressed = false; cell.animate().cancel(); cell.scaleX = 1f; cell.scaleY = 1f
+        val fg = cell.foreground; cell.foreground = null
+        val bmp = Bitmap.createBitmap(cell.width, cell.height, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).let { cv ->
+            cell.draw(cv)
+            val r = Ui.dp(context, 24f).toFloat()
+            cv.drawRoundRect(0f, 0f, cell.width.toFloat(), cell.height.toFloat(), r, r,
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(58, 255, 255, 255) })
+        }
+        cell.foreground = fg
         val decor = (context as Activity).window.decorView as FrameLayout
         val loc = IntArray(2); cell.getLocationOnScreen(loc)
         val dl = IntArray(2); decor.getLocationOnScreen(dl)
         offX = downX - loc[0]; offY = downY - loc[1]
         ghost = ImageView(context).apply {
-            setImageBitmap(bmp); elevation = Ui.dp(context, 12f).toFloat(); alpha = 0.95f
+            setImageBitmap(bmp)
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, Ui.dp(context, 24f).toFloat()) }
+            }
+            elevation = Ui.dp(context, 14f).toFloat()
             x = (loc[0] - dl[0]).toFloat(); y = (loc[1] - dl[1]).toFloat()
-            animate().scaleX(1.06f).scaleY(1.06f).setDuration(120).start()
+            animate().scaleX(1.05f).scaleY(1.05f).setDuration(120).start()
         }
         decor.addView(ghost, FrameLayout.LayoutParams(cell.width, cell.height))
-        cell.alpha = 0.25f
+        cell.alpha = 0.22f
     }
 
     private fun gameCells(): List<View> {

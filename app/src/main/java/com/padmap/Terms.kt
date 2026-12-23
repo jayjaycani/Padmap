@@ -1,10 +1,7 @@
 package com.padmap
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.ScrollView
 
 /**
  * Điều khoản: 3 ý ngắn, mỗi ý một ô tích (khi cần đồng ý, vd trước khi mua),
@@ -23,36 +20,36 @@ object Terms {
         "3. Rủi ro tài khoản game\nMỗi game có điều khoản riêng. Nhiều game cấm phần mềm bên thứ ba hoặc tự động chơi. Game có thể cập nhật bất cứ lúc nào để chặn tay cầm, chặn tính năng tự động hoặc khóa tài khoản. Bạn tự quyết định và tự chịu trách nhiệm khi dùng PadMap với tài khoản của mình.\n\n" +
         "4. Hoàn tiền\nNếu PadMap lỗi do chính app (không kích hoạt được, không nhận tay cầm, chạy sai) trong 7 ngày đầu kể từ khi mua và chưa sửa được, bạn được hoàn tiền. " +
         "Không hoàn tiền với: tài khoản game bị khóa, game cập nhật làm tính năng không còn dùng được, máy không phải Android.\n\n" +
-        "5. Hỗ trợ\nGửi báo lỗi trong app: Màn chính › Công cụ › Hỗ trợ & góp ý.\n\n" +
+        "5. Hỗ trợ\nGửi báo lỗi trong app: Cài đặt › Hỗ trợ và góp ý.\n\n" +
         "6. Thay đổi\nĐiều khoản có thể được cập nhật; bản mới hiện trong app."
 
     /** needAgree = true: phải tích đủ 3 ý mới bấm được Đồng ý. */
     fun show(a: Activity, needAgree: Boolean, onAgree: () -> Unit = {}) {
-        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; val p = Ui.dp(a, 20f); setPadding(p, Ui.dp(a, 8f), p, 0) }
-        val cbs = points.mapIndexed { i, t ->
-            CheckBox(a).apply { text = "${i + 1}. $t"; setTextColor(Ui.TEXT); textSize = 14f; isChecked = !needAgree; isEnabled = needAgree
-                setPadding(Ui.dp(a, 6f), Ui.dp(a, 8f), 0, Ui.dp(a, 8f)) }
+        val side = Ui.dp(a, if (needAgree) 18f else 22f)
+        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(side, 0, side, 0) }
+        val cbs = if (needAgree) points.map { Ui.check(a, it) } else emptyList()
+        if (needAgree) cbs.forEach { box.addView(it) }
+        else points.forEachIndexed { i, t ->
+            box.addView(LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, Ui.dp(a, 8f), 0, Ui.dp(a, 8f))
+                addView(Ui.text(a, "${i + 1}", 15f, Ui.ACCENT_TEXT, true), LinearLayout.LayoutParams(Ui.dp(a, 24f), -2))
+                addView(Ui.text(a, t, 15f, Ui.TEXT).apply { setLineSpacing(0f, 1.15f) }, Ui.lp(w = 0, weight = 1f))
+            })
         }
-        cbs.forEach { box.addView(it) }
-        box.addView(Ui.text(a, "Xem điều khoản đầy đủ ›", 14f, Ui.ACCENT_TEXT, true).apply {
-            setPadding(0, Ui.dp(a, 12f), 0, Ui.dp(a, 4f))
+        val d = Dlg(a).setTitle("Điều khoản sử dụng").setView(box)
+        box.addView(Ui.text(a, "Xem bản đầy đủ", 14.5f, Ui.ACCENT_TEXT, true).apply {
+            setPadding(Ui.dp(a, if (needAgree) 8f else 24f), Ui.dp(a, 12f), 0, Ui.dp(a, 8f))
             setOnClickListener {
-                AlertDialog.Builder(a).setTitle("Điều khoản đầy đủ")
-                    .setView(ScrollView(a).apply { addView(Ui.text(a, FULL, 14f, Ui.TEXT).apply { val p = Ui.dp(a, 20f); setPadding(p, p, p, p); setLineSpacing(0f, 1.25f) }) })
+                Dlg(a).setTitle("Điều khoản đầy đủ").setView(Dlg.note(a, FULL).apply { setTextColor(Ui.TEXT); setLineSpacing(0f, 1.25f) })
                     .setPositiveButton("Đóng", null).show()
             }
         })
-        val d = AlertDialog.Builder(a).setTitle("Điều khoản sử dụng").setView(ScrollView(a).apply { addView(box) })
-            .apply {
-                if (needAgree) setPositiveButton("Đồng ý") { _, _ ->
-                    a.getSharedPreferences("padmap", Activity.MODE_PRIVATE).edit().putBoolean("termsOk", true).apply(); onAgree()
-                }.setNegativeButton("Hủy", null)
-                else setPositiveButton("Đóng", null)
-            }.create()
-        if (needAgree) d.setOnShowListener {
-            val b = d.getButton(AlertDialog.BUTTON_POSITIVE); b.isEnabled = false
-            cbs.forEach { cb -> cb.setOnCheckedChangeListener { _, _ -> b.isEnabled = cbs.all { it.isChecked } } }
-        }
+        if (needAgree) d.setPositiveButton("Đồng ý") { _, _ ->
+            a.getSharedPreferences("padmap", Activity.MODE_PRIVATE).edit().putBoolean("termsOk", true).apply(); onAgree()
+        }.setNegativeButton("Hủy", null).setOnShowListener {
+            val b = d.getButton(Dlg.BUTTON_POSITIVE); Ui.enable(b, false)
+            cbs.forEach { cb -> cb.setOnCheckedChangeListener { _, _ -> Ui.enable(b, cbs.all { it.isChecked }) } }
+        } else d.setPositiveButton("Đóng", null)
         d.show()
     }
 }

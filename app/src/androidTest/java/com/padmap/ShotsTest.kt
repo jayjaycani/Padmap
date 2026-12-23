@@ -39,7 +39,7 @@ class ShotsTest {
         override fun setCallback(cb: ICursorCallback?) {}
         override fun status() = if (Bridge.running) "running" else "stopped"
         override fun trace() = ""
-        override fun auto(cmd: String?) = "Đang tắt"
+        override fun auto(cmd: String?) = if (cmd == "fg") GAME else "Đang tắt"
     }
 
     @Before fun seed() {
@@ -54,6 +54,25 @@ class ShotsTest {
     }
 
     private fun pkgs(): List<String> = GameApps.list(ctx).map { it.pkg }
+
+    /** Giữ khóa kích hoạt để app đứng yên ở trạng thái "chưa kích hoạt" (máy ảo vốn tự kích hoạt được). */
+    private fun asleep(f: () -> Unit) {
+        val done = java.util.concurrent.CountDownLatch(1); val got = java.util.concurrent.CountDownLatch(1)
+        Thread { synchronized(Starter) { got.countDown(); done.await() } }.start(); got.await()
+        try { f() } finally { done.countDown(); Thread.sleep(300) }
+    }
+
+    private fun touch(action: Int, x: Float, y: Float, down: Long) {
+        val e = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
+        e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN; ins.uiAutomation.injectInputEvent(e, true); e.recycle()
+    }
+    private fun center(v: View): Pair<Float, Float> { val l = IntArray(2); v.getLocationOnScreen(l); return l[0] + v.width / 2f to l[1] + v.height / 2f }
+    private fun byTag(t: String): View? = roots().asReversed().firstNotNullOfOrNull { it.findViewWithTag<View>(t) }
+    private fun byDesc(v: View, t: String): View? {
+        if (v.contentDescription?.toString() == t) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) byDesc(v.getChildAt(i), t)?.let { return it }
+        return null
+    }
 
     /** Icon giả nhiều màu thay icon game thật. */
     private fun art(id: String, a: Int, b: Int, c: Int) {
@@ -133,12 +152,14 @@ class ShotsTest {
     private fun home(name: String, tab: Int = 0, body: (Activity) -> Unit = {}) { MainActivity.lastTab = tab; shot(name, MainActivity::class.java, body = body) }
 
     @Test fun a_noPad() {
-        home("01_home_sleep_dark")
+        asleep {
+            home("01_home_sleep_dark"); theme(1); home("04_home_sleep_light"); theme(0)
+            home("06_home_busy_dark") { tap("Kích hoạt") }
+            shot("50_setup", SetupActivity::class.java); theme(1); shot("50_setup_light", SetupActivity::class.java) { scroll(it, 5000) }; theme(0)
+        }
         Bridge.svc = Fake()
         home("02_home_nopad_dark")
         theme(1); home("03_home_nopad_light"); theme(0)
-        Bridge.svc = null; theme(1); home("04_home_sleep_light"); theme(0)
-        Bridge.svc = Fake()
         shot("05_padtest_nopad", PadTestActivity::class.java)
     }
 
@@ -160,25 +181,72 @@ class ShotsTest {
         shot("43_hub_custom_dark", GameActivity::class.java, pubg)
         shot("44_hub_custom_dark_end", GameActivity::class.java, pubg) { scroll(it, 5000) }
         ConfigStore.setActive(ctx, "efootball")
-        shot("50_setup", SetupActivity::class.java)
         shot("51_padtest", PadTestActivity::class.java)
         shot("52_support", SupportActivity::class.java)
         shot("53_guide", GuideActivity::class.java)
-        shot("54_intro", IntroActivity::class.java)
+        shot("53_guide_open", GuideActivity::class.java) { tap("Đá AI") }
+        shot("54_intro1", IntroActivity::class.java)
+        for (k in 1..4) shot("54_intro${k + 1}", IntroActivity::class.java) { repeat(k) { tap("Tiếp", 350) } }
+        theme(1); shot("54_intro3_light", IntroActivity::class.java) { repeat(2) { tap("Tiếp", 350) } }; theme(0)
         shot("55_sensitivity", SensitivityActivity::class.java)
         shot("56_bindings", BindingsActivity::class.java)
+        shot("56_bindings_edit", BindingsActivity::class.java) { tap("Chuyền · Vuốt lên") }
+        shot("56_bindings_edit2", BindingsActivity::class.java) { tap("Chuyền · Vuốt lên"); tap("Bấm nút trên tay cầm") }
         shot("57_autorules", AutoRulesActivity::class.java)
         dialogs(pubg)
     }
 
     private fun dialogs(pubg: String) {
         home("60_dlg_create", 1) { tap("Thêm") }
-        home("61_dlg_picker", 1) { tap("Thêm"); tap("đã cài", 1800) }
-        home("62_dlg_template", 1) { tap("Thêm"); tap("tự đặt tên"); tap("Tiếp") }
+        home("61_dlg_picker", 1) { tap("Thêm"); tap("đã cài", 2500) }
+        home("62_dlg_name", 1) { tap("Thêm"); tap("Tự đặt tên", 1200) }
+        home("62_dlg_template", 1) { tap("Thêm"); tap("Tự đặt tên"); ins.runOnMainSync { (roots().last().findFocus() as? TextView)?.text = "Liên Quân" }; tap("Tiếp", 1200) }
+        theme(1); home("62_dlg_template_light", 1) { tap("Thêm"); tap("Tự đặt tên"); tap("Tiếp", 1200) }; theme(0)
         home("63_dlg_theme", 2) { tap("Giao diện") }
         home("64_dlg_backup", 2) { tap("Sao lưu") }
-        home("65_dlg_terms", 2) { tap("Điều khoản") }
+        home("65_dlg_terms", 2) { scroll(it, 5000); tap("Điều khoản") }
         shot("66_dlg_mouse", GameActivity::class.java, pubg) { tap("Chuột ảo") }
-        home("67_coach") { ins.runOnMainSync { Coach.show(it.window.decorView as ViewGroup, "x", listOf(Coach.Step("c:status", "Thẻ trạng thái", "Cho biết PadMap đã kích hoạt chưa và tay cầm đã kết nối chưa."))) }; Thread.sleep(500) }
+        shot("66_dlg_ai", GameActivity::class.java, "efootball") { tap("Tùy chọn Đá AI") }
+        shot("66_dlg_game", GameActivity::class.java, pubg) { tap("Game, ảnh") }
+        shot("66_dlg_share", GameActivity::class.java, pubg) { tap("Chia sẻ"); tap("Nhập bộ phím", 1200) }
+        home("67_coach") { ins.runOnMainSync { Coach.show(it.window.decorView as ViewGroup, "x", listOf(Coach.Step("c:mainbtn", "Nút chính", "Lần đầu: bấm để kích hoạt (có hướng dẫn từng bước, làm 1 lần).\nTừ lần sau: bấm để bật hoặc tắt map phím."), Coach.Step(null, "", ""))) }; Thread.sleep(500) }
+        home("68_warn", 1) { tap("Game có chống") ; ins.runOnMainSync { roots().asReversed().firstNotNullOfOrNull { byDesc(it, "Game có chống gian lận") }?.performClick() }; Thread.sleep(700) }
+        // Giữ thẻ rồi kéo, và giữ yên rồi thả
+        home("69_drag", 1) {
+            val v = byTag("game:$pubg") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis()
+            touch(0, x, y, t); Thread.sleep(420); for (k in 1..12) { touch(2, x - k * 14f, y + k * 9f, t); Thread.sleep(16) }
+            Thread.sleep(250); save("69_drag"); touch(1, x - 168f, y + 108f, t); Thread.sleep(300); save("69_drag_done")
+        }
+        home("69_hold", 1) { val v = byTag("game:$pubg") ?: return@home; val (x, y) = center(v); val t = android.os.SystemClock.uptimeMillis(); touch(0, x, y, t); Thread.sleep(420); touch(1, x, y, t); Thread.sleep(700) }
     }
+
+    /** Nút nổi và màn chỉnh trên game (màn ngang). */
+    @Test fun c_overlay() {
+        Bridge.svc = Fake(); GAME = GameApps.pkgOf(ctx, "efootball")!!
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+        for (t in 0..1) {
+            theme(t); val m = if (t == 0) "dark" else "light"
+            home("80_home_land_$m") {
+                Bridge.running = true
+                ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(2600)
+                save("81_floater_$m")
+                val f = roots().firstNotNullOfOrNull { byDesc(it, "Menu PadMap") } ?: return@home
+                val (x, y) = center(f); val d = android.os.SystemClock.uptimeMillis(); touch(0, x, y, d); Thread.sleep(60); touch(1, x, y, d); Thread.sleep(900)
+                save("82_floater_menu_$m")
+                tap("Sửa vị trí nút", 1200); save("83_editor_$m")
+                // chạm vào một chấm để mở bảng
+                val dm = ctx.resources.displayMetrics; val p = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass")
+                val px = p.getDouble(0).toFloat() * maxOf(dm.widthPixels, dm.heightPixels).toFloat().coerceAtLeast(2340f); val py = p.getDouble(1).toFloat() * 1080f
+                val e = android.os.SystemClock.uptimeMillis(); touch(0, px, py, e); Thread.sleep(60); touch(1, px, py, e); Thread.sleep(900)
+                save("84_editor_panel_$m")
+                tap("+ Nút", 700); save("85_editor_add_$m")
+                ctx.startService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_CLOSE_EDITOR)); Thread.sleep(700)
+            }
+            ctx.stopService(Intent(ctx, OverlayService::class.java)); Thread.sleep(500)
+        }
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(800)
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
+    }
+
+    companion object { @Volatile var GAME = "" }
 }

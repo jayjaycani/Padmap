@@ -1,131 +1,115 @@
 package com.padmap
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.widget.Toast
 
-/** Hướng dẫn sử dụng: mỗi mục có 1-2 câu ngắn, bấm "Xem chi tiết" để mở thêm. */
+/** Hướng dẫn sử dụng: danh sách mục ngắn, bấm mục nào thì mở chi tiết mục đó. */
 class GuideActivity : Activity() {
 
-    private val sections = listOf(
-        Triple("Bắt đầu nhanh (người mới đọc mục này trước)",
-            "Làm theo thứ tự: 1) Kích hoạt → 2) Kết nối tay cầm → 3) Đặt nút lên game → 4) Bấm ▶ Chơi.",
-            "1. Kích hoạt (làm 1 lần): màn chính → nút cam lớn → làm theo 4 bước (bật Tùy chọn nhà phát triển, bật Gỡ lỗi không dây, ghép nối bằng mã, kích hoạt).\n" +
-            "2. Kết nối tay cầm với điện thoại bằng Bluetooth như bình thường. Vào \"Bấm thử tay cầm\" xem nút có sáng không.\n" +
-            "3. Màn chính → chạm thẻ trò chơi (vd eFootball) → \"Chỉnh vị trí & thông số\" → mở game → bấm nút ✎ nổi → kéo từng chấm cam tới đúng nút trên game → Lưu.\n" +
-            "4. Bấm ▶ Chơi trên thẻ trò chơi: PadMap bật map phím rồi mở game. Chơi bằng tay cầm."),
-        Triple("1. Kích hoạt PadMap",
-            "Android chỉ cho app chạm thay bạn khi được cấp quyền qua Gỡ lỗi không dây. Làm 1 lần, không cần máy tính hay root.",
-            "• Bước 1: Cài đặt → Thông tin điện thoại → Thông tin phần mềm → chạm 7 lần \"Số hiệu bản tạo\".\n" +
-            "• Bước 2: Tùy chọn nhà phát triển → bật \"Gỡ lỗi không dây\" → Cho phép. Cần bật Wi‑Fi (không cần có mạng).\n" +
-            "• Bước 3: Bấm \"Bắt đầu ghép nối\" → chọn \"Ghép nối thiết bị bằng mã\" → kéo thanh thông báo, bấm \"Nhập mã\" ở thông báo PadMap, gõ 6 số.\n" +
-            "• Bước 4: Bấm \"Kích hoạt ngay\".\n" +
-            "• Sau khi khởi động lại máy: PadMap tự kích hoạt lại (10–60 giây). Không được thì bật Gỡ lỗi không dây rồi bấm Kích hoạt.\n" +
-            "• Đừng tắt Gỡ lỗi không dây: trên một số máy tắt đi là PadMap dừng.\n" +
-            "• Lỗi: màn chính → \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi qua Wi‑Fi\"."),
-        Triple("2. Màn chính",
-            "Thẻ trạng thái ở trên cùng, các trò chơi ở giữa, công cụ ở dưới.",
-            "• Thẻ trạng thái: chấm xanh = đang chạy, vàng = chờ tay cầm, xám = tắt. Có ghi tay cầm đã kết nối chưa.\n" +
-            "• Nút cam lớn: kích hoạt (lần đầu) hoặc bật / tắt map phím.\n" +
-            "• Thẻ trò chơi: chạm để vào cài đặt của trò đó; ▶ Chơi để bật map phím và mở game.\n" +
-            "• + Tạo trò mới: chọn từ các game đã cài trong máy.\n" +
-            "• Công cụ: Hướng dẫn kích hoạt, Bấm thử tay cầm, Hướng dẫn sử dụng (trang này)."),
-        Triple("3. Đặt nút lên game (nút ✎ và màn chỉnh nổi)",
-            "Mở game, bấm nút ✎ nổi, kéo các chấm cam tới đúng nút của game rồi bấm Lưu.",
-            "• Nút ✎ luôn nổi trên game. Kéo đi đâu cũng được, thả ra nó dính mép và thu gọn. Kéo vào vòng ✕ ở dưới để ẩn; muốn hiện lại: trang trò chơi → Chỉnh vị trí & thông số.\n" +
-            "• Chấm nhỏ trên ✎: xanh = đang chạy, vàng = chờ tay cầm, xám = tắt.\n" +
+    private class Part(val icon: Int, val title: String, val short: String, val detail: String)
+
+    private val parts = listOf(
+        Part(R.drawable.ic_play, "Bắt đầu nhanh", "Kích hoạt, kết nối tay cầm, đặt nút, chơi",
+            "1. Kích hoạt (làm 1 lần): ở Trang chủ bấm nút cam lớn, làm theo 4 bước.\n" +
+            "2. Kết nối tay cầm bằng Bluetooth như bình thường. Vào Cài đặt › Bấm thử tay cầm xem nút có sáng không.\n" +
+            "3. Chạm thẻ trò chơi, bấm Đặt nút, mở game, bấm nút tay cầm nổi › Sửa vị trí nút, kéo từng chấm tới đúng nút trên game rồi Lưu.\n" +
+            "4. Bấm nút tròn trên thẻ trò chơi: PadMap bật map phím rồi mở game."),
+        Part(R.drawable.ic_bolt, "Kích hoạt", "Cấp quyền một lần, không cần máy tính hay root",
+            "• Bước 1: Thông tin điện thoại › Thông tin phần mềm › chạm 7 lần \"Số hiệu bản tạo\".\n" +
+            "• Bước 2: Tùy chọn nhà phát triển › bật \"Gỡ lỗi không dây\" › Cho phép. Cần bật Wi‑Fi, có mạng hay không đều được.\n" +
+            "• Bước 3: Bấm \"Bắt đầu ghép nối\" › \"Ghép nối thiết bị bằng mã\" › kéo thanh thông báo, bấm \"Nhập mã\" ở thông báo PadMap, gõ 6 số.\n" +
+            "• Bước 4: Bấm \"Kích hoạt ngay\".\n\n" +
+            "Sau khi khởi động lại máy, PadMap tự kích hoạt lại trong 10 đến 60 giây. Không được thì bật Gỡ lỗi không dây rồi bấm Kích hoạt.\n" +
+            "Trên một số máy, tắt Gỡ lỗi không dây là PadMap dừng theo."),
+        Part(R.drawable.ic_home, "Trang chủ", "Nhìn màu là biết PadMap đang ở trạng thái nào",
+            "• Màu đêm: chưa kích hoạt. Màu bình minh: sẵn sàng. Màu cam rực: đang chạy.\n" +
+            "• Tay cầm buồn: chưa kết nối tay cầm thật. Đẩy cần analog thì mắt nó nhìn theo.\n" +
+            "• Nút cam lớn: kích hoạt (lần đầu), hoặc bật và tắt map phím.\n" +
+            "• Thẻ trò chơi: nút tròn để chơi luôn, chạm vào thẻ để thiết lập.\n" +
+            "• Lỗi kích hoạt: bấm \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi qua Wi‑Fi\" hiện ngay trên đó."),
+        Part(R.drawable.ic_move, "Đặt nút lên game", "Kéo các chấm tới đúng nút trên màn game",
+            "• Nút tay cầm nổi trên game: chạm để mở menu Sửa vị trí nút, Chụp bố cục, Đá AI, Bật hoặc tắt map phím.\n" +
+            "• Kéo nút nổi đi đâu cũng được, thả ra nó dính mép. Kéo vào vòng ✕ ở dưới để ẩn. Hiện lại: trang trò chơi › Đặt nút.\n" +
             "• Trong màn chỉnh: giữ chấm và kéo để đặt. Mũi tên quanh chấm là hướng vuốt.\n" +
-            "• Chạm vào chấm: mở bảng chỉnh (gán nút, tổ hợp, thêm hướng vuốt, độ nhạy riêng, cỡ vòng, ↺ về mặc định). Giữ dòng tiêu đề ⠿ để kéo bảng; đang kéo chấm thì bảng tự mờ để không che.\n" +
-            "• 2 ngón chụm / kéo ra trên chấm đang chọn: co giãn biên độ và cỡ vòng.\n" +
-            "• Hai chấm đè nhau: PadMap hỏi bạn muốn kéo chấm nào.\n" +
-            "• + Nút: thêm điểm chạm mới. Mặc định: về vị trí / thông số gốc hoặc như mới cài.\n" +
-            "• Lưu để giữ thay đổi. Hủy hoặc phím Back: PadMap hỏi Lưu hay Bỏ.\n" +
-            "• Bấm ? trên thanh trên cùng để xem lại hướng dẫn màn này."),
-        Triple("4. Gán nút và tổ hợp (màn Bố trí nút)",
-            "Trang trò chơi → Bố trí nút. Bấm vào một thao tác rồi bấm nút thật trên tay cầm để gán.",
-            "• Tổ hợp: giữ nút phụ (RB, LB, LT…) rồi bấm nút chính, vd RB + A.\n" +
-            "• Một thao tác gán được nhiều tổ hợp, hiện \"A hoặc LB\".\n" +
-            "• Tổ hợp đang dùng chỗ khác: PadMap hỏi có chuyển sang không.\n" +
-            "• Một chấm có thể có nhiều hướng (chạm, vuốt lên / xuống / trái / phải), mỗi hướng gán nút riêng.\n" +
-            "• + Thêm thao tác: tạo nút chạm, vuốt theo hướng, vuốt từ A tới B, nhấn giữ — dùng cho game khác.\n" +
-            "• Phần Cố định: các nút PadMap dùng sẵn (cần trái, cần phải, D‑pad đổi layout, LT / RT khi phạt góc)."),
-        Triple("5. Layout theo D‑pad",
-            "Mỗi hướng D‑pad là một bộ nút riêng. Trong game bấm D‑pad để đổi, vd ↑ Đá thường, → Phạt góc, ↓ Penalty.",
-            "• Ở Bố trí nút: bảng 4 hướng giống D‑pad. Chạm ô để xem nút của layout đó.\n" +
-            "• Ô \"+ Tạo\": tạo layout mới — Sao chép từ layout có sẵn hoặc Mới tinh (trống).\n" +
-            "• Chạm lại ô đang chọn (hoặc giữ): Đổi tên, Đổi hướng D‑pad (nếu hướng đó có layout thì hai bên đổi chỗ), Sao chép sang hướng khác, Xóa.\n" +
-            "• Bản sao là bản riêng: sửa layout này không đổi layout kia, trừ khi tích \"Áp dụng thay đổi cho cả…\".\n" +
-            "• Cần trái, nút chạy, ngắm và điểm bút dùng chung cho mọi layout.\n" +
-            "• Trong màn chỉnh nổi cũng có thanh layout và \"+ Layout\" để chỉnh nhanh khi đang chơi."),
-        Triple("6. Độ nhạy",
-            "Trang trò chơi → Độ nhạy chung (cho mọi nút). Từng nút có thể có độ nhạy riêng trong bảng chỉnh.",
-            "• Mỗi thanh có ↺ để về mặc định.\n" +
-            "• \"Dừng gọn khi buông\" (cần trái): càng cao cầu thủ dừng càng nhanh khi thả cần.\n" +
-            "• Độ dài vuốt, thời gian vuốt: chỉnh cho đường chuyền / sút mạnh nhẹ.\n" +
-            "• \"Về độ nhạy chung\": bỏ độ nhạy riêng của một nút."),
-        Triple("7. ▶ Chơi và ảnh trò chơi",
-            "Chọn app game trong trang trò chơi để ▶ Chơi mở thẳng game.",
-            "• Game trên máy → Chọn game đã cài: lấy icon thật và cho phép mở thẳng.\n" +
-            "• ▶ Chơi (thẻ ở màn chính hoặc trong trang trò): bật map phím rồi mở game.\n" +
-            "• Chọn ảnh từ thư viện / Về ảnh mặc định: đổi ảnh thẻ trò chơi."),
-        Triple("8. Đá AI tự động",
-            "Trang trò chơi → Bắt đầu tự đá: PadMap mở game, tự bấm qua mọi màn giữa các trận và đá tới khi xong hết sự kiện. Không cần tay cầm.",
-            "• PadMap tự: chọn sự kiện chưa có tích xanh (Continue / Enter), vuốt qua sự kiện đã xong, bấm To Match, Next (hết hiệp, hết trận), nhận thưởng (Tap to Close, OK, nút X), bỏ qua Replay. Đá xong trận thì Back ra ngoài xem sự kiện đã đủ chưa.\n" +
-            "• Trong trận: bật chế độ máy tự đá có sẵn của game.\n" +
-            "• Nút AI nổi (xanh = chạy, cam = tạm dừng, số = số trận): bấm để Tạm dừng / Tiếp tục / Dừng hẳn.\n" +
-            "• Rời game, tắt màn hoặc khóa màn: tự tạm dừng và ẩn nút; vào lại game thì chạy tiếp.\n" +
-            "• Máy có nhiều bản eFootball (nhiều acc, Thư mục bảo mật): bấm \"Bật thủ công\", tự vào bản muốn đá rồi bấm nút AI → Tiếp tục.\n" +
-            "• Tùy chỉnh nâng cao: bật / tắt từng bước, giới hạn số trận, tự thêm bước (chọn việc → mở game tới đúng màn → \"📍 Khoanh vùng\" → kéo khung ôm sát thứ cần nhận ra).\n" +
-            "• Giấu tay cầm khỏi game (thử nghiệm): dùng khi vừa cầm tay cầm vừa để máy đá."),
-        Triple("9. Chia sẻ bộ phím, đổi máy",
-            "Xuất bộ phím thành đoạn mã để gửi bạn bè, nhập mã để dùng bộ phím của người khác.",
-            "• Trang trò chơi → Xuất bộ phím → gửi qua Zalo, Messenger…\n" +
-            "• Nhập bộ phím: dán mã bắt đầu bằng PADMAP1: (thay bộ phím hiện tại).\n" +
-            "• Tự canh theo màn hình: bật để vị trí nút tự quy đổi khi dùng trên máy khác cỡ (điện thoại ↔ tablet)."),
-        Triple("10. Gặp lỗi",
-            "Thử theo thứ tự: Bấm thử tay cầm → thẻ trạng thái → kích hoạt lại.",
-            "• Tay cầm không nhận: Bấm thử tay cầm xem nút có sáng không; không sáng thì chuyển tay cầm sang chế độ Android / X‑input.\n" +
-            "• Cần trái bị trôi: Bấm thử tay cầm → Chi tiết kỹ thuật → \"Gửi dữ liệu cần trái\" và gửi cho người hỗ trợ.\n" +
-            "• Màn chỉnh bị kẹt: kéo thanh thông báo → \"Đóng màn chỉnh\".\n" +
-            "• Không thấy nút ✎: trang trò chơi → Chỉnh vị trí & thông số để hiện lại.\n" +
-            "• Đá AI đứng im: xem Nhật ký phần chạy nền (Bấm thử tay cầm → Chi tiết kỹ thuật), chụp lại gửi hỗ trợ."),
+            "• Chạm vào chấm để mở bảng chỉnh: gán nút, tổ hợp, hướng vuốt, độ nhạy riêng, cỡ vòng. Giữ dòng tiêu đề để kéo bảng đi chỗ khác.\n" +
+            "• 2 ngón chụm hoặc kéo ra trên chấm đang chọn: co giãn biên độ.\n" +
+            "• Hai chấm đè nhau: PadMap hỏi bạn muốn chọn chấm nào.\n" +
+            "• + Nút: thêm nút bấm, nút chiêu hoặc vùng xoay camera.\n" +
+            "• Bấm Hủy hoặc phím Back: PadMap hỏi lưu hay bỏ thay đổi."),
+        Part(R.drawable.ic_keys, "Gán nút và tổ hợp", "Bấm nút thật trên tay cầm để gán",
+            "• Vào trang trò chơi › Gán nút, bấm vào một thao tác rồi bấm nút trên tay cầm.\n" +
+            "• Tổ hợp: giữ nút phụ (RB, LB, LT…) rồi bấm nút chính, ví dụ RB + A.\n" +
+            "• Một thao tác gán được nhiều tổ hợp. Tổ hợp đang dùng chỗ khác thì PadMap hỏi có chuyển sang không.\n" +
+            "• Một chấm có thể có nhiều hướng (chạm, vuốt lên, xuống, trái, phải), mỗi hướng gán nút riêng.\n" +
+            "• Phần Cố định: các nút PadMap dùng sẵn."),
+        Part(R.drawable.ic_layout, "Layout theo D‑pad", "Mỗi hướng D‑pad là một bộ nút riêng",
+            "• Trong game bấm D‑pad để đổi, ví dụ ↑ Đá thường, → Phạt góc, ↓ Penalty.\n" +
+            "• Ở màn Gán nút: chạm ô để xem nút của layout đó. Ô \"+ Tạo\" để tạo mới, sao chép hoặc để trống.\n" +
+            "• Chạm lại ô đang chọn: đổi tên, đổi hướng, sao chép, xóa.\n" +
+            "• Bản sao là bản riêng: sửa layout này không đổi layout kia, trừ khi bạn chọn áp dụng cho cả hai."),
+        Part(R.drawable.ic_tune, "Độ nhạy", "Chỉnh chung cho mọi nút hoặc riêng từng nút",
+            "• Dừng gọn khi buông: càng cao cầu thủ dừng càng nhanh khi thả cần.\n" +
+            "• Độ dài vuốt và thời gian vuốt: chỉnh cho đường chuyền, cú sút mạnh hay nhẹ.\n" +
+            "• Nút nào có độ nhạy riêng thì không theo thanh chung. Bấm \"Về độ nhạy chung\" để bỏ."),
+        Part(R.drawable.ic_mouse, "Chuột ảo và game khác", "Bắn súng, MOBA, nhập vai",
+            "• Thêm game: tab Trò chơi › Thêm, chọn game trên máy rồi chọn bố cục mẫu.\n" +
+            "• Chuột ảo: bấm Select để hiện con trỏ, cần phải để di, A hoặc RT để bấm (giữ để kéo), B để tắt.\n" +
+            "• Nút chiêu: giữ nút rồi gạt cần phải để chọn hướng, nhả nút là tung.\n" +
+            "• Vùng xoay camera: gạt cần phải để xoay góc nhìn. Chỉnh tốc độ trong bảng của vùng đó."),
+        Part(R.drawable.ic_ball, "Đá AI", "Máy tự đá hết sự kiện, không cần tay cầm",
+            "• Bấm Bật ở thẻ Đá AI: PadMap mở game, chọn sự kiện chưa xong, tự bấm qua mọi màn giữa các trận, nhận thưởng, rồi đá tiếp tới khi hết.\n" +
+            "• Trong trận dùng chế độ máy tự đá có sẵn của game.\n" +
+            "• Nút AI nổi: bấm để Tạm dừng, Tiếp tục, Dừng hẳn. Số trên nút là số trận.\n" +
+            "• Rời game hoặc tắt màn thì tự tạm dừng, vào lại game thì chạy tiếp.\n" +
+            "• Máy có nhiều tài khoản: trang trò chơi › Tùy chọn Đá AI › Bật thủ công.\n" +
+            "• Các bước tự bấm: bật, tắt từng bước, giới hạn số trận, tự thêm bước bằng cách khoanh hình trên màn game."),
+        Part(R.drawable.ic_share, "Chia sẻ và đổi máy", "Gửi bộ phím cho bạn bè, sao lưu tất cả",
+            "• Một trò: trang trò chơi › Chia sẻ bộ phím › gửi mã qua Zalo, Messenger. Người nhận dán mã ở mục Nhập bộ phím.\n" +
+            "• Tất cả: Cài đặt › Sao lưu và khôi phục, lưu ra 1 file rồi mở ở máy mới.\n" +
+            "• Tự canh theo màn hình: vị trí nút tự đổi khi dùng trên máy khác cỡ."),
+        Part(R.drawable.ic_tool, "Gặp lỗi", "Thử theo thứ tự từ trên xuống",
+            "• Tay cầm không nhận: Bấm thử tay cầm xem nút có sáng không. Không sáng thì chuyển sang chế độ Android hoặc X‑input.\n" +
+            "• Không thấy nút nổi trong game: trang trò chơi › Đặt nút để hiện lại.\n" +
+            "• Màn chỉnh bị kẹt: kéo thanh thông báo, bấm \"Đóng màn chỉnh\".\n" +
+            "• Cần trái bị trôi: Bấm thử tay cầm › Gửi dữ liệu cần trái.\n" +
+            "• Đá AI đứng im: Bấm thử tay cầm › Nhật ký phần chạy nền, chụp lại rồi gửi ở Hỗ trợ và góp ý."),
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        Ui.fitInsets(body, Ui.dp(this, 20f))
-        body.addView(Ui.title(this, "Hướng dẫn sử dụng"))
-        body.addView(Ui.text(this, "Bấm \"Xem chi tiết\" ở từng mục để đọc từng bước.", 13f, Ui.MUTED))
-        body.addView(Ui.button(this, "Xem lại hướng dẫn từ đầu", primary = true) {
+        val card = Ui.card(this)
+        parts.forEachIndexed { i, p -> card.addView(item(p, i < parts.size - 1)) }
+        body.addView(card, Ui.lp(top = Ui.dp(this, 4f)))
+        body.addView(Ui.button(this, "Bật lại hướng dẫn từng bước") {
             Coach.reset(this)
-            android.widget.Toast.makeText(this, "Đã bật lại: mọi màn sẽ hiện hướng dẫn như lúc mới cài", android.widget.Toast.LENGTH_LONG).show()
-            startActivity(android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        }, Ui.lp(top = Ui.dp(this, 12f)))
-        for ((title, short, detail) in sections) {
-            val card = Ui.card(this)
-            val p = Ui.dp(this, 14f)
-            card.setPadding(p, p, p, p)
-            card.addView(Ui.text(this, title, 16f, Ui.TEXT, true))
-            card.addView(Ui.text(this, short, 14f, Ui.TEXT).apply { setPadding(0, Ui.dp(this@GuideActivity, 6f), 0, 0) })
-            val more = Ui.text(this, detail, 14f, Ui.MUTED).apply {
-                visibility = android.view.View.GONE
-                setPadding(0, Ui.dp(this@GuideActivity, 8f), 0, 0); setLineSpacing(0f, 1.15f)
-            }
-            val toggle: TextView = Ui.text(this, "Xem chi tiết ›", 14f, Ui.ACCENT_TEXT, true).apply {
-                setPadding(0, Ui.dp(this@GuideActivity, 8f), 0, 0)
-            }
-            toggle.setOnClickListener {
-                val open = more.visibility != android.view.View.VISIBLE
-                more.visibility = if (open) android.view.View.VISIBLE else android.view.View.GONE
-                toggle.text = if (open) "Thu gọn ‹" else "Xem chi tiết ›"
-            }
-            card.addView(more); card.addView(toggle)
-            body.addView(card, Ui.lp(top = Ui.dp(this, 12f)))
+            Toast.makeText(this, "Đã bật lại: mỗi màn sẽ hiện hướng dẫn như lúc mới cài", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        }, Ui.lp(h = Ui.dp(this, 52f), top = Ui.dp(this, 16f)))
+        Ui.screen(this, "Hướng dẫn sử dụng", body)
+    }
+
+    private fun item(p: Part, divider: Boolean) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val more = Ui.text(context, p.detail, 14.5f, Ui.MUTED).apply {
+            visibility = View.GONE; setLineSpacing(0f, 1.24f); setPadding(Ui.dp(context, 57f), 0, Ui.dp(context, 20f), Ui.dp(context, 18f))
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Ui.BG); addView(body) })
+        lateinit var chev: ImageView
+        val row = Ui.row(context, p.icon, p.title, p.short, divider = false) {
+            val open = more.visibility != View.VISIBLE
+            more.visibility = if (open) View.VISIBLE else View.GONE
+            chev.animate().rotation(if (open) 90f else 0f).setDuration(160).start()
+        }
+        chev = row.getChildAt(row.childCount - 1) as ImageView
+        addView(row); addView(more)
+        if (divider) background = Ui.hair(context, 57f)
+        gravity = Gravity.TOP
     }
 }

@@ -3,7 +3,6 @@ package com.padmap
 import android.app.Activity
 import android.os.Bundle
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import org.json.JSONObject
@@ -53,31 +52,23 @@ class SensitivityActivity : Activity() {
         super.onCreate(savedInstanceState)
         cfg = ConfigStore.load(this)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG) }
-        Ui.fitInsets(root, Ui.dp(this, 20f))
-        root.addView(Ui.title(this, "Độ nhạy · ${ConfigStore.activeGame(this).name}"))
-        root.addView(Ui.text(this, "Thay đổi được lưu ngay và áp dụng khi PadMap đang chạy.", 13f, Ui.MUTED))
-
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(Ui.text(this, "Áp dụng cho ${ConfigStore.activeGame(this).name}. Tự lưu khi bạn bấm Xong hoặc quay lại.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, 0, 0) })
         val efb = ConfigStore.isEfootball(this)
         for ((g, items) in groups) {
             if (!efb && (g.startsWith("Flick") || g == "Phạt góc" || g == "Đá pen")) continue
             body.addView(Ui.header(this, g))
-            val card = Ui.card(this)
+            val card = Ui.card(this).apply { val p = Ui.dp(context, 6f); setPadding(0, p, 0, p) }
             for (it in items) card.addView(slider(it))
             body.addView(card)
         }
-        root.addView(ScrollView(this).apply { addView(body) }, Ui.lp(h = 0, weight = 1f, top = Ui.dp(this, 8f)))
-
-        val bottom = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        bottom.addView(Ui.button(this, "Mặc định") {
-            for ((_, items) in groups) for (it in items) cfg.put(it.key, it.def)
-            ConfigStore.save(this, cfg); recreate()
-        }, Ui.lp(w = 0, weight = 1f))
-        bottom.addView(LinearLayout(this), Ui.lp(w = Ui.dp(this, 10f)))
-        bottom.addView(Ui.button(this, "Xong", primary = true) { finish() }, Ui.lp(w = 0, weight = 1f))
-        root.addView(bottom, Ui.lp(top = Ui.dp(this, 10f)))
-        setContentView(root)
+        Ui.screen(this, "Độ nhạy", body, Ui.footer(this, Ui.button(this, "Mặc định") {
+            Dlg(this).setTitle("Về độ nhạy mặc định?").setMessage("Mọi thanh kéo ở màn này trở về mức ban đầu.")
+                .setPositiveButton("Về mặc định") { _, _ ->
+                    for ((_, items) in groups) for (it in items) cfg.put(it.key, it.def)
+                    ConfigStore.save(this, cfg); recreate()
+                }.setNegativeButton("Hủy", null).show()
+        }, Ui.button(this, "Xong", primary = true) { finish() }))
     }
 
     override fun onPause() {
@@ -94,18 +85,19 @@ class SensitivityActivity : Activity() {
 
     private fun slider(it: Item) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        val p = Ui.dp(context, 14f)
-        setPadding(p, Ui.dp(context, 10f), p, Ui.dp(context, 10f))
+        val p = Ui.dp(context, 18f)
+        setPadding(p, Ui.dp(context, 11f), p, Ui.dp(context, 11f))
         val steps = ((it.max - it.min) / it.step).roundToInt()
         val cur = cfg.optDouble(it.key, it.def).coerceIn(it.min, it.max)
 
         val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        top.addView(Ui.text(context, it.name, 15f), Ui.lp(w = 0, weight = 1f))
-        val value: TextView = Ui.text(context, format(it, cur), 14f, Ui.ACCENT, true)
+        top.addView(Ui.text(context, it.name, 15.5f, Ui.TEXT, true), Ui.lp(w = 0, weight = 1f))
+        val value: TextView = Ui.text(context, format(it, cur), 14.5f, Ui.ACCENT_TEXT, true)
         top.addView(value, Ui.lp(w = android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(top)
 
         addView(SeekBar(context).apply {
+            Ui.styleSeek(this)
             max = steps
             progress = ((cur - it.min) / it.step).roundToInt()
             contentDescription = it.name
@@ -118,7 +110,7 @@ class SensitivityActivity : Activity() {
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) {}
             })
-        }, Ui.lp(top = Ui.dp(context, 4f)))
-        if (it.hint.isNotEmpty()) addView(Ui.text(context, it.hint, 12f, Ui.MUTED))
+        }, Ui.lp(top = Ui.dp(context, 3f)).apply { val m = -Ui.dp(context, 12f); marginStart = m; marginEnd = m })
+        if (it.hint.isNotEmpty()) addView(Ui.text(context, it.hint, 13f, Ui.MUTED))
     }
 }

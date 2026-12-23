@@ -8,6 +8,9 @@ adb shell wm density 420
 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global sysui_demo_allowed 1
+# Máy ảo chậm hay báo "Launcher isn't responding": tắt hộp báo đó
+adb shell settings put global hide_error_dialogs 1
+adb shell am force-stop com.google.android.apps.nexuslauncher
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" > /dev/null; }
 sleep 4
 demo enter
@@ -20,7 +23,7 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 adb shell appops set com.padmap SYSTEM_ALERT_WINDOW allow
 adb logcat -c
-run() { timeout 420 adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; }
+run() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; timeout 420 adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; }
 run a_noPad
 adb push .github/pad.json /data/local/tmp/pad.json
 adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
@@ -28,6 +31,7 @@ sleep 4
 adb shell dumpsys input | grep -i -A3 gamesir | head -8 | tee shots/pad.txt
 adb shell cat /data/local/tmp/uinput.log | tee -a shots/pad.txt
 run b_withPad
+run c_overlay
 adb pull /data/data/com.padmap/files/shots/. shots/
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -E "AndroidRuntime|TestRunner|padmap" | tail -300 > shots/log.txt

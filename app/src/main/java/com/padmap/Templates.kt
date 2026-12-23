@@ -1,5 +1,6 @@
 package com.padmap
 
+import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,28 +24,37 @@ object Templates {
 
     fun byId(id: String?) = list.firstOrNull { it.id == id }
 
+    /** Màu của từng thể loại, dùng cho hình xem trước. */
+    private val COLORS = mapOf(
+        "shooter" to (0xFF3F4C22.toInt() to 0xFF9A8431.toInt()), "moba" to (0xFF1D3488.toInt() to 0xFF6E43D8.toInt()),
+        "football" to (0xFF0D4A30.toInt() to 0xFF1F8E5A.toInt()), "action" to (0xFF5B3FB6.toInt() to 0xFFCF76B0.toInt()))
+
     /** Hộp chọn bố cục mẫu; mẫu đoán được xếp đầu. Trả null = trống (tự thêm nút). */
     fun choose(a: android.app.Activity, guess: String?, title: String = "Chọn bố cục mẫu", onPick: (String?) -> Unit) {
         val order = list.sortedBy { if (it.id == guess) 0 else 1 }
-        val box = android.widget.LinearLayout(a).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val p = Ui.dp(a, 18f); setPadding(p, Ui.dp(a, 6f), p, Ui.dp(a, 6f))
+        val box = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(a, 20f); setPadding(p, 0, p, Ui.dp(a, 8f))
         }
-        box.addView(Ui.text(a, "Có sẵn nút và gán phím theo kiểu quen tay. Vào game kéo các chấm cho khớp nút của bạn là chơi được.", 13f, Ui.MUTED)
-            .apply { setPadding(0, 0, 0, Ui.dp(a, 8f)) })
-        val dlg = android.app.AlertDialog.Builder(a).setTitle(title)
-            .setView(android.widget.ScrollView(a).apply { addView(box) })
-            .setNegativeButton("Hủy", null).create()
-        fun row(t: String, sub: String, hl: Boolean, f: () -> Unit) = box.addView(android.widget.LinearLayout(a).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(Ui.dp(a, 14f), Ui.dp(a, 12f), Ui.dp(a, 14f), Ui.dp(a, 12f))
-            background = Ui.bg(if (hl) Ui.ACCENT_SOFT else Ui.CARD, 14f, if (hl) Ui.ACCENT else Ui.LINE, a)
-            addView(Ui.text(a, t, 16f, if (hl) Ui.ACCENT_TEXT else Ui.TEXT, true)); addView(Ui.text(a, sub, 12.5f, Ui.MUTED))
-            isClickable = true; foreground = Ui.ripple(a, 14f)
-            setOnClickListener { dlg.dismiss(); f() }
-        }, Ui.lp(top = Ui.dp(a, 8f)))
-        for (t in order) row(t.name + if (t.id == guess) " · đề xuất" else "", t.games + "\n" + t.desc, t.id == guess) { onPick(t.id) }
-        row("Trống", "Tự thêm từng nút (chạm, vuốt, chiêu, xoay camera)", false) { onPick(null) }
+        box.addView(Ui.text(a, "Nút và phím đã gán sẵn theo kiểu quen tay. Vào game chỉ cần kéo cho khớp.", 14f, Ui.MUTED)
+            .apply { setPadding(Ui.dp(a, 2f), 0, 0, Ui.dp(a, 6f)) })
+        val dlg = Dlg(a).setTitle(title).setView(android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(box) })
+        fun row(id: String?, t: String, sub: String, hl: Boolean) = box.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            val m = Ui.dp(a, 10f); setPadding(m, m, Ui.dp(a, 14f), m)
+            background = Ui.bg(Ui.CARD2, 22f, null, a).apply { if (hl) setStroke(Ui.dp(a, 2f), Ui.ACCENT) }
+            addView(LayoutPreview(a, build(id), COLORS[id]), LinearLayout.LayoutParams(Ui.dp(a, 132f), Ui.dp(a, 62f)))
+            val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.dp(a, 14f), 0, 0, 0) }
+            if (hl) col.addView(Ui.text(a, "Hợp với game này", 12f, Ui.ACCENT_TEXT, true))
+            col.addView(Ui.text(a, t, 16f, Ui.TEXT, true).apply { typeface = Ui.font(a, 700) })
+            col.addView(Ui.text(a, sub, 13f, Ui.MUTED).apply { setPadding(0, Ui.dp(a, 2f), 0, 0) })
+            addView(col, Ui.lp(w = 0, weight = 1f))
+            isClickable = true; isFocusable = true; foreground = Ui.ripple(a, 22f)
+            setOnClickListener { dlg.closeThen { onPick(id) } }
+            Ui.press(this, .98f)
+        }, Ui.lp(top = Ui.dp(a, 10f)))
+        for (t in order) row(t.id, t.name, t.games, t.id == guess)
+        row(null, "Trống", "Tự thêm từng nút", false)
         dlg.show()
     }
 
@@ -179,5 +189,58 @@ object Templates {
         b.btn("cp3", "Nhân vật 3", 0.95, 0.42, "ddown")
         b.btn("cp4", "Nhân vật 4", 0.95, 0.51, "dleft")
         b.btn("cmenu", "Menu", 0.03, 0.06, "start")
+    }
+}
+
+/** Hình thu nhỏ của một bố cục: màn game nằm ngang với cần trái, vùng xoay camera và các nút. */
+@android.annotation.SuppressLint("ViewConstructor")
+class LayoutPreview(c: android.content.Context, cfg: String?, colors: Pair<Int, Int>?) : android.view.View(c) {
+    private class Dot(val x: Float, val y: Float, val kind: String)
+    private val dots = ArrayList<Dot>()
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val col = colors
+    private val r = android.graphics.RectF()
+
+    init {
+        if (cfg != null) try {
+            val j = JSONObject(cfg); val pos = j.getJSONObject("pos")
+            fun at(k: String, kind: String) { pos.optJSONArray(k)?.let { dots += Dot(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), kind) } }
+            at("joystick", "joy")
+            val first = j.optJSONArray("layouts")?.optJSONObject(0)?.optString("id")
+            val acts = j.getJSONArray("actions")
+            for (i in 0 until acts.length()) acts.getJSONObject(i).let { a ->
+                val m = a.optString("mode", "all")
+                if (m == "all" || m == first) at(a.optString("at"), a.optString("dir", "tap"))
+            }
+        } catch (_: Throwable) {}
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val w = width.toFloat(); val h = height.toFloat(); val rad = Ui.dp(context, 13f).toFloat()
+        r.set(0f, 0f, w, h)
+        p.style = android.graphics.Paint.Style.FILL
+        if (col == null) {
+            val i = Ui.dp(context, 1f).toFloat(); r.inset(i, i)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = i * 1.5f; p.color = Ui.MUTED; p.alpha = 150
+            p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(i * 5, i * 4), 0f)
+            c.drawRoundRect(r, rad, rad, p); p.pathEffect = null
+            p.strokeCap = android.graphics.Paint.Cap.ROUND; p.strokeWidth = i * 2.5f; p.color = Ui.ACCENT_TEXT
+            c.drawLine(w / 2 - i * 8, h / 2, w / 2 + i * 8, h / 2, p); c.drawLine(w / 2, h / 2 - i * 8, w / 2, h / 2 + i * 8, p)
+            return
+        }
+        p.shader = android.graphics.LinearGradient(0f, 0f, w, h, col.first, col.second, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, rad, rad, p); p.shader = null
+        val u = h / 62f
+        for (d in dots) {
+            val x = d.x * w; val y = d.y * h
+            p.color = android.graphics.Color.WHITE
+            when (d.kind) {
+                "joy" -> { p.alpha = 60; c.drawCircle(x, y, 11f * u, p); p.alpha = 240; c.drawCircle(x, y, 5f * u, p) }
+                "look" -> { p.alpha = 34; c.drawCircle(x, y, 16f * u, p) }
+                "aim" -> { p.alpha = 70; c.drawCircle(x, y, 7f * u, p); p.alpha = 240; c.drawCircle(x, y, 3.4f * u, p) }
+                else -> { p.alpha = 235; c.drawCircle(x, y, 2.9f * u, p) }
+            }
+        }
+        p.alpha = 255
     }
 }
