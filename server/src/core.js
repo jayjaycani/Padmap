@@ -140,8 +140,11 @@ export async function claim(env, s, a, d, take) {
 
 // ---------- Trạng thái gửi về app ----------
 
-export async function price(env, s) {
-  const sold = (await one(env, "SELECT COUNT(*) n FROM orders WHERE status='paid' AND plan='life'")).n
+// Số suất đã bán: nhớ một phút cho đỡ đọc cả bảng đơn mỗi lần khách mở app. Lúc tạo đơn thì đếm lại cho chắc.
+let sold0 = { n: 0, at: 0 }
+export async function price(env, s, sure = false) {
+  if (sure || Date.now() - sold0.at > 60000) sold0 = { n: (await one(env, "SELECT COUNT(*) n FROM orders WHERE status='paid' AND plan='life'")).n, at: Date.now() }
+  const sold = sold0.n
   const left = Math.max(0, s.early_slots - sold)
   return { life: left ? s.price_early : s.price_life, full: s.price_life, left: left && s.price_early < s.price_life ? left : 0, week: s.week_on ? s.price_week : 0 }
 }

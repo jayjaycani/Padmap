@@ -17,7 +17,7 @@ export async function buy(env, s, d, plan) {
   if (!s.selling || missing(s, env).includes('bank')) throw new Err(409, 'chua_ban', 'PadMap chưa mở bán.')
   const a = await account(env, d.account_id); if (!a) throw new Err(401, 'can_dang_nhap', 'Đăng nhập trước để giữ quyền dùng khi đổi máy.')
   if (a.plan === 'life') throw new Err(409, 'da_mua', 'Tài khoản này đã mua trọn đời rồi.')
-  const pr = await price(env, s), amount = plan === 'life' ? pr.life : plan === 'week' ? pr.week : 0
+  const pr = await price(env, s, true), amount = plan === 'life' ? pr.life : plan === 'week' ? pr.week : 0
   if (!amount) throw new Err(400, 'goi_sai', 'Gói này không còn bán.')
   const old = await one(env, "SELECT * FROM orders WHERE account_id=? AND plan=? AND amount=? AND status='pending' AND created>? ORDER BY created DESC", a.id, plan, amount, now() - DAY)
   if (old) return orderView(s, old)
@@ -39,6 +39,7 @@ export async function paid(env, s, id, how, tx, later) {
   const o = await one(env, 'SELECT * FROM orders WHERE id=?', id), a = await account(env, o.account_id)
   await grant(env, o.account_id, o.plan === 'life' ? 'life' : 'days', 7, 'mua')
   await count(env, 'mua'); await count(env, 'tien', o.amount)
+  await price(env, s, true)
   later(Promise.allSettled([
     sendMail(env, s, { to: s.owner_email, subject: `[PadMap] Có khách mua ${vnd(o.amount)}`, text: `${a.email} mua gói ${planName(o.plan)}, ${vnd(o.amount)}.\nĐơn ${o.id}, ${how === 'sepay' ? 'tiền về tự động' : 'bạn xác nhận tay'}.` }),
     sendMail(env, s, { to: a.email, subject: 'PadMap đã mở khóa', text: `Cảm ơn bạn đã mua PadMap.\n\nGói: ${planName(o.plan)}, ${vnd(o.amount)}\nMã đơn: ${o.id}\nTài khoản: ${a.email}\n\nĐổi máy thì cài PadMap rồi đăng nhập bằng email này là dùng tiếp. Cần giúp thì nhắn ngay trong app.`,

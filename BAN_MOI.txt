@@ -1,0 +1,1 @@
+Nhắn cho PadMap ngay trong app, gửi được ảnh. Cập nhật một chạm. Mang bộ phím từ bản cũ sang tự động.

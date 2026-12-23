@@ -103,7 +103,7 @@ export async function admin(env, s, path, method, b, later) {
   if (path === 'ban' && method === 'POST') { // CI ghi bản vừa build
     if (!(b.build > 0)) throw new Err(400, 'sai_dang', 'Thiếu số bản.')
     await run(env, 'INSERT INTO builds(build,name,notes,at,main,test) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(build) DO UPDATE SET name=?2,notes=?3,main=COALESCE(?5,main),test=COALESCE(?6,test)',
-      b.build | 0, clip(b.name, 20), clip(b.notes, 4000), now(), b.main ? JSON.stringify(b.main) : null, b.test ? JSON.stringify(b.test) : null)
+      b.build | 0, clip(b.name, 20), clip(b.notes, 4000), b.at > 0 ? b.at | 0 : now(), b.main ? JSON.stringify(b.main) : null, b.test ? JSON.stringify(b.test) : null)
     return { ok: true, main_build: s.main_build }
   }
   if (path === 'ban/giu' && method === 'POST') { // CI báo những bản còn tệp để tải; bản cũ không còn tệp thì bỏ khỏi danh sách

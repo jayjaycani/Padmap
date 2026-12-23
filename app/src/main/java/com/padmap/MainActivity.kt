@@ -655,7 +655,8 @@ class MainActivity : Activity() {
         if (Cloud.on) {
             Cloud.watchers.add(cloudWatch); cloudWatch()
             // Lần đầu mở (đang xem giới thiệu) thì chưa hỏi máy chủ
-            if (prefs.getBoolean("introSeen", false)) thread { try { if (Cloud.age(this) > 30) Cloud.ping(applicationContext, Bridge.running); Gate.after(applicationContext); ui.post { if (!isFinishing && !isDestroyed && !mustUpdate()) Chat.popup(this) } } catch (_: Throwable) {} }
+            val must = !pinged; pinged = true
+            if (prefs.getBoolean("introSeen", false)) thread { try { if (must || Cloud.age(this) > 30) Cloud.ping(applicationContext, Bridge.running); Gate.after(applicationContext); ui.post { if (!isFinishing && !isDestroyed && !mustUpdate()) Chat.popup(this) } } catch (_: Throwable) {} }
         } else thread { if (Inbox.poll(this, 10 * 60_000L).isNotEmpty()) ui.post { if (!isFinishing && !isDestroyed) { Inbox.popup(this); mailDot() } } }
         mailDot()
         thread { Shortcuts.update(this) }
@@ -760,6 +761,8 @@ class MainActivity : Activity() {
         showUpdate()
     }
 
+    /** Vừa mở app thì hỏi máy chủ ngay; qua lại giữa các màn thì nửa phút một lần là đủ. */
+    private var pinged = false
     private var mustText: android.widget.TextView? = null
     private var mustDlg: Dlg? = null
     /** Bản đang dùng quá cũ (máy chủ không còn nhận): phải cập nhật mới dùng tiếp. */
