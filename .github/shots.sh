@@ -67,6 +67,7 @@ fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 fi
 pull
+timeout 60 adb logcat -d -s padmap > shots/act.txt
 timeout 60 adb logcat -d -b crash > shots/crash.txt
 timeout 60 adb logcat -d | grep -E "AndroidRuntime|TestRunner|padmap" | tail -300 > shots/log.txt
 ls -la shots

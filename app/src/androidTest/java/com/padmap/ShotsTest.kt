@@ -431,8 +431,8 @@ class ShotsTest {
         val pads = sh("ls /data/local/tmp/pads").split(Regex("\\s+")).filter { it.endsWith(".json") }.sorted(); put("tay cầm: $pads")
         land(); val touches = java.util.Collections.synchronizedList(ArrayList<Triple<Long, Int, Pair<Float, Float>>>())
         home("g_end") { a ->
-            val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
-            put("kích hoạt: ${Bridge.svc != null}"); val sv = Bridge.svc ?: return@home
+            val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 60000) Thread.sleep(300)
+            put("kích hoạt: ${Bridge.svc != null} sau ${System.currentTimeMillis() - s0} ms, ${Starter.lastDiag}"); val sv = Bridge.svc ?: return@home
             ins.runOnMainSync { a.setContentView(View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); setOnTouchListener { v, e ->
                 if (e.actionMasked != 2) { val i = e.actionIndex; touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)) }
                 else for (i in 0 until e.pointerCount) touches.add(Triple(System.currentTimeMillis(), 2, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }

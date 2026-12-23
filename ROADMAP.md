@@ -59,7 +59,9 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Màn chỉnh: kính lúp khi kéo chấm, nút hoàn tác, bấm nút tay cầm là nhảy tới chấm của nút đó, D‑pad nhích từng chút.
   · Độ nhạy: vùng chết cần phải riêng, độ sâu cò, camera ngang / dọc riêng.
   · Ô bật nhanh ở thanh cài đặt nhanh, lối tắt từng game ra màn hình chính, pin tay cầm ở Trang chủ + nhắc pin yếu trong game (Android 12+), báo lỗi khi app văng, "Có gì mới".
+  · Tự lo: thoát game khi đang giữ khóa nút hoặc macro đang lặp thì tự nhả; rời app giữa lúc gán nút thì map chạy tiếp, quay lại thì tạm dừng; bấm đúp nút Bắt đầu tính một lần; app bị hệ thống tắt rồi mở lại vẫn biết map đang chạy.
   · Đã thử thật trên máy ảo Android 15 với 5 kiểu tay cầm ảo (GameSir, PS4, Xbox, tay lạ kiểu XInput, Switch Pro): cùng bấm một bài, PadMap chạm cùng một chuỗi chỗ. CHƯA thử trên máy thật và tay cầm thật.
+  · Bài thử mới trong CI: `f_new` (màn mới, giữ thẻ, ghi macro), `g_engine` (tay cầm nhiều hãng, kết quả ở `engine.txt`); tay cầm ảo tạo bằng `.github/pads/make.py`.
   · Cần người dùng thử: (1) eFootball vẫn đá như cũ, (2) giữ thẻ, (3) turbo + macro trong trận, (4) tên nút trên game có làm chậm game không, (5) ai có tay PS / Xbox thì thử.
 - **build-73 (23/12) GIAO DIỆN MỚI** – làm lại toàn bộ sau khi người dùng chê khung chữ nhật quanh icon vuông (lỗi mình kéo khung theo bề ngang chữ):
   · Trang chủ: "sân khấu" ở đầu màn đổi màu theo trạng thái (đêm = chưa kích hoạt, bình minh = sẵn sàng, cam rực có vòng sóng = đang chạy). Tay cầm chớp mắt, mắt nhìn theo cần analog thật, buồn khi chưa nối tay cầm. Hai ô nhỏ (Đã kích hoạt / tên tay cầm) bấm được. Lỗi kích hoạt hiện ngay ở đó kèm nút "Mở Gỡ lỗi không dây" / "Chi tiết lỗi".

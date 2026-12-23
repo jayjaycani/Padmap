@@ -78,8 +78,11 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
          * Ném lỗi khác nếu chưa bật Gỡ lỗi không dây / chưa ghép nối.
          */
         fun launch(ctx: Context): SocketMapper {
-            val m = get(ctx)
+            val t0 = android.os.SystemClock.uptimeMillis()
+            fun mark(s: String) = android.util.Log.i("padmap", "kích hoạt +${android.os.SystemClock.uptimeMillis() - t0} ms: $s")
+            val m = get(ctx); mark("có khóa")
             if (!m.isConnected && !m.autoConnect(ctx, 6000)) throw IllegalStateException("not connected")
+            mark("đã nối adb")
             setPaired(ctx)
             try {
                 val ai = ctx.applicationInfo
@@ -106,13 +109,14 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                     val cmd = "${grants}${kill}sleep 0.3; export CLASSPATH=$apk; $how echo started"
                     val st = m.openStream("shell:$cmd")
                     try {
-                        val out = readFor(st, 3000, "started")
+                        val out = readFor(st, 3000, "started"); mark("[$name] đã chạy lệnh")
                         trace.append("[$name] ").append(out.replace("started", "").trim()).append('\n')
                         // Giữ phiên ADB mở cho tới khi server trả lời
                         repeat(20) {
                             Thread.sleep(200)
-                            SocketMapper.connect(ctx)?.let { return it }
+                            SocketMapper.connect(ctx)?.let { mark("nối được phần nền"); return it }
                         }
+                        mark("[$name] chờ 20 lần chưa nối được")
                     } finally {
                         try { st.close() } catch (_: Throwable) {}
                     }
@@ -129,7 +133,7 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                 } catch (e: Throwable) { "không đọc được log: $e" }
                 throw LaunchFailed((trace.toString() + diag).trim())
             } finally {
-                try { m.disconnect() } catch (_: Throwable) {}
+                mark("đóng adb"); try { m.disconnect() } catch (_: Throwable) {}; mark("xong")
             }
         }
 
@@ -182,7 +186,9 @@ object Starter {
 
     /** Trả null nếu xong, hoặc NEED_PAIR / NEED_WIRELESS / FAILED (xem lastDiag) / thông báo. */
     @Synchronized
-    fun ensure(ctx: Context): String? {
+    fun ensure(ctx: Context): String? = ensure0(ctx).also { android.util.Log.i("padmap", "ensure: ${it ?: "ok"}, svc=${Bridge.svc?.javaClass?.simpleName}") }
+
+    private fun ensure0(ctx: Context): String? {
         (Bridge.svc as? SocketMapper)?.let { if (it.alive) return null }
         if (Bridge.svc != null && Bridge.svc !is SocketMapper) return null // đang dùng Shizuku
         SocketMapper.connect(ctx)?.let { Bridge.attach(it); return null }
