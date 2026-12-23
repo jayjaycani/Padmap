@@ -53,6 +53,7 @@ jobs:
           if [ -s .github/only ] && ! grep -qw e2e .github/only; then exit 0; fi
           PADMAP_SO=201 gradle assembleThuRelease --stacktrace && cp app/build/outputs/apk/thu/release/app-thu-release.apk /tmp/thu1.apk
           PADMAP_SO=202 gradle assembleThuRelease && cp app/build/outputs/apk/thu/release/app-thu-release.apk server/public/apk/thu2.apk
+          PADMAP_MAY_CHU= PADMAP_SO=203 gradle assembleThuRelease && cp app/build/outputs/apk/thu/release/app-thu-release.apk /tmp/thu0.apk
           PADMAP_ID_THU=com.padmap PADMAP_SO=1 gradle assembleThuDebug && cp app/build/outputs/apk/thu/debug/app-thu-debug.apk /tmp/cu.apk
           ls -la /tmp/*.apk server/public/apk
       - name: Máy chủ tại chỗ

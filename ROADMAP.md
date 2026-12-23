@@ -28,6 +28,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Không gửi lại file/tài liệu cho người dùng. Người dùng báo "ok phần N" → tự nhắc bước tiếp theo.
 - Người dùng báo lỗi / đề xuất → chỉ ghi vào đây, xác nhận ngắn. Nói "sửa" mới sửa, gom cả đợt.
 - Ưu tiên chạy ổn, mượt, tiện; làm đẹp giao diện để sau.
+- (24/12) Phát hành hai bước: đẩy `main` → PadMap Test → chủ app thử thấy ổn → chủ app tự bấm Phát hành. Claude không tự phát hành cho khách, không tự trả lời khách.
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
@@ -50,6 +51,15 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **build-76 (24/12) DÙNG THỬ, TÀI KHOẢN, MUA, NHẮN TIN, APP TEST RIÊNG** (người dùng 24/12 00:03: "làm đi và đừng dừng lại… những cái gì cần tôi phải động tay động chân thì mai tôi sẽ làm", 5 lượt chuyển máy mỗi 30 ngày, không chơi hai máy cùng lúc). Mới ra **PadMap Test**, khách vẫn ở build-75. Cách hoạt động: doc `claude/padmap-tai-khoan-va-ban-thu.md`. Việc chủ app phải tự làm: doc `claude/padmap-viec-can-tay-ban.md`.
+  · TỪ BẢN NÀY: đẩy lên `main` chỉ ra PadMap Test (link cố định https://github.com/jayjaycani/Padmap/releases/download/test/PadMap-Test.apk ). Khách nhận bản mới khi chủ app bấm Phát hành ở trang quản lý. Ghi có gì mới vào `BAN_MOI.txt` trước khi đẩy.
+  · Hai app từ một bộ mã: PadMap (`vn.padmap.app`, khóa ký mới, chỉ dựng được khi có secret `PADMAP_KHOA`) và PadMap Test (`vn.padmap.test`, biểu tượng nền xanh đêm). Cả hai đã rút gọn mã (R8). App cũ `com.padmap` thôi cập nhật; mở app mới lần đầu thì tự mời chép bộ phím cũ sang.
+  · Máy chủ `server/` (Cloudflare Workers + D1), trang tải app có tay cầm bấm thử, trang quản lý trên điện thoại, điều khoản. CHƯA ĐƯA LÊN: chờ secret `CLOUDFLARE_API_TOKEN`. Bản dựng chưa có `khoa/may-chu.txt` nên PadMap Test hiện chạy như build-75, chưa có dùng thử / tài khoản / nhắn tin.
+  · Khi có máy chủ: 3 ngày thử theo máy, đăng nhập mã email, một tài khoản một máy, mua bằng VietQR tự mở khóa (SePay hoặc bấm tay), mã kích hoạt, nhắn tin và gửi ảnh trong app, thông báo chung ở Trang chủ, cập nhật một chạm (tự tải, tự cài, tự mở lại).
+  · Đã sửa thêm: người mới cài không còn bị ba hộp chồng lên nhau lúc mở lần đầu; nhắc hạn và tin trả lời không nhô ra che màn hình khi đang trong trận.
+  · Đã thử trên máy ảo Android 15 (và 9 cho phần giao diện, nhắn tin) với máy chủ thật chạy tại chỗ: đủ đường dùng thử → hết hạn giữa trận → mua → tiền về → mở khóa, chuyển máy qua lại tới hết lượt, mất mạng gửi lại, tự cập nhật từ bản 0.201 lên 0.202 bằng đúng bản rút gọn, chép bộ phím từ app cũ. Bài thử: `k_buy`, `k_seat`, `k_chat`, `k_update` trong `ShotsTest.kt`, `.github/e2e.py`, `server/test/`.
+  · CHƯA thử: máy thật, Cloudflare thật, Gmail gửi mã thật, ngân hàng thật.
+  · Cần người dùng thử trên PadMap Test: (1) kích hoạt lại một lần rồi "Mang sang" bộ phím cũ, (2) eFootball và FC Mobile vẫn đá như bản cũ, (3) Đá AI còn chạy, (4) để cả app cũ và PadMap Test trên máy có gì lạ không.
 - **build-75 (23/12) FC MOBILE + HỘP THƯ TRẢ LỜI** (người dùng: "hai game đấy là đủ rồi", còn game khác người ta tự tạo; góp ý thì trả lời thẳng vào máy khách).
   · FC Mobile (bản Garena `com.garena.game.fcmobilevn` và bản quốc tế `com.ea.gp.fifamobile`): máy có game là trò tự hiện, đứng ngay sau eFootball. Chưa cài thì Thêm › "FC Mobile, có sẵn bộ phím", cài xong tự gắn vào. Xóa trò rồi thì không tự thêm lại. Lần đầu chơi hỏi trước về rủi ro khóa nick (Garena ghi 30 ngày hoặc vĩnh viễn ngay lần đầu).
   · Phím: A chuyền, X bổng, Y chọc khe, B sút / xoạc, RT giữ chạy, LB đổi người, RB+B cứa lòng, LB+B lốp, LT+B uy lực, LT+X giả sút, RB+A sệt mạnh, RB+X bổng mạnh, LB+A chuyền rồi chạy, LT+A và LT+Y lốp nhẹ, LB+Y chọc khe bổng, RB+Y thủ môn lao ra, cần phải và R3 là kỹ thuật (đang giữ chạy vẫn ra được), Select chuột ảo.

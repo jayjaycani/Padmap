@@ -59,6 +59,7 @@ class MapperService() : IMapperService.Stub() {
             cmd == "sn" -> serial()
             cmd.startsWith("start ") -> denied(org.json.JSONObject(cmd.substring(6))) ?: autoPlay.handle(cmd)
             cmd.startsWith("cai ") -> install(cmd.substring(4).trim())
+            cmd.startsWith("doi ") -> renew(cmd.substring(4).trim())
             cmd == "cu" -> sh("run-as com.padmap cat shared_prefs/padmap.xml")
             cmd == "cuanh" -> sh("run-as com.padmap sh -c 'cd files && for f in icon_*.png; do echo \"#\$f\"; base64 -w 0 \"\$f\"; echo; done'")
             cmd.startsWith("padwait") -> padWait(cmd.substringAfter(' ', "6000").toLongOrNull() ?: 6000)
@@ -95,12 +96,30 @@ class MapperService() : IMapperService.Stub() {
         return t - t0 in -600..86_400
     }
 
-    /** Cài đè bản mới app vừa tải về rồi mở lại PadMap. Gói cả chuỗi vào một lệnh, vì lúc cài xong thì mã cũ của phần chạy nền không còn trên máy. */
+    /**
+     * Cài đè bản mới app vừa tải về, chạy lại phần nền bằng mã mới rồi mở lại PadMap: không cần Wi‑Fi hay Gỡ lỗi không dây.
+     * Gói cả chuỗi vào một lệnh, vì cài xong thì mã cũ của tiến trình này không còn trên máy.
+     */
     private fun install(path: String): String {
         val pkg = path.substringAfter("/Android/data/", "").substringBefore('/')
         if (!pkg.startsWith("vn.padmap.") || !Regex("^/[\\w./-]+\\.apk$").matches(path)) return "Lỗi: sai đường dẫn"
-        val t = "/data/local/tmp/padmap_moi.apk"
-        return sh("cp $path $t && pm install -r $t && (sleep 1; am start -n $pkg/com.padmap.MainActivity >/dev/null 2>&1); rm -f $t")
+        val t = "/data/local/tmp/padmap_moi.apk"; val open = "am start -n $pkg/com.padmap.MainActivity >/dev/null 2>&1"
+        return sh("cp $path $t && pm install -r $t || exit 1; rm -f $t; " + (Server.token?.let { "A=$(pm path $pkg | head -n 1 | cut -d: -f2); " + relaunch("\$A", "\${A%/*}/lib/" + Server.libDir.trimEnd('/').substringAfterLast('/')) } ?: "sleep 1; ") + open)
+    }
+
+    /** App vừa được cài đè bằng đường khác (trình duyệt): phần nền cũ tự chạy lại bằng mã mới. Trả "ok" rồi mới tắt mình. */
+    private fun renew(arg: String): String {
+        val (apk, lib) = arg.split(' ').takeIf { it.size == 2 } ?: return "Lỗi"
+        val ok = Regex("^/(data|mnt)/[\\w./=~+-]+$")
+        if (Server.token == null || !ok.matches(apk) || !ok.matches(lib)) return "Lỗi: sai đường dẫn"
+        stop(); ProcessBuilder("sh", "-c", "sleep 0.4; " + relaunch("'$apk'", "'$lib'")).start(); return "ok"
+    }
+
+    /** Lệnh tắt tiến trình này (cha của phiên sh) rồi chạy cái mới, đợi tới khi nó sẵn sàng. */
+    private fun relaunch(apk: String, lib: String): String {
+        val log = "/data/local/tmp/padmap.log"
+        return "kill -9 \$PPID; CLASSPATH=$apk setsid nohup app_process /system/bin --nice-name=padmap_server com.padmap.Server ${Server.token} $lib >$log 2>&1 </dev/null & " +
+            "for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; grep -q ${Server.PORT} $log && break; done; "
     }
 
     private fun findPad(want: String): List<String>? {

@@ -16,6 +16,9 @@ import kotlin.system.exitProcess
  */
 object Server {
     const val PORT = 41837
+    /** Mã bí mật và thư mục thư viện lúc khởi động, để tự chạy lại bằng mã mới sau khi app được cập nhật. null = chạy qua Shizuku. */
+    @Volatile var token: String? = null; private set
+    @Volatile var libDir = ""; private set
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -37,6 +40,7 @@ object Server {
             System.out.flush(); exitProcess(0)
         }
         val token = args.getOrNull(0) ?: exitProcess(1)
+        this.token = token; libDir = args.getOrNull(1) ?: ""
         args.getOrNull(1)?.let { dir -> try { System.load("$dir/libevdev.so") } catch (_: Throwable) {} }
         Looper.prepareMainLooper()
         val svc = MapperService()

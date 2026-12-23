@@ -68,8 +68,11 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
     }
 
     companion object {
-        /** Kết nối tới server đang chạy. Server bản cũ thì tắt nó đi (trả null để khởi động bản mới). */
-        fun connect(ctx: Context): SocketMapper? {
+        /**
+         * Kết nối tới server đang chạy. Server bản cũ (app vừa cập nhật) thì bảo nó tự chạy lại bằng mã mới, khỏi cần Wi‑Fi;
+         * nó không biết làm thì tắt đi (trả null để khởi động bản mới).
+         */
+        fun connect(ctx: Context, renew: Boolean = true): SocketMapper? {
             val s = Socket()
             return try {
                 s.connect(InetSocketAddress("127.0.0.1", Server.PORT), 800)
@@ -85,7 +88,14 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
                 // Dùng lại luồng đã mở: tạo SocketMapper trên chính socket này
                 val m = SocketMapper(s)
                 thread(name = "padmap-link") { m.readLoop() }
-                if (ver != BuildConfig.VERSION_CODE) { m.destroy(); return null }
+                if (ver != BuildConfig.VERSION_CODE) {
+                    val ai = ctx.applicationInfo
+                    val r = if (renew && ver != null && ver < BuildConfig.VERSION_CODE) try { m.req("auto", "doi ${ai.sourceDir} ${ai.nativeLibraryDir}", 3000) } catch (_: Throwable) { "" } else ""
+                    if (r != "ok") { m.destroy(); return null }
+                    try { s.close() } catch (_: Throwable) {}
+                    for (i in 0 until 30) { Thread.sleep(200); connect(ctx, renew = false)?.let { return it } }
+                    return null
+                }
                 m
             } catch (_: Throwable) {
                 try { s.close() } catch (_: Throwable) {}
