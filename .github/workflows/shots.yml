@@ -17,7 +17,14 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # 35 = chụp đầy đủ; 28 = máy cũ, chụp rút gọn để chắc không văng
+        include:
+          - { api: 35, target: google_apis, branch: ui-shots }
+          - { api: 28, target: default, branch: ui-shots-28 }
     env:
       SHOTS: "1"
     steps:
@@ -39,8 +46,8 @@ jobs:
       - name: Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
@@ -51,6 +58,6 @@ jobs:
         if: always()
         run: |
           mkdir -p shots && cd shots && date > when.txt
-          git init -q -b ui-shots && git add -A
+          git init -q -b ${{ matrix.branch }} && git add -A
           git -c user.name=padmap-ci -c user.email=ci@users.noreply.github.com commit -qm "UI shots ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ui-shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ${{ matrix.branch }}

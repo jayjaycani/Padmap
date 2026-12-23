@@ -125,7 +125,13 @@ class ShotsTest {
         }
     }
 
-    private fun roots(): List<View> = WindowInspector.getGlobalWindowViews()
+    /** Mọi cửa sổ đang mở của app (máy dưới Android 10 chưa có WindowInspector). */
+    @Suppress("UNCHECKED_CAST")
+    private fun roots(): List<View> = if (android.os.Build.VERSION.SDK_INT >= 29) WindowInspector.getGlobalWindowViews() else {
+        org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")
+        val c = Class.forName("android.view.WindowManagerGlobal"); val g = c.getMethod("getInstance").invoke(null)
+        (c.getDeclaredField("mViews").apply { isAccessible = true }.get(g) as List<View>).toList()
+    }
 
     private fun find(v: View, t: String): View? {
         if (v is TextView && v.isShown && v.text.toString().contains(t, true)) return v
@@ -201,6 +207,14 @@ class ShotsTest {
         shot("56_bindings_edit", BindingsActivity::class.java) { tap("Vuốt lên") }
         shot("56_bindings_edit2", BindingsActivity::class.java) { tap("Vuốt lên"); tap("Bấm nút trên tay cầm") }
         shot("57_autorules", AutoRulesActivity::class.java)
+        theme(1)
+        shot("70_light_padtest", PadTestActivity::class.java); shot("70_light_support", SupportActivity::class.java)
+        shot("70_light_sens", SensitivityActivity::class.java); shot("70_light_bindings", BindingsActivity::class.java)
+        shot("70_light_edit", BindingsActivity::class.java) { tap("Vuốt lên") }
+        shot("70_light_rules", AutoRulesActivity::class.java); shot("70_light_hubsheet", GameActivity::class.java, pubg) { tap("Game, ảnh") }
+        home("70_light_theme", 2) { tap("Giao diện") }; home("70_light_warn", 1) { ins.runOnMainSync { roots().asReversed().firstNotNullOfOrNull { byDesc(it, "Game có chống gian lận") }?.performClick() }; Thread.sleep(700) }
+        shot("70_light_guide", GuideActivity::class.java) { tap("Kích hoạt") }
+        theme(0)
         dialogs(pubg)
     }
 
@@ -237,7 +251,7 @@ class ShotsTest {
     private fun match(a: Activity) {
         val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx))
         val pts = listOf("joystick", "pass", "through", "shoot", "dash").mapNotNull { k -> pos.optJSONArray(k)?.let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() } }
-        ins.runOnMainSync { a.setContentView(FakeMatch(a, pts)); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
+        ins.runOnMainSync { a.setContentView(FakeMatch(a, pts)); if (android.os.Build.VERSION.SDK_INT >= 30) a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
         Thread.sleep(700)
     }
 
@@ -248,7 +262,7 @@ class ShotsTest {
         home("80_home_land_dark"); theme(1); home("80_home_land_light"); theme(0)
         home("80_games_land_dark", 1)
         for (t in 0..1) {
-            theme(t); val m = if (t == 0) "dark" else "light"
+            theme(t); val m = if (t == 0) "dark" else "light"; land()
             home("86_after_$m") {
                 Bridge.running = true; match(it)
                 ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(2600)
@@ -269,6 +283,7 @@ class ShotsTest {
         }
         theme(0)
         // Nút AI nổi: đang chạy, tạm dừng, menu
+        land()
         home("89_ai_end") {
             match(it); STATE = """{"st":"run","done":3,"target":0,"secs":900}"""
             ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_AUTO_BUBBLE)); Thread.sleep(2500)
@@ -281,6 +296,44 @@ class ShotsTest {
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(800)
         ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
     }
+
+    private fun land() { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(700) }
+
+    /**
+     * Chạy thật từ đầu tới cuối: server quyền shell như ngoài đời, tay cầm ảo tự bấm (pad_loop.json),
+     * bấm nút Bắt đầu trên giao diện rồi ghi lại mọi chỗ PadMap chạm xuống màn hình.
+     */
+    @Test fun e_real() {
+        val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "real.txt").writeText(log.toString()) }
+        prefs.edit().putString("serverToken", "ci").commit()
+        val ai = ctx.applicationInfo
+        ins.uiAutomation.executeShellCommand("sh /data/local/tmp/pm_server.sh ${ai.sourceDir} ci ${ai.nativeLibraryDir}")
+        Thread.sleep(4000); land()
+        val touches = java.util.Collections.synchronizedList(ArrayList<String>())
+        home("a3_real_stopped") { a ->
+            val t0 = System.currentTimeMillis()
+            while (Bridge.svc == null && System.currentTimeMillis() - t0 < 15000) Thread.sleep(300)
+            put("kích hoạt: ${Bridge.svc?.javaClass?.simpleName} sau ${System.currentTimeMillis() - t0} ms"); Thread.sleep(700); save("a1_real_ready")
+            ins.runOnMainSync { byTag("c:mainbtn")?.performClick() }; Thread.sleep(3500)
+            put("sau khi bấm Bắt đầu: running=${Bridge.running} status=${try { Bridge.svc?.status() } catch (e: Throwable) { "$e" }}"); save("a2_real_running")
+            put("thiết bị:\n" + try { Bridge.svc?.listDevices() } catch (e: Throwable) { "$e" })
+            match(a)
+            ins.runOnMainSync { a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).setOnTouchListener { v, e ->
+                val i = e.actionIndex; touches.add("%d ngón=%d %.3f %.3f".format(e.actionMasked, e.pointerCount, e.getRawXCompat(i) / v.width, e.getRawYCompat(i) / v.height)); true } }
+            Thread.sleep(9000)
+            put("chạm nhận được khi đang chạy: ${touches.size}"); touches.filter { !it.startsWith("2") }.take(40).forEach { put("  $it") }
+            val mv = touches.filter { it.startsWith("2") }; put("  di chuyển: ${mv.size}, vd ${mv.take(3)} … ${mv.takeLast(2)}")
+            val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)); put("vị trí: pass=${pos.optJSONArray("pass")} joystick=${pos.optJSONArray("joystick")}")
+            save("a2_real_match")
+            Bridge.svc?.stop(); Bridge.running = false; Thread.sleep(700); touches.clear(); Thread.sleep(4000)
+            put("chạm nhận được sau khi dừng: ${touches.size}")
+        }
+        put("nhật ký:\n" + try { Bridge.svc?.log?.takeLast(1500) } catch (e: Throwable) { "$e" })
+        try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
+    }
+
+    private fun android.view.MotionEvent.getRawXCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawX(i) else getX(i)
+    private fun android.view.MotionEvent.getRawYCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawY(i) else getY(i)
 
     /** Vài màn chính ở cỡ màn / cỡ chữ khác; tiền tố tên lấy từ tham số "tag". */
     @Test fun d_sizes() {

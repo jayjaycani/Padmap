@@ -166,7 +166,7 @@ class SetupActivity : Activity() {
         fun explain(r: String?): String? = when (r) {
             null -> null
             Starter.NEED_PAIR -> "Chưa ghép nối. Làm bước 3."
-            Starter.NEED_WIRELESS -> "Chưa kết nối được Gỡ lỗi không dây. Bấm \"Mở Gỡ lỗi qua Wi‑Fi\", tắt rồi bật lại công tắc, quay lại bấm Kích hoạt."
+            Starter.NEED_WIRELESS -> "Chưa nối được Gỡ lỗi không dây. Mở mục đó, tắt rồi bật lại công tắc, quay lại đây bấm Kích hoạt."
             Starter.FAILED -> "Không khởi động được PadMap. Bấm \"Chi tiết lỗi\" để xem và gửi cho người hỗ trợ."
             else -> r
         }

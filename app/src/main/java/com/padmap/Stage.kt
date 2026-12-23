@@ -82,7 +82,7 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     private fun dp(v: Float) = Ui.dp(context, v).toFloat()
 
     val title: TextView = Ui.text(c, "", 29f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
-    val note: TextView = Ui.text(c, "", 14f, Ui.TEXT).apply { gravity = Gravity.CENTER; visibility = GONE; setPadding(Ui.dp(c, 8f), Ui.dp(c, 4f), Ui.dp(c, 8f), 0) }
+    val note: TextView = Ui.even(Ui.text(c, "", 14f, Ui.TEXT)).apply { gravity = Gravity.CENTER; visibility = GONE; setPadding(Ui.dp(c, 8f), Ui.dp(c, 4f), Ui.dp(c, 8f), 0) }
     val links = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
     private val bar = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val word = Ui.text(c, "PadMap", 20f, Ui.TEXT, true).apply { typeface = Ui.font(c, 800) }
@@ -156,9 +156,9 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
 
     private fun chip(f: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = Ui.dp(context, 36f); setPadding(Ui.dp(context, 12f), 0, Ui.dp(context, 14f), 0)
-        addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f), Ui.dp(context, 8f)).apply { marginEnd = Ui.dp(context, 8f) })
-        addView(Ui.text(context, "", 13.5f, Ui.TEXT, true).apply { includeFontPadding = false; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        minimumHeight = Ui.dp(context, 36f); setPadding(Ui.dp(context, 11f), 0, Ui.dp(context, 13f), 0)
+        addView(View(context), LinearLayout.LayoutParams(Ui.dp(context, 8f), Ui.dp(context, 8f)).apply { marginEnd = Ui.dp(context, 7f) })
+        addView(Ui.text(context, "", 13f, Ui.TEXT, true).apply { includeFontPadding = false; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         isClickable = true; isFocusable = true; setOnClickListener { f() }
         Ui.press(this, 0.95f)
     }
@@ -174,7 +174,10 @@ class Stage(c: Context, private val onMain: () -> Unit, private val onAct: () ->
     private fun applyColors(s: Scene) {
         title.setTextColor(s.text); note.setTextColor(s.text); word.setTextColor(s.text)
         for (b in barBtns) { b.imageTintList = ColorStateList.valueOf(s.text); b.foreground = Ui.ripple(context, 22f, onDark = Color.luminance(s.text) > .5f) }
-        for (i in 0 until links.childCount) (links.getChildAt(i) as? TextView)?.setTextColor(s.text)
+        for (i in 0 until links.childCount) (links.getChildAt(i) as? TextView)?.let {
+            it.setTextColor(s.text); it.compoundDrawableTintList = ColorStateList.valueOf(s.text)
+            it.background = Ui.bg(s.chip, 100f, null, context); it.foreground = Ui.ripple(context, 100f, onDark = Color.luminance(s.text) > .5f)
+        }
         paintChip(actChip, s, actOk); paintChip(padChip, s, hasPad)
         cta.background = Ui.bg(s.ctaBg, 100f, null, context)
         cta.foreground = Ui.ripple(context, 100f, onDark = s.ctaFg == Color.WHITE)

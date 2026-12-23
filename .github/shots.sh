@@ -24,18 +24,35 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell appops set com.padmap SYSTEM_ALERT_WINDOW allow
 adb logcat -c
 run() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null; timeout 420 adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; }
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 run a_noPad
+if [ "$API" -ge 31 ]; then
 adb push .github/pad.json /data/local/tmp/pad.json
 adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
 sleep 4
 adb shell dumpsys input | grep -i -A3 gamesir | head -8 | tee shots/pad.txt
 adb shell cat /data/local/tmp/uinput.log | tee -a shots/pad.txt
+fi
 run b_withPad
+if [ "$API" -ge 31 ]; then
 run c_overlay
+# Chạy thật: server quyền shell + tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
+adb shell pkill uinput; sleep 1
+printf 'CLASSPATH=$1 exec app_process /system/bin --nice-name=padmap_server com.padmap.Server $2 $3 > /data/local/tmp/pm.log 2>&1\n' > /tmp/pm_server.sh
+adb push /tmp/pm_server.sh /data/local/tmp/pm_server.sh; adb push .github/pad_loop.json /data/local/tmp/pad_loop.json
+adb shell "chmod 666 /data/local/tmp/pm_server.sh; touch /data/local/tmp/pm.log; chmod 666 /data/local/tmp/pm.log"
+adb shell "nohup uinput /data/local/tmp/pad_loop.json > /dev/null 2>&1 &" &
+sleep 4
+run e_real
+adb shell cat /data/local/tmp/pm.log | tail -40 > shots/server.txt
+adb shell pkill uinput; adb shell pkill -f padmap_server
+adb shell "nohup uinput /data/local/tmp/pad.json > /dev/null 2>&1 &" &
+sleep 3
 # Chữ to, máy nhỏ, máy tính bảng
 adb shell settings put system font_scale 1.3; sleep 3; run d_sizes font; adb shell settings put system font_scale 1.0
 adb shell wm size 720x1280; adb shell wm density 320; sleep 6; run d_sizes small
 adb shell wm size 1600x2560; adb shell wm density 320; sleep 6; run d_sizes tab
+fi
 adb pull /data/data/com.padmap/files/shots/. shots/
 adb logcat -d -b crash > shots/crash.txt
 adb logcat -d | grep -E "AndroidRuntime|TestRunner|padmap" | tail -300 > shots/log.txt

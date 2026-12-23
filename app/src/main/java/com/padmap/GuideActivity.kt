@@ -32,7 +32,7 @@ class GuideActivity : Activity() {
             "• Tay cầm buồn: chưa kết nối tay cầm thật. Đẩy cần analog thì mắt nó nhìn theo.\n" +
             "• Nút cam lớn: kích hoạt (lần đầu), hoặc bật và tắt map phím.\n" +
             "• Thẻ trò chơi: nút tròn để chơi luôn, chạm vào thẻ để thiết lập.\n" +
-            "• Lỗi kích hoạt: bấm \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi qua Wi‑Fi\" hiện ngay trên đó."),
+            "• Lỗi kích hoạt: bấm \"Chi tiết lỗi\" hoặc \"Mở Gỡ lỗi không dây\" hiện ngay trên đó."),
         Part(R.drawable.ic_move, "Đặt nút lên game", "Kéo các chấm tới đúng nút trên màn game",
             "• Nút tay cầm nổi trên game: chạm để mở menu Sửa vị trí nút, Chụp bố cục, Đá AI, Bật hoặc tắt map phím.\n" +
             "• Kéo nút nổi đi đâu cũng được, thả ra nó dính mép. Kéo vào vòng ✕ ở dưới để ẩn. Hiện lại: trang trò chơi › Đặt nút.\n" +
