@@ -40,15 +40,16 @@ object Server {
         args.getOrNull(1)?.let { dir -> try { System.load("$dir/libevdev.so") } catch (_: Throwable) {} }
         Looper.prepareMainLooper()
         val svc = MapperService()
-        val ss = try {
-            ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))
-        } catch (e: Throwable) {
-            System.err.println("PadMap: không mở được cổng $PORT: $e"); exitProcess(2)
+        // Phần nền cũ vừa bị tắt có khi chưa nhả cổng ngay: thử lại vài giây rồi mới chịu thua
+        var ss: ServerSocket? = null
+        for (i in 1..25) {
+            try { ss = ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1")); break }
+            catch (e: Throwable) { if (i == 25) { System.err.println("PadMap: không mở được cổng $PORT: $e"); exitProcess(2) }; Thread.sleep(200) }
         }
         System.err.println("PadMap: đang nghe cổng $PORT"); System.err.flush()
         thread(name = "padmap-accept") {
             while (true) {
-                val s = try { ss.accept() } catch (_: Throwable) { break }
+                val s = try { ss!!.accept() } catch (_: Throwable) { break }
                 thread(name = "padmap-client") { handle(s, token, svc) }
             }
         }

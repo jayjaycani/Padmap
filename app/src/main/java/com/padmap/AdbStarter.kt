@@ -80,7 +80,8 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
         fun launch(ctx: Context): SocketMapper {
             val t0 = android.os.SystemClock.uptimeMillis()
             fun mark(s: String) = android.util.Log.i("padmap", "kích hoạt +${android.os.SystemClock.uptimeMillis() - t0} ms: $s")
-            val m = get(ctx); mark("có khóa")
+            var m = get(ctx); mark("có khóa")
+            var ok = false
             if (!m.isConnected && !m.autoConnect(ctx, 6000)) throw IllegalStateException("not connected")
             mark("đã nối adb")
             setPaired(ctx)
@@ -92,63 +93,79 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                 val io = ">$LOG 2>&1 </dev/null"
                 // Thử lần lượt vài cách tách tiến trình khỏi phiên ADB
                 val ways = listOf(
-                    "setsid" to "setsid nohup $run $io &",
-                    "subshell" to "(trap '' HUP; nohup $run $io &) ; sleep 1",
-                    "plain" to "nohup $run $io &",
+                    "setsid" to "setsid nohup $run $io & ",
+                    "subshell" to "(trap '' HUP; nohup $run $io &) ; ",
+                    "plain" to "nohup $run $io & ",
                 )
+                val pkg = ctx.packageName
+                // Cấp sẵn quyền để lần sau tự bật Gỡ lỗi không dây, và miễn tối ưu pin
+                val grants = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; " +
+                    "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
+                    "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; "
+                // Tắt phần chạy nền cũ (cài lại app hoặc xóa dữ liệu thì nó giữ mã cũ và chiếm cổng), chờ nó tắt hẳn rồi mới chạy cái mới.
+                // Tên tiến trình trong máy là "main" nên phải tìm theo dòng lệnh; ^ để không tự giết phiên shell này
+                val kill = "pkill -x padmap_server; pkill -f '^padmap_server'; for i in 1 2 3 4 5 6 7 8; do pgrep -f '^padmap_server' >/dev/null || break; sleep 0.1; done; pkill -9 -f '^padmap_server'; "
                 val trace = StringBuilder()
                 for ((name, how) in ways) {
-                    val pkg = ctx.packageName
-                    // Cấp sẵn quyền để lần sau tự bật Gỡ lỗi không dây, và miễn tối ưu pin
-                    val grants = "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1; " +
-                        "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
-                        "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; "
-                    // Tắt phần chạy nền cũ (cài lại app hoặc xóa dữ liệu thì nó giữ mã cũ và chiếm cổng).
-                    // Tên tiến trình trong máy là "main" nên phải tìm theo dòng lệnh; ^ để không tự giết phiên shell này
-                    val kill = "pkill -x padmap_server; pkill -f '^padmap_server'; "
-                    val cmd = "${grants}${kill}sleep 0.3; export CLASSPATH=$apk; $how echo started"
-                    val st = m.openStream("shell:$cmd")
-                    try {
-                        val out = readFor(st, 3000, "started"); mark("[$name] đã chạy lệnh")
-                        trace.append("[$name] ").append(out.replace("started", "").trim()).append('\n')
-                        // Giữ phiên ADB mở cho tới khi server trả lời
-                        repeat(20) {
-                            Thread.sleep(200)
-                            SocketMapper.connect(ctx)?.let { mark("nối được phần nền"); return it }
-                        }
-                        mark("[$name] chờ 20 lần chưa nối được")
-                    } finally {
-                        try { st.close() } catch (_: Throwable) {}
+                    val sh = Shell(m, "$grants${kill}export CLASSPATH=$apk; ${how}echo started; sleep 6; tail -n 5 $LOG")
+                    // Giữ phiên ADB mở cho tới khi phần nền trả lời. Máy chậm có khi mất vài giây
+                    val end = now() + 9000
+                    while (now() < end) {
+                        Thread.sleep(200)
+                        SocketMapper.connect(ctx)?.let { mark("[$name] nối được phần nền"); sh.close(); ok = true; return it }
                     }
+                    mark("[$name] chờ mãi chưa nối được: ${sh.out}")
+                    trace.append("[$name] ").append(sh.out.toString().replace("started", "").trim()).append('\n')
+                    sh.close()
                     // Đóng phiên rồi mà server vẫn sống thì cũng tính là được
                     Thread.sleep(300)
-                    SocketMapper.connect(ctx)?.let { return it }
+                    SocketMapper.connect(ctx)?.let { ok = true; return it }
+                    // Lệnh còn chưa kịp chạy: phiên ADB này bị kẹt, bỏ nó và nối phiên mới
+                    if (!sh.out.contains("started")) {
+                        val old = m; kotlin.concurrent.thread(isDaemon = true) { try { old.disconnect() } catch (_: Throwable) {} }
+                        inst = null; m = get(ctx)
+                        if (!m.autoConnect(ctx, 6000)) throw IllegalStateException("not connected")
+                        mark("đã nối lại adb")
+                    }
                 }
                 // Không cách nào lên: chạy thử ở chế độ kiểm tra để xem lỗi thật
-                val diag = try {
-                    val d = m.openStream("shell:echo '--- id:'; id; echo '--- log:'; cat $LOG 2>&1 | tail -n 15; " +
-                        "echo '--- test:'; CLASSPATH=$apk app_process /system/bin com.padmap.Server check ${ai.nativeLibraryDir} 2>&1 | tail -n 15; " +
-                        "echo '--- logcat:'; logcat -d -t 400 2>&1 | grep -iE 'padmap|app_process|AndroidRuntime' | tail -n 12")
-                    try { readFor(d, 8000, null) } finally { try { d.close() } catch (_: Throwable) {} }
-                } catch (e: Throwable) { "không đọc được log: $e" }
+                val d = Shell(m, "echo '--- id:'; id; echo '--- log:'; cat $LOG 2>&1 | tail -n 15; " +
+                    "echo '--- test:'; CLASSPATH=$apk app_process /system/bin com.padmap.Server check ${ai.nativeLibraryDir} 2>&1 | tail -n 15; " +
+                    "echo '--- logcat:'; logcat -d -t 400 2>&1 | grep -iE 'padmap|app_process|AndroidRuntime' | tail -n 12")
+                val diag = d.waitFor(9000); d.close()
                 throw LaunchFailed((trace.toString() + diag).trim())
             } finally {
-                mark("đóng adb"); try { m.disconnect() } catch (_: Throwable) {}; mark("xong")
+                val last = m
+                // Đóng phiên ở luồng riêng (có khi nó cũng đứng im), chờ chút cho lần kích hoạt sau khỏi vướng
+                kotlin.concurrent.thread(isDaemon = true) { try { last.disconnect() } catch (_: Throwable) {} }.join(1500)
+                if (!ok) inst = null // hỏng thì lần sau làm lại từ đầu, không dùng lại phiên kẹt
             }
         }
 
-        private fun readFor(st: io.github.muntashirakon.adb.AdbStream, ms: Long, until: String?): String {
-            val inp = st.openInputStream()
-            val buf = ByteArray(1024)
-            val sb = StringBuilder()
-            val end = System.currentTimeMillis() + ms
-            while (System.currentTimeMillis() < end) {
-                val n = try { inp.read(buf) } catch (_: Throwable) { -1 }
-                if (n <= 0) break
-                sb.append(String(buf, 0, n))
-                if (until != null && sb.contains(until)) break
+        private fun now() = android.os.SystemClock.uptimeMillis()
+
+        /**
+         * Chạy một lệnh shell qua ADB ở luồng riêng. Thư viện ADB có lúc đứng im mãi khi mở, đọc hoặc đóng phiên,
+         * nên không bao giờ được để nó giữ chân việc kích hoạt.
+         */
+        private class Shell(m: AdbStarter, cmd: String) {
+            val out = StringBuffer()
+            @Volatile private var done = false
+            @Volatile private var st: io.github.muntashirakon.adb.AdbStream? = null
+
+            init {
+                kotlin.concurrent.thread(isDaemon = true, name = "padmap-adb") {
+                    try {
+                        val s = m.openStream("shell:$cmd"); st = s
+                        val inp = s.openInputStream(); val buf = ByteArray(1024)
+                        while (true) { val n = inp.read(buf); if (n <= 0) break; out.append(String(buf, 0, n)) }
+                    } catch (e: Throwable) { out.append("\n[").append(e.message ?: e.toString()).append(']') }
+                    done = true
+                }
             }
-            return sb.toString()
+
+            fun waitFor(ms: Long): String { val end = now() + ms; while (!done && now() < end) Thread.sleep(50); return out.toString() }
+            fun close() { kotlin.concurrent.thread(isDaemon = true) { try { st?.close() } catch (_: Throwable) {} } }
         }
     }
 }
