@@ -79,6 +79,9 @@ object ConfigStore {
     }
 
     /** Thể loại mẫu của một trò (null nếu tạo trống). */
+    /** Mã bố cục mẫu mà trò này dùng ("" = tự làm từ đầu). */
+    fun templateId(c: Context, id: String): String = try { JSONObject(prefs(c).getString(key(id), null) ?: "{}").optString("template") } catch (_: Exception) { "" }
+
     fun templateName(c: Context, id: String): String? = try {
         prefs(c).getString(key(id), null)?.let { Templates.byId(JSONObject(it).optString("template"))?.name }
     } catch (_: Exception) { null }

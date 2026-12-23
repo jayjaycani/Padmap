@@ -48,6 +48,13 @@ run c_overlay
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 # Màn mới + động cơ chạy trước: sau e_real hoặc sau khi đổi cỡ màn, máy ảo hay kẹt màn dọc
 run f_new x 400
+run h_ready x 300
+run h_quick x 200
+run h_mail x 300
+if want h_engine; then
+natural; adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"
+run h_engine x 200
+fi
 # Động cơ với tay cầm nhiều hãng: từng tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
 if want g_engine; then
 adb shell "ls /system/usr/keylayout /vendor/usr/keylayout /odm/usr/keylayout 2>/dev/null" > shots/kl_list.txt

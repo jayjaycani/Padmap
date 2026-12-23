@@ -313,8 +313,11 @@ class GameActivity : Activity() {
     private fun startInGame(action: String) {
         if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở Trang chủ trước", Toast.LENGTH_LONG).show(); return }
         if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        startForegroundService(Intent(this, OverlayService::class.java).setAction(action))
-        GameApps.pkgOf(this, ConfigStore.activeId(this))?.takeIf { GameApps.installed(this, it) }?.let { GameApps.launch(this, it) }
+        val g = ConfigStore.activeGame(this); val p = GameApps.pkgOf(this, g.id)
+        Risky.gate(this, g.id, p, g.name) {
+            startForegroundService(Intent(this, OverlayService::class.java).setAction(action))
+            p?.takeIf { GameApps.installed(this, it) }?.let { GameApps.launch(this, it) }
+        }
     }
 
     private fun showAi() {

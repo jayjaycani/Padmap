@@ -595,6 +595,120 @@ class ShotsTest {
         try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
     }
 
+    private fun check(b: Boolean, s: String) = put2("  ${if (b) "ĐẠT " else "HỎNG"} $s")
+    private fun desc(t: String, wait: Long = 700) { ins.runOnMainSync { roots().asReversed().firstNotNullOfOrNull { byDesc(it, t) }?.performClick() ?: put2("không thấy nút: $t") }; Thread.sleep(wait) }
+    private fun shown(t: String) = roots().any { find(it, t) != null }
+
+    /** Bộ phím dựng sẵn cho FC Mobile: thêm tay, tự thêm khi máy có game, cảnh báo trước lần chơi đầu, các màn của trò này. */
+    @Test fun h_ready() {
+        Bridge.svc = Fake(); val pk = pkgs(); val p = Ready.LIST[0]
+        home("h01_add", 1) { tap("Thêm") }
+        home("h02_warn", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 900) }
+        home("h03_hub_nogame", 1) { tap("Thêm"); tap("FC Mobile, có sẵn", 900); tap("Tôi hiểu"); tapExact("Vẫn thêm", 2200) }
+        val g = ConfigStore.games(ctx).firstOrNull { it.name == "FC Mobile" }
+        check(g != null && ConfigStore.games(ctx).indexOf(g) == 1 && GameApps.pkgOf(ctx, g.id) == null, "thêm khi máy chưa cài game: ${ConfigStore.games(ctx).map { it.name }}")
+        check(Ready.missing(ctx).isEmpty(), "đã có rồi thì không mời thêm nữa"); check(Ready.sync(ctx).isEmpty(), "máy không có FC Mobile thì không tự thêm")
+        if (g != null) ConfigStore.deleteGame(ctx, g.id)
+        // Máy có game: app khác đóng vai FC Mobile
+        val f = Ready.add(ctx, p, pk[3]); ConfigStore.setActive(ctx, "efootball"); art(f.id, 0xFF0A2A3C.toInt(), 0xFF38E8B0.toInt(), 0xFF1257C9.toInt())
+        home("h04_home"); theme(1); home("h04_home_light"); theme(0); home("h05_games", 1)
+        home("h06_gate", 1) { startPlay(it, f.id); check(shown("có chống gian lận"), "bấm Chơi lần đầu thì hỏi trước"); check(!Bridge.running && ConfigStore.activeId(ctx) == "efootball", "chưa đồng ý thì chưa chạy") }
+        shot("h07_hub", GameActivity::class.java, f.id); shot("h07_hub_end", GameActivity::class.java, f.id) { scroll(it, 5000) }
+        ConfigStore.setActive(ctx, f.id)
+        shot("h08_bind", BindingsActivity::class.java); shot("h08_bind_mid", BindingsActivity::class.java) { scroll(it, 1700) }; shot("h08_bind_end", BindingsActivity::class.java) { scroll(it, 9000) }
+        shot("h08_bind_edit", BindingsActivity::class.java) { tap("Sút cứa lòng") }
+        shot("h09_chart", KeyChartActivity::class.java); theme(1); shot("h09_chart_light", KeyChartActivity::class.java); theme(0); shot("h09_chart_b", KeyChartActivity::class.java) { padKey(97, true); Thread.sleep(80); padKey(97, false); Thread.sleep(500) }
+        ins.runOnMainSync { File(out, "h09_chart_image.png").outputStream().use { KeyChart.bitmap(android.view.ContextThemeWrapper(ctx, R.style.PadMap), ConfigStore.load(ctx), "normal").compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        shot("h10_sens", SensitivityActivity::class.java); shot("h10_sens_end", SensitivityActivity::class.java) { scroll(it, 9000) }
+        home("h11_dls", 1) { a -> ins.runOnMainSync { Ready.confirm(a, "com.firsttouchgames.dls7", "Dream League Soccer 2026") { put2("  HỎNG chưa bấm mà đã thêm") } }; Thread.sleep(900) }
+        home("h12_news", 2) { scroll(it, 5000); tap("Có gì mới", 900) }
+        home("h13_templates", 1) { tap("Thêm"); tap("Tự đặt tên"); ins.runOnMainSync { (roots().last().findFocus() as? TextView)?.text = "FC Mobile 2" }; tap("Tiếp", 1200) }
+    }
+    private fun startPlay(a: Activity, id: String) { ins.runOnMainSync { a.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("act", "play").putExtra("game", id)) }; Thread.sleep(1500) }
+
+    /** Đặt nút nhanh trên cảnh trận bóng giả: chạm vào từng chỗ, lùi lại, lưu, rồi so với chỗ đã chạm. */
+    @Test fun h_quick() {
+        Bridge.svc = Fake(); val pk = pkgs()[3]; val g = Ready.add(ctx, Ready.LIST[0], pk, asked = true); GAME = pk; ConfigStore.setActive(ctx, g.id); land()
+        val want = listOf("joystick" to (.170 to .700), "pass" to (.760 to .800), "shoot" to (.925 to .520), "through" to (.835 to .585), "dash" to (.880 to .860))
+        home("h29_end") {
+            Bridge.running = true; match(it)
+            ctx.startForegroundService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT)); Thread.sleep(3200); save("h20_nudge")
+            check(shown("Đặt nút nhanh"), "trò mới thì tự nhắc cạnh nút nổi")
+            tap("Đặt nút nhanh", 2600); save("h21_first"); check(!Bridge.running, "đang chỉ chỗ thì tạm dừng map")
+            fun hit(k: Int, name: String? = null) { val (x, y) = want[k].second; val px = (x * 2340).toFloat(); val py = (y * 1080).toFloat(); val t = android.os.SystemClock.uptimeMillis()
+                touch(0, px - 30, py + 24, t); Thread.sleep(60); touch(2, px, py, t); Thread.sleep(120); if (name != null) save(name); touch(1, px, py, t); Thread.sleep(350) }
+            hit(0, "h22_loupe_joy"); hit(1, "h23_loupe_pass"); save("h24_third")
+            tap("Lùi lại", 400); check(shown("Chuyền"), "lùi lại thì hỏi lại nút Chuyền"); hit(1); hit(2, "h25_loupe_shoot"); hit(3); hit(4); save("h26_done")
+            tap("Chơi luôn", 1500); save("h27_play"); check(Bridge.running, "xong thì chạy tiếp"); check(QuickPlace.done(ctx), "nhớ là đã đặt")
+            val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx))
+            for ((k, v) in want) { val a = pos.getJSONArray(k); check(Math.abs(a.getDouble(0) - v.first) < .003 && Math.abs(a.getDouble(1) - v.second) < .005, "$k lưu ${a.getDouble(0)}, ${a.getDouble(1)} (chạm ${v.first}, ${v.second})") }
+            desc("Menu PadMap", 900); save("h28_menu"); check(shown("Đặt nút nhanh"), "menu nút nổi có Đặt nút nhanh")
+            tap("Đặt nút nhanh", 2600); tap("Bỏ qua nút này", 400); tap("Thoát", 900); check(Math.abs(ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass").getDouble(0) - .760) < .003, "thoát giữa chừng thì giữ nguyên chỗ cũ"); check(Bridge.running, "thoát giữa chừng thì chạy tiếp")
+        }
+        ctx.stopService(Intent(ctx, OverlayService::class.java)); Bridge.running = false
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(700)
+    }
+
+    /** Động cơ thật với bộ phím FC Mobile: tay cầm ảo bấm từng tổ hợp (pads/0_fc.json), so chỗ chạm và hướng vuốt. */
+    @Test fun h_engine() {
+        val g = Ready.add(ctx, Ready.LIST[0], pkgs()[3], asked = true); ConfigStore.setActive(ctx, g.id); land()
+        val touches = java.util.Collections.synchronizedList(ArrayList<Triple<Long, Int, Pair<Float, Float>>>())
+        home("h40_end") { a ->
+            val s0 = System.currentTimeMillis(); while (Bridge.svc == null && System.currentTimeMillis() - s0 < 60000) Thread.sleep(300)
+            put2("kích hoạt: ${Bridge.svc != null} sau ${System.currentTimeMillis() - s0} ms, màn ngang=${wide()}"); val sv = Bridge.svc ?: return@home; if (!wide()) return@home
+            ins.runOnMainSync { a.setContentView(View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); setOnTouchListener { v, e -> val i = e.actionIndex
+                touches.add(Triple(System.currentTimeMillis(), e.actionMasked, e.getRawXCompat(i) / v.width to e.getRawYCompat(i) / v.height)); true } }); a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
+            Thread.sleep(800); ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pads/0_fc.json"); val t0 = System.currentTimeMillis(); Thread.sleep(3500)
+            Bridge.running = true; put2(sv.start(ConfigStore.prepared(ctx)).lines().take(2).joinToString(" | ")); touches.clear()
+            Thread.sleep((t0 + 16_500 - System.currentTimeMillis()).coerceAtLeast(1000)); sv.stop(); Bridge.running = false
+            // Mỗi cú = một lần đặt tay tới lúc nhấc
+            class Hit(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val ms: Long)
+            val hits = ArrayList<Hit>(); var d: Triple<Long, Int, Pair<Float, Float>>? = null
+            for (t in touches.toList()) when (t.second) { 0, 5 -> d = t; 1, 6 -> { d?.let { hits += Hit(it.third.first, it.third.second, t.third.first, t.third.second, t.first - it.first) }; d = null } }
+            val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)); val sw = .13 * 1080 / 2340; val fl = .18 * 1080 / 2340
+            val want = listOf(Triple("A chuyền", "pass", 0.0 to 0.0), Triple("X chuyền bổng", "pass", 0.0 to -.13), Triple("RB+B cứa lòng", "shoot", 0.0 to .13), Triple("LB+B sút lốp", "shoot", 0.0 to -.13),
+                Triple("LT+X giả sút", "shoot", -sw to 0.0), Triple("LT+B sút uy lực", "shoot", sw to 0.0), Triple("LB đổi người", "pass", 0.0 to 0.0), Triple("LT+A lốp nhẹ, chạm 1", "pass", 0.0 to 0.0), Triple("LT+A lốp nhẹ, chạm 2", "pass", 0.0 to 0.0),
+                Triple("RB+Y thủ môn", "through", 0.0 to .13), Triple("RT giữ chạy", "dash", 0.0 to 0.0), Triple("R3 kỹ thuật khi đang chạy", "dash", 0.0 to 0.0), Triple("chạy tiếp", "dash", 0.0 to 0.0), Triple("cần phải gạt sang phải", "dash", fl to 0.0), Triple("chạy tiếp", "dash", 0.0 to 0.0))
+            check(hits.size == want.size, "số cú: ${hits.size} (cần ${want.size})")
+            want.forEachIndexed { i, (n, k, v) -> val h = hits.getOrNull(i) ?: return@forEachIndexed; val p = pos.getJSONArray(k); val x = p.getDouble(0); val y = p.getDouble(1)
+                check(Math.abs(h.x0 - x) < .012 && Math.abs(h.y0 - y) < .02 && Math.abs(h.x1 - x - v.first) < .015 && Math.abs(h.y1 - y - v.second) < .03, "$n: %.3f,%.3f tới %.3f,%.3f trong ${h.ms} ms".format(h.x0, h.y0, h.x1, h.y1)) }
+            put2("nhật ký:\n" + try { sv.log.takeLast(700) } catch (e: Throwable) { "$e" })
+        }
+        try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
+        ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0); Thread.sleep(500)
+    }
+
+    /** Hộp thư: gửi góp ý, lấy câu trả lời thật trên GitHub (thư thử TESTPAD222, tạo bằng tools/tra_loi.py), báo và đọc. */
+    @Test fun h_mail() {
+        Bridge.svc = Fake(); val now = System.currentTimeMillis()
+        fun type(t: String) = ins.runOnMainSync { fun go(v: View): android.widget.EditText? { if (v is android.widget.EditText && v.isShown) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }
+            roots().asReversed().firstNotNullOfOrNull { go(it) }?.setText(t) }
+        shot("h30_support", SupportActivity::class.java)
+        shot("h33_sent", SupportActivity::class.java) {
+            type("Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"); tapExact("Gửi", 3500); save("h31_mailapp")
+            for (k in 0 until 3) if (!shown("Bạn đã bấm gửi")) { ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
+            save("h32_ask"); check(shown("Bạn đã bấm gửi"), "quay lại thì hỏi đã gửi chưa"); check(Inbox.all(ctx).isEmpty(), "chưa xác nhận thì chưa lưu"); tapExact("Đã gửi", 1500); check(Inbox.all(ctx).size == 1, "xác nhận rồi thì lưu: ${Inbox.all(ctx).map { it.code.length }}")
+        }
+        val js = ctx.getSystemService(android.app.job.JobScheduler::class.java); check(js.allPendingJobs.any { it.id == ReplyJob.ID }, "có thư chờ thì hẹn giờ hỏi lại"); shot("h34_waiting", ThreadActivity::class.java, Inbox.all(ctx).first().id)
+        for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); check(js.allPendingJobs.none { it.id == ReplyJob.ID }, "hết thư chờ thì thôi hỏi")
+        fun ask() = Inbox.put(ctx, Inbox.Ticket("TESTPAD222", "2NBToWbZMcxKc-_NAspyFA", "Báo lỗi", mutableListOf(Inbox.Msg(true, 1_700_000_000_000L.coerceAtLeast(now - 26 * 3600_000L), "Vào trận mà bấm chọc khe toàn ra sút, máy Redmi Note 13"))))
+        ask(); val got = Inbox.poll(ctx, 0); check(got.size == 1 && Inbox.unread(ctx) == 1, "lấy trả lời thật từ GitHub: ${got.firstOrNull()?.msgs?.filter { !it.mine }?.map { it.text }}")
+        check(Inbox.poll(ctx, 0).isEmpty(), "hỏi lại thì không báo trùng"); check(Inbox.open("AAAA", "2NBToWbZMcxKc-_NAspyFA") == null, "tệp hỏng thì bỏ qua")
+        home("h35_popup") { Thread.sleep(900) }; home("h36_dot"); theme(1); home("h36_dot_light"); theme(0); home("h37_settings", 2) { Thread.sleep(300) }
+        shot("h38_list", SupportActivity::class.java); theme(1); shot("h38_list_light", SupportActivity::class.java); theme(0)
+        shot("h39_thread", ThreadActivity::class.java, "TESTPAD222") { Thread.sleep(500) }; check(Inbox.unread(ctx) == 0, "mở thư ra là đã đọc")
+        theme(1); shot("h39_thread_light", ThreadActivity::class.java, "TESTPAD222"); theme(0)
+        shot("h41_more", ThreadActivity::class.java, "TESTPAD222") { tapExact("Viết tiếp", 1500) }
+        shot("h42_done", ThreadActivity::class.java, "TESTPAD222") { tapExact("Đã ổn", 1200) }; check(Inbox.find(ctx, "TESTPAD222")?.closed == true, "Đã ổn thì đóng thư")
+        // Chạy nền: hẹn giờ tới thì tự hỏi và hiện thông báo
+        Inbox.delete(ctx, "TESTPAD222"); ask(); val nm = ctx.getSystemService(android.app.NotificationManager::class.java); nm.cancelAll()
+        put2(cmd("cmd jobscheduler run -f com.padmap ${ReplyJob.ID}").trim()); val s0 = System.currentTimeMillis(); while (nm.activeNotifications.isEmpty() && System.currentTimeMillis() - s0 < 20000) Thread.sleep(300)
+        check(nm.activeNotifications.any { it.tag == "TESTPAD222" }, "chạy nền thì hiện thông báo sau ${System.currentTimeMillis() - s0} ms")
+        cmd("am broadcast -a com.android.systemui.demo -e command exit"); ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); Thread.sleep(800)
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS); Thread.sleep(1500); save("h43_notif")
+        ins.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(500); for (t in Inbox.all(ctx)) Inbox.delete(ctx, t.id); nm.cancelAll()
+    }
+
     private fun android.view.MotionEvent.getRawXCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawX(i) else getX(i)
     private fun android.view.MotionEvent.getRawYCompat(i: Int) = if (android.os.Build.VERSION.SDK_INT >= 29) getRawY(i) else getY(i)
 

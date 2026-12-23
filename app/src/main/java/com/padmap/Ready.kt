@@ -21,19 +21,26 @@ object Ready {
         val out = ArrayList<String>()
         for (p in LIST) for ((pkg, name) in p.pkgs) {
             if (prefs(c).getBoolean("ready_$pkg", false) || !GameApps.installed(c, pkg)) continue
-            // Người dùng đã tự tạo trò cho game này rồi thì để yên
-            if (ConfigStore.games(c).none { GameApps.pkgOf(c, it.id) == pkg }) { add(c, p, pkg, name); out += name }
+            // Người dùng đã tự tạo trò cho game này rồi thì để yên; thêm sẵn từ lúc chưa cài game thì gắn game vào
+            if (ConfigStore.games(c).none { GameApps.pkgOf(c, it.id) == pkg }) {
+                val wait = ConfigStore.games(c).firstOrNull { ConfigStore.templateId(c, it.id) == p.template && GameApps.pkgOf(c, it.id) == null }
+                if (wait != null) GameApps.setPkg(c, wait.id, pkg) else { add(c, p, pkg, name); out += name }
+            }
             prefs(c).edit().putBoolean("ready_$pkg", true).apply()
         }
         return out
     }
 
-    fun add(c: Context, p: Preset, pkg: String, name: String = p.name): ConfigStore.Game {
+    /** Bộ phím dựng sẵn chưa có trong danh sách, để mời ở hộp Thêm game. */
+    fun missing(c: Context): List<Preset> = LIST.filter { p -> ConfigStore.games(c).none { ConfigStore.templateId(c, it.id) == p.template } }
+
+    /** [pkg] null = máy chưa cài game; [asked] = người dùng đã được cảnh báo rủi ro khóa nick rồi. */
+    fun add(c: Context, p: Preset, pkg: String?, name: String = p.name, asked: Boolean = false): ConfigStore.Game {
         val before = ConfigStore.games(c).map { it.id }
         val g = ConfigStore.addGame(c, name, Templates.build(p.template) ?: Config.blank())
         GameApps.setPkg(c, g.id, pkg)
         // Chưa ai được hỏi về rủi ro khóa nick nên lần đầu bấm Chơi sẽ hỏi
-        prefs(c).edit().putBoolean("auto_${g.id}", true).apply()
+        if (!asked) prefs(c).edit().putBoolean("auto_${g.id}", true).apply()
         // Đứng ngay sau eFootball
         val at = before.indexOf(ConfigStore.EFOOTBALL) + 1
         ConfigStore.setOrder(c, before.toMutableList().apply { add(at.coerceIn(0, size), g.id) })

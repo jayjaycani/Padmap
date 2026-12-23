@@ -155,6 +155,8 @@ class Mapper(
     private inner class Act(val button: String, var binding: Binding, val pid: Int, val c: FloatArray = binding.action.at) {
         val start = SystemClock.uptimeMillis()
         val v get() = binding.action.vec
+        /** Bấm đúng chỗ nút tăng tốc đang giữ: xong thì đặt tay giữ lại. */
+        var dashLent = false
     }
 
     private val acts = HashMap<String, Act>()
@@ -215,6 +217,8 @@ class Mapper(
             lookUp()
             aimAct = a
         }
+        // Đang giữ tăng tốc mà bấm thao tác khác ngay trên nút đó (vd Kỹ thuật nhanh của FC Mobile): nhấc tay giữ ra để game nhận cú chạm mới
+        if (dashHeld && !flicking && a.c.contentEquals(cfg.point("dash"))) { inj.up(1); a.dashLent = true }
         inj.down(pid, a.c[0], a.c[1])
         if (b.action.kind == "aim") h.postDelayed({ if (aimAct === a) updateAim() }, 16)
         scheduleTick()
@@ -534,10 +538,14 @@ class Mapper(
         a.binding.action.switchTo.takeIf { it.isNotEmpty() }?.let { m -> h.postDelayed({ setMode(m) }, 30) }
         val v = a.v
         if (v[0] == 0f && v[1] == 0f) {
-            inj.up(a.pid); busyPids.remove(a.pid); return
+            inj.up(a.pid); busyPids.remove(a.pid); dashBack(a); return
         }
         inj.move(a.pid, a.c[0] + v[0], a.c[1] + v[1])
-        h.postDelayed({ inj.up(a.pid); busyPids.remove(a.pid) }, 8)
+        h.postDelayed({ inj.up(a.pid); busyPids.remove(a.pid); dashBack(a) }, 8)
+    }
+
+    private fun dashBack(a: Act) {
+        if (a.dashLent) h.postDelayed({ if (dashHeld && !flicking) cfg.point("dash").let { inj.down(1, it[0], it[1]) } }, 40)
     }
 
     /** Bấm modifier ngay sau nút mặt (trong graceMs) thì đổi sang thao tác đúng. */
@@ -559,7 +567,7 @@ class Mapper(
             } else {
                 acts.remove(a.button)
                 if (aimAct === a) aimAct = null
-                inj.up(a.pid); busyPids.remove(a.pid)
+                inj.up(a.pid); busyPids.remove(a.pid); dashBack(a)
                 startAct(a.button, nb)
             }
         }

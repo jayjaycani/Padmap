@@ -437,9 +437,12 @@ class MainActivity : Activity() {
     }
 
     private fun createGame() {
+        val ready = Ready.missing(this)
         Dlg(this).setTitle("Thêm game")
-            .setItems(listOf("Chọn game đã cài trên máy", "Tự đặt tên"), intArrayOf(R.drawable.ic_games, R.drawable.ic_edit)) { _, w ->
-                if (w == 0) GameApps.pick(this, "Chọn game") { app ->
+            .setItems(ready.map { "${it.name}, có sẵn bộ phím" } + listOf("Chọn game đã cài trên máy", "Tự đặt tên"), IntArray(ready.size) { R.drawable.ic_ball } + intArrayOf(R.drawable.ic_games, R.drawable.ic_edit)) { _, k ->
+                val w = k - ready.size
+                if (w < 0) addReady(ready[k])
+                else if (w == 0) GameApps.pick(this, "Chọn game") { app ->
                     Ready.confirm(this, app.pkg, app.label) { Risky.confirm(this, app.pkg, app.label) {
                         Templates.choose(this, Templates.guess(app.pkg, app.label), "Bố cục cho ${app.label}") { t ->
                             val g = ConfigStore.addGame(this, app.label, Templates.build(t) ?: Config.blank())
@@ -449,6 +452,17 @@ class MainActivity : Activity() {
                     } }
                 } else createGameByName()
             }.show()
+    }
+
+    /** Thêm trò có bộ phím dựng sẵn, kể cả khi máy chưa cài game (cài xong thì tự gắn vào, xem [Ready.sync]). */
+    private fun addReady(p: Ready.Preset) {
+        val hit = p.pkgs.firstOrNull { GameApps.installed(this, it.first) }
+        Risky.confirm(this, hit?.first ?: p.pkgs.first().first, p.name) {
+            val g = Ready.add(this, p, hit?.first, hit?.second ?: p.name, asked = true)
+            if (hit != null) { openNewGame(g.id, true); return@confirm }
+            startActivity(Intent(this, GameActivity::class.java).putExtra("id", g.id))
+            Toast.makeText(this, "Đã thêm. Máy chưa cài ${p.name}, cài xong là PadMap tự gắn vào đây.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun createGameByName() {
