@@ -30,6 +30,9 @@ run() { want $1 || return 0; timeout 20 adb shell am broadcast -a android.intent
   timeout ${3:-420} adb shell am instrument -w -e class "com.padmap.ShotsTest#$1" -e tag "${2:-x}" com.padmap.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tail -60 | tee -a shots/run.txt; pull; }
 # Trả cỡ màn và chiều xoay về như máy thật (bài trước có thể đã ép màn nằm ngang)
 natural() { adb shell wm size 1080x2340; adb shell cmd window user-rotation free; sleep 3; }
+# Lấy nhật ký; máy ảo đã sập thì giữ bản lấy lần trước
+logs() { timeout 60 adb logcat -d -s padmap > /tmp/act.txt && cp /tmp/act.txt shots/act.txt; timeout 60 adb logcat -d -b crash > /tmp/crash.txt && cp /tmp/crash.txt shots/crash.txt
+  timeout 60 adb logcat -d > /tmp/all.txt && grep -E "AndroidRuntime|TestRunner|padmap" /tmp/all.txt | tail -300 > shots/log.txt; }
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 run a_noPad
 if [ "$API" -ge 31 ]; then
@@ -42,13 +45,8 @@ fi
 run b_withPad
 if [ "$API" -ge 31 ]; then
 run c_overlay
-# Chữ to, máy nhỏ, máy tính bảng
-adb shell settings put system font_scale 1.3; sleep 3; run d_sizes font; adb shell settings put system font_scale 1.0
-adb shell wm size 720x1280; adb shell wm density 320; sleep 6; run d_sizes small
-adb shell wm size 1600x2560; adb shell wm density 320; sleep 6; run d_sizes tab
-adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
-# Màn mới + động cơ chạy trước: sau e_real máy ảo không chịu xoay ngang nữa
+# Màn mới + động cơ chạy trước: sau e_real hoặc sau khi đổi cỡ màn, máy ảo hay kẹt màn dọc
 run f_new x 400
 # Động cơ với tay cầm nhiều hãng: từng tay cầm ảo tự bấm, ghi lại chỗ PadMap chạm
 if want g_engine; then
@@ -67,10 +65,18 @@ run e_real x 200
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
+# Chữ to, máy nhỏ, máy tính bảng. Để cuối cùng vì đổi cỡ màn có lúc làm sập máy ảo
+if want d_sizes; then
+logs; natural
+adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>&1 &" &
+adb shell settings put system font_scale 1.3; sleep 4; run d_sizes font; adb shell settings put system font_scale 1.0
+adb shell wm size 720x1280; adb shell wm density 320; sleep 6; run d_sizes small
+adb shell wm size 1600x2560; adb shell wm density 320; sleep 6; run d_sizes tab
+adb shell wm size 1080x2340; adb shell wm density 420; sleep 4
+timeout 20 adb shell "pkill -f 'commands.[u]input'"
+fi
 fi
 pull
-timeout 60 adb logcat -d -s padmap > shots/act.txt
-timeout 60 adb logcat -d -b crash > shots/crash.txt
-timeout 60 adb logcat -d | grep -E "AndroidRuntime|TestRunner|padmap" | tail -300 > shots/log.txt
+logs
 ls -la shots
 exit 0
