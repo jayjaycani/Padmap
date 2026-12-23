@@ -97,6 +97,7 @@ if [ "$API" -lt 31 ]; then run k_chat x 400; run k_update x 200; fi
 pull
 logs
 # Bản rút gọn như khách dùng, bấm từ ngoài vào
-if want e2e && [ -f /tmp/thu1.apk ]; then natural; timeout 900 python3 -I .github/e2e.py 2>&1 | tee shots/e2e.txt; cp /tmp/may-chu.log shots/may-chu.txt; timeout 60 adb logcat -d -b crash | tail -80 > shots/crash_e2e.txt; fi
+# Trả adb về quyền shell thường như máy thật (các bài trên chạy bằng root), dọn tệp do root tạo
+if want e2e && [ -f /tmp/thu1.apk ]; then natural; adb shell "pkill -f ^padmap_server; rm -f /data/local/tmp/padmap.log /data/local/tmp/padmap_bright /data/local/tmp/.padmap_tam"; adb unroot; sleep 5; adb wait-for-device; adb shell id | tee shots/e2e_id.txt; timeout 900 python3 -I .github/e2e.py 2>&1 | tee shots/e2e.txt; cp /tmp/may-chu.log shots/may-chu.txt; timeout 60 adb logcat -d -b crash | tail -80 > shots/crash_e2e.txt; fi
 ls -la shots
 exit 0
