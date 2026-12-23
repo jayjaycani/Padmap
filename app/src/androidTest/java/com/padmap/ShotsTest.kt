@@ -569,19 +569,23 @@ class ShotsTest {
         put("tự bật, chưa mở game: đang mở=${fg()} map=${Bridge.running}")
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(7000)
         put("tự bật, đã mở game: đang mở=${fg()} map=${Bridge.running}"); save("a6_automap")
-        // Bật tên nút: lớp phủ không được làm Android chặn chạm vào game (máy chặn khi lớp phủ đậm từ 80%). Lớp phủ đặc là để biết phép thử có tác dụng
+        ins.uiAutomation.performGlobalAction(home); Thread.sleep(6000)
+        put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
+        // Bật tên nút trên một app khác đang nằm ngang: lớp phủ không được làm Android chặn chạm (máy chặn khi lớp phủ đậm từ 80%).
+        // Lớp phủ đặc là để biết phép thử có tác dụng
+        GameApps.setPkg(ctx, "efootball", "com.android.settings"); ctx.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(2500)
         if (!wide()) { ins.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90); Thread.sleep(2000) }
         if (!wide()) forceWide()
-        fun blocked() = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand("logcat -d -s InputDispatcher")).use { it.readBytes().toString(Charsets.UTF_8) }.lines().count { "untrusted touch" in it }
+        val on = MapSwitch.on(ctx); Thread.sleep(1500)
+        fun blocked() = cmd("logcat -d -s InputDispatcher").lines().count { "untrusted touch" in it }
+        fun taps() { for (i in 0 until 5) tapAt(2340f * .42f, 1080f * .985f, 250) }
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager; val thick = View(ctx); val b0 = blocked()
         ins.runOnMainSync { wm.addView(thick, android.view.WindowManager.LayoutParams(-1, -1, android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, android.graphics.PixelFormat.TRANSLUCENT)) }
-        Thread.sleep(4500); val b1 = blocked(); ins.runOnMainSync { wm.removeView(thick) }; Thread.sleep(600)
-        val b2 = blocked(); ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(true) }; Thread.sleep(5500); save("a7_labels"); val b3 = blocked()
-        put("chạm bị Android chặn: lớp phủ đặc ${b1 - b0} (cần > 0), tên nút ${b3 - b2} (cần 0), đang mở=${fg()} map=${Bridge.running} màn ngang=${wide()}")
+        Thread.sleep(700); taps(); val b1 = blocked(); ins.runOnMainSync { wm.removeView(thick) }; Thread.sleep(500)
+        val b2 = blocked(); ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(true) }; Thread.sleep(2200); save("a7_labels"); taps(); val b3 = blocked()
+        put("chạm bị Android chặn: lớp phủ đặc ${b1 - b0} (cần > 0), tên nút ${b3 - b2} (cần 0), đang mở=${fg()} map=${Bridge.running} $on màn ngang=${wide()}")
         ins.runOnMainSync { OverlayService.instance?.hud?.setLabels(false) }
-        ins.uiAutomation.performGlobalAction(home); Thread.sleep(6000)
-        put("tự bật, đã thoát game: đang mở=${fg()} map=${Bridge.running}"); AutoMap.set(ctx, "efootball", false)
         put("nhật ký:\n" + try { Bridge.svc?.log?.takeLast(1500) } catch (e: Throwable) { "$e" })
         try { Bridge.svc?.destroy() } catch (_: Throwable) {}; Bridge.svc = null
     }
