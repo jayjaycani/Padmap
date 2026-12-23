@@ -397,7 +397,7 @@ class ShotsTest {
             val p = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("pass"); val px = p.getDouble(0).toFloat() * 2340f; val py = p.getDouble(1).toFloat() * 1080f
             val t = android.os.SystemClock.uptimeMillis(); touch(0, px, py, t); for (k in 1..15) { touch(2, px - k * 9f, py - k * 7f, t); Thread.sleep(16) }; Thread.sleep(300); save("f26_loupe"); touch(1, px - 135f, py - 105f, t); Thread.sleep(500)
             save("f27_moved"); ins.runOnMainSync { roots().firstNotNullOfOrNull { byDesc(it, "Hoàn tác") }?.performClick() }; Thread.sleep(500); save("f28_undo")
-            val q = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("through"); tapAt(q.getDouble(0).toFloat() * 2340f, q.getDouble(1).toFloat() * 1080f); tap("Kiểu bấm", 700); save("f29_press")
+            val q = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("through"); tapAt(q.getDouble(0).toFloat() * 2340f, q.getDouble(1).toFloat() * 1080f); tap("Kiểu bấm", 700); scrollAll(520); save("f29_press"); scrollAll(980); save("f29_press2")
             ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_B); Thread.sleep(600); save("f30_padjump")
             // Vẽ đường vuốt cho nút Sút
             scrollAll(4000); tap("Vẽ đường vuốt", 700); save("f31_draw")
@@ -511,7 +511,7 @@ class ShotsTest {
      */
     @Test fun e_real() {
         val log = StringBuilder(); fun put(s: String) { log.append(s).append('\n'); File(out, "real.txt").writeText(log.toString()) }
-        // Tay cầm ảo tự bấm bắt đầu sau 19 giây, lúc đó màn trận đấu đã hiện
+        // Tay cầm ảo tự bấm bắt đầu sau 27 giây, lúc đó màn trận đấu đã hiện
         ins.uiAutomation.executeShellCommand("uinput /data/local/tmp/pad_loop.json"); val padAt = System.currentTimeMillis()
         Thread.sleep(3500); land()
         val touches = java.util.Collections.synchronizedList(ArrayList<String>())
@@ -526,7 +526,7 @@ class ShotsTest {
             match(a)
             ins.runOnMainSync { a.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).setOnTouchListener { v, e ->
                 val i = e.actionIndex; touches.add("%d ngón=%d %.3f %.3f".format(e.actionMasked, e.pointerCount, e.getRawXCompat(i) / v.width, e.getRawYCompat(i) / v.height)); true } }
-            Thread.sleep((padAt + 27_000 - System.currentTimeMillis()).coerceAtLeast(3000))
+            Thread.sleep((padAt + 35_000 - System.currentTimeMillis()).coerceAtLeast(3000))
             put("chạm nhận được khi đang chạy: ${touches.size}"); touches.filter { !it.startsWith("2") }.take(40).forEach { put("  $it") }
             val mv = touches.filter { it.startsWith("2") }; put("  di chuyển: ${mv.size}, vd ${mv.take(3)} … ${mv.takeLast(2)}")
             val pos = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)); put("vị trí: pass=${pos.optJSONArray("pass")} joystick=${pos.optJSONArray("joystick")}")

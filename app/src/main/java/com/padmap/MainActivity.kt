@@ -491,7 +491,11 @@ class MainActivity : Activity() {
         return msg
     }
 
+    private var mainAt = 0L
     private fun onMain() {
+        // Bấm đúp (tay hoặc nút A) thì tính một lần, không bật rồi tắt ngay
+        val now = android.os.SystemClock.uptimeMillis(); if (now - mainAt < 900) return
+        mainAt = now
         when {
             svc == null -> activate(thenStart = true)
             Bridge.running -> { Bridge.running = false; OverlayService.instance?.hud?.reset(); call { it.stop(); "Đã dừng." } }
