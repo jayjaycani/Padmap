@@ -90,7 +90,8 @@ class SocketMapper private constructor(private val sock: Socket) : IMapperServic
                 thread(name = "padmap-link") { m.readLoop() }
                 if (ver != BuildConfig.VERSION_CODE) {
                     val ai = ctx.applicationInfo
-                    val r = if (renew && ver != null && ver < BuildConfig.VERSION_CODE) try { m.req("auto", "doi ${ai.sourceDir} ${ai.nativeLibraryDir}", 3000) } catch (_: Throwable) { "" } else ""
+                    val r = if (renew && ver != null && ver < BuildConfig.VERSION_CODE) try { m.req("auto", "doi ${ai.sourceDir} ${ai.nativeLibraryDir}", 3000) } catch (e: Throwable) { "$e" } else ""
+                    android.util.Log.i("padmap", "phần nền bản $ver, app bản ${BuildConfig.VERSION_CODE}, tự đổi mã: $r")
                     if (r != "ok") { m.destroy(); return null }
                     try { s.close() } catch (_: Throwable) {}
                     for (i in 0 until 30) { Thread.sleep(200); connect(ctx, renew = false)?.let { return it } }
