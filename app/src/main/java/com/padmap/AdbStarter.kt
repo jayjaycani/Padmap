@@ -103,8 +103,12 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                     "dumpsys deviceidle whitelist +$pkg >/dev/null 2>&1; " +
                     "cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1; "
                 // Tắt phần chạy nền cũ (cài lại app hoặc xóa dữ liệu thì nó giữ mã cũ và chiếm cổng), chờ nó tắt hẳn rồi mới chạy cái mới.
-                // Tên tiến trình trong máy là "main" nên phải tìm theo dòng lệnh; ^ để không tự giết phiên shell này
-                val kill = "pkill -x padmap_server; pkill -f '^padmap_server'; for i in 1 2 3 4 5 6 7 8; do pgrep -f '^padmap_server' >/dev/null || break; sleep 0.1; done; pkill -9 -f '^padmap_server'; "
+                // Tên tiến trình trong máy là "main" nên phải tìm theo dòng lệnh; ^ để không tự giết phiên shell này.
+                // Không dùng "pkill -9 -f": toybox hiểu -9 là chữ cần tìm và giết luôn phiên shell đang chạy lệnh
+                val old = "pgrep -f '^padmap_server'"
+                val kill = "pkill -x padmap_server; pkill -f '^padmap_server'; " +
+                    "for i in 1 2 3 4 5 6 7 8 9 10; do [ -z \"\$($old)\" ] && break; sleep 0.1; done; " +
+                    "for p in \$($old); do kill -9 \$p; done; "
                 val trace = StringBuilder()
                 for ((name, how) in ways) {
                     val sh = Shell(m, "$grants${kill}export CLASSPATH=$apk; ${how}echo started; sleep 6; tail -n 5 $LOG")
@@ -122,7 +126,7 @@ class AdbStarter private constructor(ctx: Context) : AbsAdbConnectionManager() {
                     SocketMapper.connect(ctx)?.let { ok = true; return it }
                     // Lệnh còn chưa kịp chạy: phiên ADB này bị kẹt, bỏ nó và nối phiên mới
                     if (!sh.out.contains("started")) {
-                        val old = m; kotlin.concurrent.thread(isDaemon = true) { try { old.disconnect() } catch (_: Throwable) {} }
+                        val stuck = m; kotlin.concurrent.thread(isDaemon = true) { try { stuck.disconnect() } catch (_: Throwable) {} }
                         inst = null; m = get(ctx)
                         if (!m.autoConnect(ctx, 6000)) throw IllegalStateException("not connected")
                         mark("đã nối lại adb")
