@@ -26,6 +26,8 @@ class PadView(c: Context) : View(c) {
     }
 
     fun set(k: String, v: Boolean) { if (if (v) on.add(k) else on.remove(k)) invalidate() }
+    /** Chỉ sáng một nút (màn Bảng phím). */
+    fun only(k: String?) { on.clear(); if (k != null) on.add(k); invalidate() }
     fun triggers(l: Float, rr: Float) { lt = l; rt = rr; invalidate() }
     fun sticks(lx: Float, ly: Float, rx: Float, ry: Float) { ax[0] = lx; ax[1] = ly; ax[2] = rx; ax[3] = ry; invalidate() }
 

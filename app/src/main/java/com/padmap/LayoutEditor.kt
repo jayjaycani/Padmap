@@ -781,8 +781,11 @@ class LayoutEditor(private val ctx: Context) {
         // Chụp màn game trước khi phủ lớp chỉnh, để kính lúp phóng to đúng nút của game
         val sv = Bridge.svc
         if (sv == null) { openCanvas(); return }
+        // Báo ngay là đang mở; dòng này nằm dưới thanh công cụ nên không lẫn vào ảnh kính lúp
+        val wait = Ui.text(ctx, "Đang mở màn chỉnh…", 14.5f, Ui.TEXT, true).apply { background = Ui.bg(Ui.CARD, 100f, null, ctx); includeFontPadding = false; setPadding(Ui.dp(ctx, 18f), Ui.dp(ctx, 11f), Ui.dp(ctx, 18f), Ui.dp(ctx, 11f)) }
+        runCatching { wm.addView(wait, overlayParams(WRAP_CONTENT, WRAP_CONTENT, false).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = Ui.dp(ctx, 22f) }) }
         var opened = false
-        val open = { if (!opened) { opened = true; openCanvas() } }
+        val open = { if (!opened) { opened = true; runCatching { wm.removeView(wait) }; openCanvas() } }
         ui.postDelayed(open, 1200) // chụp chậm quá thì vào luôn, không cần lúp
         thread {
             Thread.sleep(90)

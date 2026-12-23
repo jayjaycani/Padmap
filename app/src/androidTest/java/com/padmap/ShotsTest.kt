@@ -358,6 +358,9 @@ class ShotsTest {
         }
         cfgOf("efootball") { c -> val a = ConfigStore.actions(c); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == mid) put2("macro ghi được: ${a.getJSONObject(i).opt("steps")}\n  (cần: a, rb+a, rs:right, rs:down-right, rs:down, rb)") }
         shot("f09_edit_from_chart", KeyChartActivity::class.java) { tap("Chọc khe", 1500) }
+        shot("f05_chart_press_a", KeyChartActivity::class.java) { padKey(96, true); Thread.sleep(80); padKey(96, false); Thread.sleep(500) }
+        shot("f05_chart_press_l3", KeyChartActivity::class.java) { padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(500) }
+        shot("f05_chart_assign", KeyChartActivity::class.java) { padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(400); tap("Gán", 900) }
         shot("f09_bind_macro", BindingsActivity::class.java) { scroll(it, 5000) }
         // Ký hiệu theo hãng
         for ((n, s) in listOf("ps" to 1, "nin" to 2)) { PadLabel.setPref(ctx, s); shot("f10_test_$n", PadTestActivity::class.java); shot("f10_bind_$n", BindingsActivity::class.java); shot("f10_chart_$n", KeyChartActivity::class.java) }

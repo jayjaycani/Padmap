@@ -60,7 +60,7 @@ object KeyChart {
         return Triple(one.sortedBy { if (it.combo.contains(':')) -1 else rank(it.combo) }, two.sortedBy { rank(it.combo.substringBefore('+')) * 100 + rank(it.combo.substringAfter('+')) }, free)
     }
 
-    private fun cell(c: Context, i: Item, h: Float, size: Float, minIcon: Float, onTap: ((String) -> Unit)?): View = LinearLayout(c).apply {
+    fun cell(c: Context, i: Item, h: Float, size: Float, minIcon: Float, onTap: ((String) -> Unit)?): View = LinearLayout(c).apply {
         if (onTap != null && i.id != null) { isClickable = true; isFocusable = true; foreground = Ui.ripple(c, 12f); setOnClickListener { onTap(i.id) } }
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.dp(c, 6f), Ui.dp(c, 8f), Ui.dp(c, 6f))
         val icon = ComboView(c, i.combo, h)
@@ -131,10 +131,15 @@ object KeyChart {
 class KeyChartActivity : Activity() {
     private lateinit var body: LinearLayout
     private var layout: String? = null
+    private lateinit var pad: PadView
+    private lateinit var detail: LinearLayout
+    private var sel: String? = null
+    private val real = PadCapture().apply { onPress = { pick(it) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Ui.applyTheme(this)
         super.onCreate(savedInstanceState)
+        Bridge.pauseForEdit(this) // để bấm nút thật là thấy nó làm gì
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         layout = ConfigStore.layoutList(ConfigStore.load(this)).firstOrNull()?.getString("id")
         Ui.screen(this, "Bảng phím", body, Ui.footer(this, Ui.button(this, "Sửa nút") { edit(null) },
@@ -146,18 +151,53 @@ class KeyChartActivity : Activity() {
     private fun render() {
         body.removeAllViews()
         val cfg = ConfigStore.load(this); val lays = ConfigStore.layoutList(cfg)
-        body.addView(Ui.text(this, ConfigStore.activeGame(this).name + ". Chạm một nút để sửa. Trong game, bảng này nằm ở nút tay cầm nổi.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), Ui.dp(context, 14f)) })
+        body.addView(Ui.text(this, ConfigStore.activeGame(this).name + ". Bấm nút thật hoặc chạm nút trên hình để xem nó làm gì.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), Ui.dp(context, 14f)) })
         if (lays.size > 1) body.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(Ui.choices(context, lays.map { it.optString("name") }, lays.indexOfFirst { it.getString("id") == layout }.coerceAtLeast(0)) { layout = lays[it].getString("id"); render() })
         }, Ui.lp().apply { bottomMargin = Ui.dp(this@KeyChartActivity, 14f) })
+        pad = PadView(this)
+        pad.setOnTouchListener { v, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_UP) pad.keyAt(e.x, e.y)?.let { v.performClick(); pick(it) }; true }
+        detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Ui.dp(context, 12f), 0, 0); minimumHeight = Ui.dp(context, 60f); gravity = Gravity.CENTER_VERTICAL }
+        body.addView(Ui.card(this).apply { val p = Ui.dp(context, 16f); setPadding(p, Ui.dp(context, 18f), p, p); addView(pad); addView(detail) }, Ui.lp().apply { bottomMargin = Ui.dp(this@KeyChartActivity, 14f) })
+        pick(sel)
         val wide = resources.configuration.screenWidthDp >= 560
         body.addView(Ui.card(this).apply { val p = Ui.dp(context, 16f); setPadding(p, p, p, p); tag = "chart"; addView(KeyChart.view(context, cfg, layout, if (wide) 3 else 2) { edit(it) }) })
     }
 
+    /** Nút vừa bấm (thật hoặc trên hình): sáng lên, ghi mọi việc nó đang làm, chưa làm gì thì gán được luôn. */
+    private fun pick(k: String?) {
+        sel = k; pad.only(when (k) { "ls" -> "l3"; "rs" -> "r3"; else -> k }); detail.removeAllViews()
+        if (k == null) { detail.addView(Ui.text(this, "Chọn một nút", 14.5f, Ui.MUTED).apply { gravity = Gravity.CENTER }); return }
+        val keys = when (k) { "ls" -> listOf("ls:", "l3"); "rs" -> listOf("rs:", "r3"); else -> listOf(k) }
+        val (one, two, _) = KeyChart.items(this, ConfigStore.load(this), layout)
+        val hits = (one + two).filter { i -> i.combo.split("+").any { it in keys } }
+        for (i in hits) detail.addView(KeyChart.cell(this, i, 30f, 15f, 76f) { edit(it) })
+        val key = keys.last()
+        if (hits.none { it.combo == key }) detail.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(LinearLayout(context).apply { minimumWidth = Ui.dp(context, 76f); addView(ComboView(context, key, 30f)) }, LinearLayout.LayoutParams(-2, -2))
+            addView(Ui.text(context, if (hits.isEmpty()) "Chưa dùng" else "Bấm riêng: chưa dùng", 15f, Ui.MUTED).apply { setPadding(Ui.dp(context, 10f), 0, 0, 0) }, Ui.lp(w = 0, weight = 1f))
+            addView(Ui.link(context, R.drawable.ic_plus, "Gán", 14.5f) { assign(key) })
+        }, Ui.lp(top = Ui.dp(this, 4f)))
+    }
+
+    /** Gán nút còn trống cho một thao tác có sẵn trong layout đang xem. */
+    private fun assign(key: String) {
+        val cfg = ConfigStore.load(this)
+        val list = ConfigStore.actions(cfg).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            .filter { val m = it.optString("mode", "all"); (m == "all" || layout == null || m == layout) && it.optString("dir") != "look" }
+        if (list.isEmpty()) { edit(null); return }
+        Dlg(this).setTitle("${ConfigStore.prettyKey(key)} dùng để").setItems((list.map { a -> KeyChart.short(a) + (ConfigStore.combos(a).firstOrNull()?.let { "   đang là " + ConfigStore.pretty(it) } ?: "") }).toTypedArray()) { _, w ->
+            ConfigStore.setCombos(list[w], ConfigStore.combos(list[w]) + key); ConfigStore.save(this, cfg); render()
+        }.show()
+    }
+
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean = if (real.handleKey(e)) true else super.dispatchKeyEvent(e)
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean = if (real.handleMotion(e)) true else super.dispatchGenericMotionEvent(e)
+
     /** Sang màn Gán nút, mở sẵn thao tác [id] nếu có. */
     private fun edit(id: String?) {
-        Bridge.pauseForEdit(this)
         startActivity(Intent(this, BindingsActivity::class.java).putExtra("edit", id).putExtra("layout", layout))
     }
 }
