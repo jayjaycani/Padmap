@@ -173,6 +173,7 @@ class Mapper(
     private fun onModifierReleased(name: String) {
         if (name in modUsed) { modUsed.remove(name); return }
         val b = cfg.bindings.firstOrNull { it.button == name && it.mod == null && inMode(it) } ?: return
+        if (b.action.kind == "path") { playPath(b.action); return }
         when (b.action.press) {
             "", "turbo" -> quickAct(b.action)
             "seq" -> quickAct(b.action, nextSpot(b.action))
@@ -196,6 +197,7 @@ class Mapper(
     private fun allocPid(): Int? = (3..9).firstOrNull { it !in busyPids }?.also { busyPids.add(it) }
 
     private fun startAct(button: String, b: Binding) {
+        if (b.action.kind == "path") { playPath(b.action); held[button] = Held(b, now(), {}, {}); return }
         when (b.action.press) {
             "turbo" -> { startTurbo(button, b); return }
             "toggle" -> { startToggle(button, b); return }
@@ -214,6 +216,22 @@ class Mapper(
         inj.down(pid, a.c[0], a.c[1])
         if (b.action.kind == "aim") h.postDelayed({ if (aimAct === a) updateAim() }, 16)
         scheduleTick()
+    }
+
+    /** Vuốt đúng đường người dùng đã vẽ, đúng nhịp nhanh chậm. */
+    private fun playPath(a: ActionDef) {
+        if (a.path.size < 2) return
+        val pid = allocPid() ?: return
+        fun x(p: FloatArray) = (a.at[0] + p[0]).coerceIn(1f, cfg.screenW - 2); fun y(p: FloatArray) = (a.at[1] + p[1]).coerceIn(1f, cfg.screenH - 2)
+        inj.down(pid, x(a.path[0]), y(a.path[0]))
+        var last = a.path[0]
+        for (p in a.path.drop(1)) {
+            // Chèn điểm giữa cho cú vuốt liền mạch, không nhảy cóc
+            val n = ((p[2] - last[2]) / 8f).toInt().coerceIn(1, 40); val from = last
+            for (i in 1..n) { val f = i.toFloat() / n; h.postDelayed({ inj.move(pid, x(from) + (x(p) - x(from)) * f, y(from) + (y(p) - y(from)) * f) }, (from[2] + (p[2] - from[2]) * f).toLong()) }
+            last = p
+        }
+        h.postDelayed({ inj.up(pid); busyPids.remove(pid); after(a) }, last[2].toLong() + 8)
     }
 
     // ---------- Kiểu bấm: liên tục, bấm để giữ, nhiều lần, lần lượt ----------

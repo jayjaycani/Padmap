@@ -211,7 +211,7 @@ class BindingsActivity : Activity() {
     private fun describe(a: JSONObject, title: String): String {
         val kind = when (a.optString("dir", "tap")) {
             "up" -> "Vuốt lên"; "down" -> "Vuốt xuống"; "left" -> "Vuốt trái"; "right" -> "Vuốt phải"
-            "to" -> "Vuốt từ A tới B"; "aim" -> "Giữ rồi gạt cần phải để ngắm"; "look" -> "Gạt cần phải để xoay góc nhìn"; else -> ""
+            "to" -> "Vuốt từ A tới B"; "path" -> "Vuốt theo đường vẽ"; "aim" -> "Giữ rồi gạt cần phải để ngắm"; "look" -> "Gạt cần phải để xoay góc nhìn"; else -> ""
         }
         val out = ArrayList<String>()
         if (a.optString("dir") == "macro") return Macros.describe(a)
@@ -331,7 +331,7 @@ class BindingsActivity : Activity() {
             box.addView(Press.section(this, cfg, a) {})
         }
 
-        if (a.optString("id") != "dash" && a.optString("dir") !in setOf("aim", "look") && (custom || a.optString("dir", "tap") != "tap")) {
+        if (a.optString("id") != "dash" && a.optString("dir") !in setOf("aim", "look", "path") && (custom || a.optString("dir", "tap") != "tap")) {
             box.addView(label("Độ nhạy riêng"))
             val sens = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             box.addView(sens)

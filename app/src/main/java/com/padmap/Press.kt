@@ -23,7 +23,7 @@ object Press {
     fun kindOf(a: JSONObject) = ALL.firstOrNull { it.id == a.optString("press", "") } ?: ALL[0]
 
     /** Thao tác này có chọn kiểu bấm được không (Dash, ngắm chiêu, xoay camera, macro có cách chạy riêng). */
-    fun can(a: JSONObject) = a.optString("id") != "dash" && a.optString("dir", "tap") !in setOf("aim", "look", "macro")
+    fun can(a: JSONObject) = a.optString("id") != "dash" && a.optString("dir", "tap") !in setOf("aim", "look", "macro", "path")
 
     /** Mô tả ngắn để ghi dưới tên, "" nếu là kiểu thường. */
     fun summary(a: JSONObject): String = when (a.optString("press", "")) {

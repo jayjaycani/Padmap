@@ -149,6 +149,8 @@ class ShotsTest {
         Thread.sleep(wait)
     }
 
+    private fun scrollAll(y: Int) { ins.runOnMainSync { for (r in roots()) { fun go(v: View) { if (v is ScrollView && v.isShown) v.scrollTo(0, y) else if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i)) }; go(r) } }; Thread.sleep(300) }
+
     private fun tapExact(t: String, wait: Long = 700) {
         fun go(v: View): View? { if (v is TextView && v.isShown && v.text.toString() == t) return v; if (v is ViewGroup) for (i in 0 until v.childCount) go(v.getChildAt(i))?.let { return it }; return null }
         ins.runOnMainSync { var x: View? = roots().asReversed().firstNotNullOfOrNull { go(it) }; while (x != null && !x.isClickable) x = x.parent as? View; x?.performClick() ?: put2("không thấy đúng chữ: $t") }
@@ -397,6 +399,10 @@ class ShotsTest {
             save("f27_moved"); ins.runOnMainSync { roots().firstNotNullOfOrNull { byDesc(it, "Hoàn tác") }?.performClick() }; Thread.sleep(500); save("f28_undo")
             val q = ConfigStore.fitPos(ctx, ConfigStore.load(ctx)).getJSONArray("through"); tapAt(q.getDouble(0).toFloat() * 2340f, q.getDouble(1).toFloat() * 1080f); tap("Kiểu bấm", 700); save("f29_press")
             ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_B); Thread.sleep(600); save("f30_padjump")
+            // Vẽ đường vuốt cho nút Sút
+            scrollAll(4000); tap("Vẽ đường vuốt", 700); save("f31_draw")
+            val t3 = android.os.SystemClock.uptimeMillis(); touch(0, 900f, 760f, t3); for (k in 1..24) { val r = k / 24.0; touch(2, (900 + 420 * r).toFloat(), (760 - 330 * Math.sin(r * Math.PI)).toFloat(), t3); Thread.sleep(14) }; save("f32_drawing"); touch(1, 1320f, 760f, t3); Thread.sleep(700); save("f33_drawn")
+            padKey(106, true); Thread.sleep(80); padKey(106, false); Thread.sleep(700); save("f34_assigned")
             ctx.startService(Intent(ctx, OverlayService::class.java).setAction(OverlayService.ACTION_CLOSE_EDITOR)); Thread.sleep(700)
         }
         ctx.stopService(Intent(ctx, OverlayService::class.java)); prefs.edit().putBoolean("labels", false).commit(); Bridge.running = false
@@ -418,7 +424,8 @@ class ShotsTest {
         xy("c5b", .30, .60); xy("c5c", .40, .60); act("c5", "lb", .20, .60) { put("press", "seq"); put("seq", org.json.JSONArray(listOf("c5b", "c5c"))) }
         act("c6", "lt", .80, .30); xy("c7", .70, .60); acts.put(org.json.JSONObject().put("id", "c7").put("name", "cam").put("mode", "all").put("at", "c7").put("dir", "look").put("dist", .3))
         acts.put(org.json.JSONObject().put("id", "m1").put("name", "macro").put("mode", "all").put("dir", "macro").put("repeat", "once").put("combos", org.json.JSONArray(listOf("rb")))
-            .put("steps", org.json.JSONArray(listOf(step("a", 60, 160), step("ls:right", 300, 400), step("a", 60, 160)))))
+            .put("steps", org.json.JSONArray(listOf(step("a", 60, 160), step("ls:right", 300, 400), step("a", 60, 160), step("r3", 60, 400)))))
+        act("c8", "r3", .45, .80) { put("dir", "path"); put("path", org.json.JSONArray("[[0,0,0],[0.05,-0.08,100],[0.1,0,200]]")) }
         ConfigStore.save(ctx, c)
         fun sh(s: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(ins.uiAutomation.executeShellCommand(s)).use { it.readBytes().toString(Charsets.UTF_8) }
         val pads = sh("ls /data/local/tmp/pads").split(Regex("\\s+")).filter { it.endsWith(".json") }.sorted(); put("tay cầm: $pads")
@@ -451,6 +458,7 @@ class ShotsTest {
                 ok("cò trái", downs(.80, .30).size == 1, "${downs(.80, .30).size} lần")
                 val look = l.filter { it.second == 2 && Math.abs(it.third.second - .60) < .05 && it.third.first > .71 }; ok("cần phải xoay camera", downs(.70, .60).isNotEmpty() && look.isNotEmpty(), "chạm ${downs(.70, .60).size}, kéo tới ${look.maxOfOrNull { it.third.first }}")
                 val j = pos.getJSONArray("joystick"); val joy = l.filter { it.second == 2 && Math.abs(it.third.second - j.getDouble(1)) < .05 && it.third.first > j.getDouble(0) + .02 }; ok("macro gạt cần trái", joy.isNotEmpty(), "kéo tới ${joy.maxOfOrNull { it.third.first }}")
+                val mid = l.filter { it.second == 2 && near(.50, .72, it.third) }; ok("vuốt theo đường vẽ", downs(.45, .80).size == 1 && mid.isNotEmpty() && ups(.55, .80).size == 1, "chạm ${downs(.45, .80).size}, qua đỉnh ${mid.size}, nhả đúng chỗ ${ups(.55, .80).size}")
                 ok("nhả hết ngón", l.lastOrNull()?.second == 1, "cuối cùng ${l.lastOrNull()?.second}")
                 put("  chuỗi: " + l.filter { it.second != 2 }.joinToString(" ") { "%.2f%s(%.2f,%.2f)".format((it.first - base) / 1000f, if (it.second == 0 || it.second == 5) "↓" else "↑", it.third.first, it.third.second) })
                 Thread.sleep((t0 + 17_500 - System.currentTimeMillis()).coerceAtLeast(500))

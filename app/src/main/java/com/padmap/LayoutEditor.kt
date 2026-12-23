@@ -648,7 +648,7 @@ class LayoutEditor(private val ctx: Context) {
     private val fixedKeys = setOf("joystick", "dash", "aim", "pen")
 
     private val dirs = listOf("tap" to "Chạm / giữ", "up" to "Vuốt lên ↑", "down" to "Vuốt xuống ↓",
-        "left" to "Vuốt trái ←", "right" to "Vuốt phải →", "to" to "Vuốt A → B",
+        "left" to "Vuốt trái ←", "right" to "Vuốt phải →", "to" to "Vuốt A → B", "path" to "Vẽ đường vuốt",
         "aim" to "Giữ + gạt cần phải để ngắm", "look" to "Xoay camera bằng cần phải")
     private fun dirName(d: String) = dirs.firstOrNull { it.first == d }?.second ?: d
 
@@ -904,6 +904,13 @@ class LayoutEditor(private val ctx: Context) {
                 c.drawColor(Color.argb(60, 0, 0, 0))
                 if (portrait) return
                 for (p in pts) p.linkTo?.let { k -> if (pos().has(k)) drawArrow(c, sx(p.key), sy(p.key), sx(k), sy(k)) }
+                // Đường vuốt vẽ tay
+                for (p in pts) for (a in p.acts) if (a.optString("dir") == "path") a.optJSONArray("path")?.let { q ->
+                    val n = q.length(); if (n < 2) return@let
+                    fun px(i: Int) = sx(p.key) + q.getJSONArray(i).getDouble(0).toFloat() * sw; fun py(i: Int) = sy(p.key) + q.getJSONArray(i).getDouble(1).toFloat() * sh
+                    for (i in 1 until n - 1) c.drawLine(px(i - 1), py(i - 1), px(i), py(i), arrow)
+                    drawArrow(c, px(n - 2), py(n - 2), px(n - 1), py(n - 1))
+                }
                 // Kiểu lần lượt: nối các chỗ theo thứ tự
                 for (p in pts) for (a in p.acts) if (a.optString("press") == "seq") a.optJSONArray("seq")?.let { q -> var from = p.key
                     for (i in 0 until q.length()) { val k = q.getString(i); if (pos().has(k)) { c.drawLine(sx(from), sy(from), sx(k), sy(k), range); from = k } } }
@@ -1635,6 +1642,10 @@ class LayoutEditor(private val ctx: Context) {
                     .apply { setPadding(0, Ui.dp(ctx, 6f), 0, 0) })
                 card.addView(slider("Bán kính ngắm", a.optDouble("dist", 0.14), true, 0.04, 0.35, 0.01, "%") { x ->
                     a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
+            } else if (dir == "path") {
+                val q = a.optJSONArray("path"); val end = q?.optJSONArray(q.length() - 1)?.optDouble(2, 0.0) ?: 0.0
+                card.addView(smallBtn(if (q == null) "Vẽ đường vuốt" else "Vẽ lại") { drawPath(a) })
+                if (q != null) card.addView(slider("Thời gian vuốt", a.optDouble("pathMs", end), true, 50.0, 2000.0, 10.0, "ms") { x -> a.put("pathMs", x.toLong()); propagate(a) { o -> o.put("pathMs", x.toLong()) } })
             } else if (dir != "tap" && !isDash) {
                 if (dir != "to") card.addView(slider("Độ dài vuốt", a.optDouble("dist", gDist), a.has("dist"),
                     0.03, 0.40, 0.01, "%") { x -> a.put("dist", x); propagate(a) { o -> o.put("dist", x) }; canvasView.invalidate() })
@@ -1675,7 +1686,7 @@ class LayoutEditor(private val ctx: Context) {
                     setOnClickListener {
                         val a = newAction(p.key, d, p.acts.first().optString("mode", tab ?: "all"))
                         ConfigStore.actions(cfg).put(a)
-                        refresh(); capture(a)
+                        refresh(); if (d == "path") drawPath(a) else capture(a)
                     }
                 }, Ui.lp(w = WRAP_CONTENT).apply { marginEnd = Ui.dp(ctx, 6f) })
                 bx.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) })
@@ -1815,6 +1826,41 @@ class LayoutEditor(private val ctx: Context) {
         for (k in listOf(a.optString("at"), a.optString("to"))) if (k.startsWith("c") && k !in used) {
             pos().remove(k); cfg.optJSONObject("names")?.remove(k)
         }
+    }
+
+    // ----- Vẽ đường vuốt bằng ngón tay -----
+
+    /** Phủ một lớp để vẽ: đường vẽ được nhớ cả hình lẫn nhịp nhanh chậm, tính từ chấm của nút. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun drawPath(a: JSONObject) {
+        hidePanel(); canvasView.invalidate()
+        val (sw, sh) = realSize(); val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Ui.ACCENT; style = Paint.Style.STROKE; strokeWidth = Ui.dp(ctx, 5f).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        val line = android.graphics.Path(); val got = ArrayList<FloatArray>(); var t0 = 0L
+        val layer = object : FrameLayout(ctx) {
+            init { setWillNotDraw(false); setBackgroundColor(Color.argb(110, 0, 0, 0)) }
+            override fun onDraw(c: Canvas) { super.onDraw(c); c.drawPath(line, pen) }
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { t0 = e.eventTime; got.clear(); line.reset(); line.moveTo(e.x, e.y); got.add(floatArrayOf(e.rawX, e.rawY, 0f)) }
+                    MotionEvent.ACTION_MOVE -> { line.lineTo(e.x, e.y); val t = (e.eventTime - t0).toFloat(); if (got.isNotEmpty() && t - got.last()[2] >= 14 && got.size < 90) got.add(floatArrayOf(e.rawX, e.rawY, t)) }
+                    MotionEvent.ACTION_UP -> {
+                        got.add(floatArrayOf(e.rawX, e.rawY, (e.eventTime - t0).toFloat().coerceAtLeast(30f)))
+                        val far = got.maxOf { hypot(it[0] - got[0][0], it[1] - got[0][1]) }
+                        if (far < Ui.dp(ctx, 24f)) { got.clear(); line.reset(); invalidate(); toast("Đường vẽ ngắn quá, vẽ lại dài hơn"); return true }
+                        fun r(v: Float) = Math.round(v * 10000) / 10000.0
+                        val q = JSONArray(got.map { JSONArray(listOf(r((it[0] - got[0][0]) / sw), r((it[1] - got[0][1]) / sh), it[2].toInt())) })
+                        a.put("path", q); a.remove("pathMs"); propagate(a) { o -> o.put("path", JSONArray(q.toString())); o.remove("pathMs") }
+                        hideModal(); selected = a.optString("at"); refresh()
+                        if (ConfigStore.combos(a).isEmpty()) capture(a)
+                    }
+                }
+                invalidate(); return true
+            }
+        }
+        layer.addView(Ui.text(ctx, "Vẽ đường vuốt bằng ngón tay, nhấc tay là xong", 17f, Color.WHITE, true).apply { setShadowLayer(6f, 0f, 1f, Color.BLACK) },
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = Ui.dp(ctx, 34f) })
+        layer.addView(Ui.button(ctx, "Hủy") { hideModal() }, FrameLayout.LayoutParams(WRAP_CONTENT, Ui.dp(ctx, 44f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = Ui.dp(ctx, 18f) })
+        modal.removeAllViews(); modal.addView(layer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); modal.visibility = View.VISIBLE
     }
 
     // ----- Gán tổ hợp bằng tay cầm -----

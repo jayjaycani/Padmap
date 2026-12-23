@@ -12,7 +12,9 @@ class ActionDef(val id: String, val at: FloatArray, val vec: FloatArray, val mod
                 val press: String = "", val rate: Float = 10f, val count: Int = 2, val gapMs: Long = 90,
                 /** Các chỗ chạm lần lượt (kiểu "seq"), gồm cả chỗ đầu. */
                 val spots: List<FloatArray> = emptyList(),
-                val steps: List<MacroStep> = emptyList(), val repeat: String = "once")
+                val steps: List<MacroStep> = emptyList(), val repeat: String = "once",
+                /** Vuốt theo đường vẽ tay (kind = "path"): các điểm [dx, dy, ms] so với chỗ bắt đầu, tính bằng pixel. */
+                val path: List<FloatArray> = emptyList())
 
 /** Một bước của macro: bấm [k] (nút, tổ hợp hoặc hướng cần như "rs:right"), giữ [hold] ms, bước sau bắt đầu sau [next] ms. */
 class MacroStep(val k: String, val hold: Long, val next: Long)
@@ -147,14 +149,20 @@ class Config(json: String) {
             val aim = dir == "aim"
             val def = ActionDef(a.optString("id", "a$i"), at, if (aim || dir == "look") floatArrayOf(0f, 0f) else vec,
                 a.optString("mode", "all"), a.optLong("timeMs", swipeTimeMs),
-                if (aim) "aim" else "", if (aim) a.optDouble("dist", 0.14).toFloat() * screenH else 0f,
+                if (aim) "aim" else if (dir == "path") "path" else "", if (aim) a.optDouble("dist", 0.14).toFloat() * screenH else 0f,
                 a.optString("switch", ""),
                 press = if (dir == "macro") "macro" else if (aim) "" else a.optString("press", ""),
                 rate = a.optDouble("rate", 10.0).toFloat(), count = a.optInt("count", 2).coerceIn(2, 5), gapMs = a.optLong("gap", 90),
                 spots = a.optJSONArray("seq")?.let { q -> listOf(at) + (0 until q.length()).mapNotNull { k -> try { point(q.getString(k)) } catch (_: Exception) { null } } } ?: emptyList(),
                 steps = a.optJSONArray("steps")?.let { q -> (0 until q.length()).map { k -> q.getJSONObject(k) }.take(64)
                     .map { o -> MacroStep(o.optString("k"), o.optLong("hold", 60).coerceIn(16, 10_000), o.optLong("next", 120).coerceIn(16, 10_000)) } } ?: emptyList(),
-                repeat = a.optString("repeat", "once"))
+                repeat = a.optString("repeat", "once"),
+                path = if (dir != "path") emptyList() else a.optJSONArray("path")?.let { q ->
+                    // Thời gian vuốt chỉnh được: kéo giãn hoặc nén nhịp đã vẽ
+                    val pts = (0 until q.length()).map { k -> q.getJSONArray(k) }; val end = pts.lastOrNull()?.optDouble(2, 0.0) ?: 0.0
+                    val k = if (end > 0) a.optDouble("pathMs", end) / end else 1.0
+                    pts.map { floatArrayOf(it.getDouble(0).toFloat() * screenW, it.getDouble(1).toFloat() * screenH, (it.getDouble(2) * k).toFloat()) }
+                } ?: emptyList())
             val combos = a.optJSONArray("combos") ?: continue
             for (c in 0 until combos.length()) {
                 val parts = combos.getString(c).split("+").map { it.trim() }.filter { it.isNotEmpty() }

@@ -32,7 +32,7 @@ object KeyChart {
     /** "Chuyền · Vuốt lên" thành "Chuyền ↑" cho gọn. */
     fun short(a: JSONObject): String {
         var n = a.optString("name", "?").substringBefore(" (")
-        for ((k, v) in listOf(" · Chạm / giữ" to "", " · Chạm" to "", " · Vuốt lên" to " ↑", " · Vuốt xuống" to " ↓", " · Vuốt trái" to " ←", " · Vuốt phải" to " →")) n = n.replace(k, v)
+        for ((k, v) in listOf(" · Chạm / giữ" to "", " · Chạm" to "", " · Vuốt lên" to " ↑", " · Vuốt xuống" to " ↓", " · Vuốt trái" to " ←", " · Vuốt phải" to " →", " · Vẽ đường vuốt" to "")) n = n.replace(k, v)
         return n.replace(" · ", " ").replace(Regex(" (?=[↑↓←→])"), "\u00A0") // mũi tên không rớt dòng một mình
     }
 
