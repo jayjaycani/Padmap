@@ -3,6 +3,8 @@
 set -x
 mkdir -p shots
 adb root; sleep 3; adb wait-for-device
+# Máy ảo vừa mở xong có lúc không báo dịch vụ ADB ra mạng trong máy, app dò không thấy: khởi động lại adbd thêm một lần khi mạng đã sẵn sàng
+sleep 5; adb unroot; sleep 4; adb wait-for-device; adb root; sleep 4; adb wait-for-device
 adb shell wm size 1080x2340
 adb shell wm density 420
 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
