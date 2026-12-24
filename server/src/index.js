@@ -3,7 +3,8 @@ import { DAY, Err, body, clip, count, ipOf, json, limit, netOf, now, rand, same,
 import { canMail, settings } from './settings.js'
 import { addMessage, all, account, claim, cleanMail, device, isFull, link, markPlaying, one, openThread, price, register, run, startTrial, state, threadOf, touch, unlink } from './core.js'
 import { buy, orderView, redeem, sepay } from './pay.js'
-import { admin, guard, view } from './admin.js'
+import { admin, view } from './admin.js'
+import { enter, guard, leave } from './owner.js'
 import { sendMail, mailHtml, p } from './mail.js'
 
 const jpg = b => b[0] === 0xFF && b[1] === 0xD8, png = b => b[0] === 0x89 && b[1] === 0x50, webp = b => b[0] === 0x52 && b[8] === 0x57
@@ -36,10 +37,12 @@ async function update(env, s, channel, build, id) {
 async function api(env, ctx, req, url) {
   const path = url.pathname.slice(5), later = q => ctx.waitUntil(q), get = req.method === 'GET', s = await settings(env)
   if (path.startsWith('ql/')) {
-    await guard(env, req)
-    const o = get ? Object.fromEntries(url.searchParams) : await body(req)
-    if (path.startsWith('ql/anh/')) return image(env, path.slice(7))
-    return json(await admin(env, s, path.slice(3), req.method, o, later))
+    const reply = r => json(r.body, 200, r.cookie ? { 'set-cookie': r.cookie } : {}), what = path.slice(3)
+    if (what === 'vao' && !get) return reply(await enter(env, s, req, await body(req), later))
+    const me = await guard(env, req, what), o = get ? Object.fromEntries(url.searchParams) : await body(req)
+    if (what === 'ra' && !get) return reply(await leave(env, me, o))
+    if (what.startsWith('anh/')) return image(env, what.slice(4))
+    return json(await admin(env, s, what, req.method, o, later, me, req))
   }
   if (path === 'may' && !get) return json(await register(env, await body(req), ipOf(req)))
   if (path === 'thong-tin') { // cho trang tải app
@@ -147,7 +150,7 @@ async function dev(env, url) {
   if (url.pathname === '/dev/ma') return json({ code: (await one(env, 'SELECT v FROM settings WHERE k=?', 'dev:' + q.email))?.v || null })
   if (url.pathname === '/dev/lui') { await run(env, 'UPDATE trials SET start=start-?', Number(q.ngay) * DAY); return json({ ok: true }) }
   if (url.pathname === '/dev/chuyen') { await run(env, 'UPDATE moves SET at=at-?', Number(q.ngay) * DAY); return json({ ok: true }) }
-  if (url.pathname === '/dev/xoa') { for (const t of ['settings', 'devices', 'nets', 'trials', 'accounts', 'moves', 'codes', 'orders', 'txs', 'gifts', 'gift_uses', 'threads', 'messages', 'images', 'builds', 'days', 'rate']) await run(env, 'DELETE FROM ' + t); await settings(env, true); return json({ ok: true }) }
+  if (url.pathname === '/dev/xoa') { for (const t of ['settings', 'devices', 'nets', 'trials', 'accounts', 'moves', 'codes', 'orders', 'txs', 'gifts', 'gift_uses', 'threads', 'messages', 'images', 'builds', 'days', 'rate', 'admin_sessions', 'admin_log']) await run(env, 'DELETE FROM ' + t); await settings(env, true); return json({ ok: true }) }
   if (url.pathname === '/dev/mang') { await run(env, 'DELETE FROM nets'); return json({ ok: true }) }
   return json({ error: 'dev' }, 404)
 }
@@ -175,7 +178,7 @@ export default {
     const t = now()
     await env.DB.batch([
       env.DB.prepare('DELETE FROM rate WHERE exp<?').bind(t), env.DB.prepare('DELETE FROM codes WHERE exp<?').bind(t),
-      env.DB.prepare('DELETE FROM nets WHERE at<?').bind(t - 60 * DAY), env.DB.prepare('DELETE FROM images WHERE at<?').bind(t - 90 * DAY),
+      env.DB.prepare('DELETE FROM nets WHERE at<?').bind(t - 60 * DAY), env.DB.prepare('DELETE FROM admin_sessions WHERE seen<?').bind(t - 60 * DAY), env.DB.prepare('DELETE FROM admin_log WHERE at<?').bind(t - 365 * DAY), env.DB.prepare('DELETE FROM images WHERE at<?').bind(t - 90 * DAY),
       env.DB.prepare("UPDATE orders SET status='cancelled' WHERE status='pending' AND told=0 AND created<?").bind(t - 30 * DAY)])
   },
 }

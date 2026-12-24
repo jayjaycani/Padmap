@@ -53,6 +53,8 @@ for (const b of pick) for (const k of ['main', 'test']) if (b[k]) {
 }
 // 5. Đưa lên
 run('npx', ['wrangler', 'd1', 'migrations', 'apply', 'padmap', '--remote', '-c', 'wrangler.deploy.json'], { cwd: srv })
+// Chủ app quên mã tự đặt: nhận lại Khóa 2, mọi máy đăng nhập lại (chạy quy trình này bằng tay và chọn "co")
+if (process.env.DAT_LAI_MA === 'co') run('npx', ['wrangler', 'd1', 'execute', 'padmap', '--remote', '-y', '-c', 'wrangler.deploy.json', '--command', "DELETE FROM settings WHERE k='owner_key'; DELETE FROM admin_sessions;"], { cwd: srv })
 run('npx', ['wrangler', 'deploy', '-c', 'wrangler.deploy.json', '--secrets-file', 'bi-mat.tmp.json'], { cwd: srv }); fs.rmSync(srv + 'bi-mat.tmp.json')
 // 6. Chờ địa chỉ mở được (lần đầu Cloudflare cần vài phút để cấp chứng chỉ)
 let up = false

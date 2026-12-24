@@ -13,7 +13,7 @@ export const readTicket = t => {
 }
 /** Hộp thư giả: nói chuyện SMTP như thật, giữ lại thư. */
 export function smtp() {
-  const mails = []
+  const mails = [], auth = []
   const srv = net.createServer(c => {
     let data = null, buf = ''
     c.write('220 thu gia\r\n'); c.on('error', () => {})
@@ -23,7 +23,7 @@ export function smtp() {
         if (data !== null) { const i = buf.indexOf('\r\n.\r\n'); if (i < 0) return; mails.push(parse(buf.slice(0, i))); buf = buf.slice(i + 5); data = null; c.write('250 da nhan\r\n'); continue }
         const i = buf.indexOf('\r\n'); if (i < 0) return
         const l = buf.slice(0, i); buf = buf.slice(i + 2)
-        if (/^EHLO/.test(l)) c.write('250-thu\r\n250 AUTH PLAIN\r\n'); else if (/^AUTH/.test(l)) c.write('235 ok\r\n'); else if (/^DATA/.test(l)) { data = ''; c.write('354 viet di\r\n') } else if (/^QUIT/.test(l)) c.end('221 chao\r\n'); else c.write('250 ok\r\n')
+        if (/^EHLO/.test(l)) c.write('250-thu\r\n250 AUTH PLAIN\r\n'); else if (/^AUTH/.test(l)) { auth.push(Buffer.from(l.split(' ')[2] || '', 'base64').toString().split('\0')[2]); c.write('235 ok\r\n') } else if (/^DATA/.test(l)) { data = ''; c.write('354 viet di\r\n') } else if (/^QUIT/.test(l)) c.end('221 chao\r\n'); else c.write('250 ok\r\n')
       }
     })
   })
@@ -32,19 +32,19 @@ export function smtp() {
     const g = k => un(new RegExp(`^${k}: (.*)$`, 'mi').exec(h)?.[1] || ''), bits = [...raw.matchAll(/Content-Type: (text\/\w+)[^]*?\r\n\r\n([A-Za-z0-9+/=\r\n]+)/g)].map(m => [m[1], Buffer.from(m[2], 'base64').toString()])
     return { to: g('To'), subject: g('Subject'), replyTo: g('Reply-To'), text: bits.find(b => b[0] === 'text/plain')?.[1], html: bits.find(b => b[0] === 'text/html')?.[1] }
   }
-  return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok({ mails, at: '127.0.0.1:' + srv.address().port, close: () => srv.close() })))
+  return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok({ mails, auth, at: '127.0.0.1:' + srv.address().port, close: () => srv.close() })))
 }
 export async function start(vars = {}) {
   const box = await smtp()
   const mf = new Miniflare({
     modules: true, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], modulesRoot: root + 'src', scriptPath: root + 'src/index.js', compatibilityDate: '2026-07-01', d1Databases: { DB: 'padmap-test' },
-    bindings: { DEV: '1', SMTP: box.at, SALT: 'muoi-thu', ADMIN_KEY: 'quan-ly-thu', TICKET_KEY: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64url'), ...vars },
+    bindings: { DEV: '1', SMTP: box.at, SALT: 'muoi-thu', ADMIN_KEY: 'quan-ly-thu', QL_THU: '1', TICKET_KEY: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64url'), ...vars },
   })
   const db = await mf.getD1Database('DB')
   for (const f of readdirSync(root + 'migrations').sort()) for (const q of readFileSync(root + 'migrations/' + f, 'utf8').replace(/^--.*$/gm, '').split(';')) if (q.trim()) await db.prepare(q).run()
-  const call = async (path, { method = 'POST', body, auth, ip = '1.1.1.1', raw } = {}) => {
-    const r = await mf.dispatchFetch('http://padmap.test' + path, { method, headers: { ...(auth ? { authorization: auth } : {}), 'cf-connecting-ip': ip }, body: method === 'GET' ? undefined : raw ?? JSON.stringify(body || {}) })
-    const type = r.headers.get('content-type') || ''
+  const call = async (path, { method = 'POST', body, auth, ip = '1.1.1.1', raw, jar, headers } = {}) => {
+    const r = await mf.dispatchFetch('http://padmap.test' + path, { method, headers: { ...(auth ? { authorization: auth } : {}), 'cf-connecting-ip': ip, ...(jar?.v ? { cookie: 'pm_ql=' + jar.v } : {}), ...headers }, body: method === 'GET' ? undefined : raw ?? JSON.stringify(body || {}) })
+    const type = r.headers.get('content-type') || ''; if (jar && r.headers.get('set-cookie')) { jar.set = r.headers.get('set-cookie'); jar.v = /pm_ql=(\w*)/.exec(jar.set)[1] }
     return { status: r.status, ...(type.includes('json') ? await r.json() : { bytes: Buffer.from(await r.arrayBuffer()), type }) }
   }
   const ql = (path, body, method = 'POST') => call('/api/ql/' + path, { method, body, auth: 'Bearer quan-ly-thu', ip: '9.9.9.9' })

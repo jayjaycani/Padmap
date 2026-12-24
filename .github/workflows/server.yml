@@ -4,6 +4,12 @@ name: Đưa máy chủ lên
 # Không đổi bản khách đang nhận: chủ app bấm Phát hành ở trang quản lý.
 on:
   workflow_dispatch:
+    inputs:
+      dat_lai_ma:
+        description: Quên mã quản lý. Chọn có thì trang quản lý nhận lại Khóa 2 và mọi máy phải đăng nhập lại
+        type: choice
+        options: [khong, co]
+        default: khong
   workflow_call:
   push:
     branches: [main]
@@ -47,6 +53,7 @@ jobs:
           PADMAP_KHOA: ${{ secrets.PADMAP_KHOA }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
+          DAT_LAI_MA: ${{ inputs.dat_lai_ma }}
         run: bash khoa/mo-khoa.sh && node tools/dua-len.mjs
       - name: Địa chỉ mới thì ghi lại và dựng app cho khớp
         if: steps.co.outputs.ok

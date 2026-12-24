@@ -1,4 +1,6 @@
 // Cài đặt chỉnh từ trang quản lý. Mặc định là CHƯA BÁN: app dùng miễn phí cho tới khi chủ app bật bán hàng.
+import { b64u, unb64u } from './util.js'
+
 export const DEFAULTS = {
   selling: false,            // bật bán hàng (khi tắt: ai cũng dùng đủ tính năng)
   trial_days: 3,
@@ -19,12 +21,24 @@ export const DEFAULTS = {
 }
 export const SECRET = new Set(['sepay_key', 'gmail_pass'])
 
+// Mật khẩu gửi mail và khóa ngân hàng nằm trong kho dữ liệu dưới dạng đã mã hóa: ai chép được kho cũng không đọc được.
+let box = null
+const boxKey = env => box ||= crypto.subtle.digest('SHA-256', new TextEncoder().encode(env.SALT + '|cai-dat')).then(k => crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['encrypt', 'decrypt']))
+async function seal(env, v) {
+  if (!v) return ''
+  const iv = crypto.getRandomValues(new Uint8Array(12)); return 'khoa:' + b64u(iv) + '.' + b64u(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await boxKey(env), new TextEncoder().encode(v)))
+}
+async function open(env, v) {
+  const m = /^khoa:([\w-]+)\.([\w-]+)$/.exec(v || ''); if (!m) return ''
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(m[1]) }, await boxKey(env), unb64u(m[2]))) } catch { return '' }
+}
+
 let cache = null, at = 0
 export async function settings(env, fresh = false) {
   if (!fresh && cache && Date.now() - at < 15000) return cache
   const { results } = await env.DB.prepare('SELECT k,v FROM settings').all()
   const s = { ...DEFAULTS }
-  for (const r of results) if (r.k in DEFAULTS) try { s[r.k] = JSON.parse(r.v) } catch {}
+  for (const r of results) if (r.k in DEFAULTS) try { s[r.k] = SECRET.has(r.k) ? await open(env, JSON.parse(r.v)) : JSON.parse(r.v) } catch {}
   cache = s; at = Date.now(); return s
 }
 export async function save(env, o) {
@@ -36,6 +50,7 @@ export async function save(env, o) {
     if (typeof d === 'number') { x = Math.round(Number(v)); if (!Number.isFinite(x) || x < 0 || x > 4e9) continue }
     else if (typeof d === 'boolean') x = !!v
     else x = String(v ?? '').trim().slice(0, 2000)
+    if (SECRET.has(k)) x = await seal(env, x)
     st.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=?2').bind(k, JSON.stringify(x)))
   }
   if (st.length) await env.DB.batch(st)

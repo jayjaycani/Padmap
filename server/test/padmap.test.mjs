@@ -127,9 +127,64 @@ test('phát hành: bản mới chỉ vào kênh thử, duyệt mới tới khác
   await s.ql('ban', { build: 180, name: '0.80', notes: 'Mới', main: { url: '/apk/PadMap-180.apk', size: 9, sha: 'a' }, test: { url: '/apk/PadMap-Test-180.apk', size: 9, sha: 'b' } })
   eq((await k.api('ping', { build: 175 })).update, undefined); eq((await me.api('ping', { build: 175 })).update.url, '/apk/PadMap-Test-180.apk')
   eq((await s.call('/tai', { method: 'GET' })).status, 200)
-  await s.ql('ban', { build: 150, name: '0.50', main: { url: '/cu', size: 1, sha: 'x' } }); await s.ql('ban/giu', { builds: [180] }); ok(!(await s.ql('ban', undefined, 'GET')).list.some(b => b.build === 150), 'bản cũ hết tệp thì bỏ khỏi danh sách')
+  await s.ql('ban', { build: 150, name: '0.50', main: { url: '/apk/cu.apk', size: 1, sha: 'x' } }); await s.ql('ban/giu', { builds: [180] }); ok(!(await s.ql('ban', undefined, 'GET')).list.some(b => b.build === 150), 'bản cũ hết tệp thì bỏ khỏi danh sách')
   await s.ql('ban/180/phat-hanh', {}); let r = await k.api('ping', { build: 175 }); eq(r.update.build, 180); eq(r.update.must, false); eq((await k.api('ping', { build: 180 })).update, undefined)
   await s.ql('cai-dat', { min_build: 178 }); eq((await k.api('ping', { build: 175 })).update.must, true); eq((await s.call('/api/thong-tin', { method: 'GET' })).build.name, '0.80')
-  await s.ql('ban', { build: 181, name: '0.81', main: { url: '/x', size: 1, sha: 'c' } }); await s.ql('ban/181/phat-hanh', { percent: 30 }); let n = 0
+  await s.ql('ban', { build: 181, name: '0.81', main: { url: '/apk/x.apk', size: 1, sha: 'c' } }); await s.ql('ban/181/phat-hanh', { percent: 30 }); let n = 0
   for (let i = 0; i < 40; i++) { const p = await new s.Phone('P' + i, '6.6.6.' + i, { build: 180 }).install(); if ((await p.api('ping', { build: 180 })).update) n++ } ok(n > 3 && n < 24, 'khoảng 30%: ' + n)
+})
+
+test('vào trang quản lý: mã quản lý + mã qua mail, cookie, trang lạ, khóa của quy trình dựng app, đăng xuất, đổi mã', async t => {
+  const s = await start({ QL_THU: '' }); t.after(s.stop); const PAGE = 'http://padmap.test', UA = { 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0 Mobile Safari/537.36', origin: PAGE }
+  const web = (jar, ip = '20.0.0.1') => (path, body, method = body ? 'POST' : 'GET', headers = {}) => s.call('/api/ql/' + path, { method, body, jar, ip, headers: { ...UA, ...headers } })
+  const vao = async (go, key) => { eq((await go('vao', { key })).need, 'code'); const code = (await s.call('/dev/ma?email=quan-ly', { method: 'GET' })).code; return go('vao', { key, code }) }
+  const A = {}, a = web(A), B = {}, b = web(B, '20.0.0.2')
+  eq((await a('tong-quan')).error, 'chua_vao'); eq((await a('vao', { key: 'doan-bua' })).error, 'sai_khoa')
+  // khóa trong tay quy trình dựng app chỉ ghi được bản mới, không xem được khách, không phát hành được
+  const ci = (path, body, method = body ? 'POST' : 'GET') => s.call('/api/ql/' + path, { method, body, auth: 'Bearer quan-ly-thu' })
+  for (const [p, x] of [['tong-quan'], ['khach'], ['tin'], ['cai-dat'], ['cai-dat', { selling: true }], ['bao-mat'], ['ban/1/phat-hanh', {}], ['khach/tang', { emails: 'a@b.vn' }]]) eq((await ci(p, x)).status, 401, p)
+  eq((await ci('ban', { build: 200, name: '1.0', main: { url: '/apk/PadMap-1.0.apk', size: 1, sha: 'a' } })).ok, true); eq((await ci('ban', { build: 201, name: '1.1', main: { url: 'https://noi-khac.com/x.apk', size: 1, sha: 'a' } })).status, 400)
+  // đúng mã vẫn phải có mã 6 số
+  let r = await a('vao', { key: 'quan-ly-thu' }); eq(r.need, 'code'); eq(r.to, 'pa•••@gmail.com'); eq(A.v, undefined); const m = s.box.mails.at(-1); ok(/^\d{6} là mã vào trang quản lý PadMap$/.test(m.subject))
+  eq((await a('vao', { key: 'quan-ly-thu', code: 'abc' })).error, 'ma_sai'); eq((await a('vao', { key: 'sai', code: m.subject.slice(0, 6) })).error, 'sai_khoa')
+  r = await a('vao', { key: 'quan-ly-thu', code: m.subject.slice(0, 6) }); eq(r.ok, true); ok(/HttpOnly/.test(A.set) && /SameSite=Strict/.test(A.set) && /Path=\/api\/ql/.test(A.set)); eq((await a('tong-quan')).status, 200)
+  ok(!JSON.stringify((await s.db.prepare('SELECT * FROM admin_sessions').all()).results).includes(A.v), 'kho dữ liệu không giữ chìa thật'); ok(await wait(() => s.box.mails.some(x => x.subject === '[PadMap] Có máy mới vào trang quản lý' && x.text.includes('Chrome, điện thoại Android'))))
+  // trang web khác mượn trình duyệt gửi lệnh
+  eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'https://trang-xau.com' })).status, 403); eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'null' })).status, 403); eq((await a('cai-dat')).trial_days, 3)
+  // máy thứ hai, xem danh sách, đuổi ra
+  eq((await vao(b, 'quan-ly-thu')).ok, true); r = await a('bao-mat'); eq(r.sessions.length, 2); eq(r.sessions.filter(x => x.me).length, 1); ok(r.log.some(x => x.what.startsWith('Đăng nhập'))); eq(r.two, true)
+  await a('ra', { others: true }); eq((await b('tong-quan')).status, 401); eq((await a('tong-quan')).status, 200)
+  // đổi mã: mã cũ hết tác dụng, kể cả mã trong tệp khóa
+  eq((await a('bao-mat/ma', { old: 'sai', key: 'mat-ma-moi-2027' })).error, 'sai_khoa'); eq((await a('bao-mat/ma', { old: 'quan-ly-thu', key: 'ngan' })).error, 'ngan'); eq((await a('bao-mat/ma', { old: 'quan-ly-thu', key: '123456789012' })).error, 'de_doan')
+  eq((await a('bao-mat/ma', { old: 'quan-ly-thu', key: 'mat-ma-moi-2027' })).ok, true); eq((await b('vao', { key: 'quan-ly-thu' })).error, 'sai_khoa'); eq((await vao(b, 'mat-ma-moi-2027')).ok, true); eq((await ci('ban')).status, 200, 'quy trình dựng app vẫn chạy')
+  // mật khẩu cất trong kho dữ liệu phải là bản đã mã hóa, gửi mail vẫn dùng được
+  await a('cai-dat', { gmail_pass: 'abcd efgh ijkl mnop', sepay_key: 'khoa-that' }); const kho = JSON.stringify((await s.db.prepare('SELECT * FROM settings').all()).results); ok(!kho.includes('abcd') && !kho.includes('khoa-that')); r = await a('cai-dat'); eq(r.gmail_pass, '••••')
+  await a('ra', {}); eq((await a('tong-quan')).status, 401); ok(/Max-Age=0/.test(A.set)); await vao(a, 'mat-ma-moi-2027'); eq(s.box.auth.at(-1), 'abcdefghijklmnop')
+  // đổi chỗ nhận tiền thì báo về mail
+  await a('cai-dat', { ...BANK }); ok(!s.box.mails.some(x => /Vừa đổi/.test(x.subject)), 'điền lần đầu thì không báo'); await a('cai-dat', { bank_no: '999', owner_email: 'khac@y.vn' }); ok(await wait(() => s.box.mails.some(x => /Vừa đổi số tài khoản, mail báo tin/.test(x.subject) && x.to === '<padmap.hotro@gmail.com>')))
+  // đoán mò thì bị chặn
+  const c = web({}, '66.6.6.6'); for (let i = 0; i < 15; i++) eq((await c('vao', { key: 'mò' + i })).status, 401); eq((await c('vao', { key: 'mat-ma-moi-2027' })).status, 429)
+})
+
+test('mail hỏng: chủ app không bị nhốt ngoài, nhưng còn máy đang đăng nhập thì không hạ mức an toàn', async t => {
+  const s = await start({ QL_THU: '', SMTP: '127.0.0.1:1' }); t.after(s.stop); const A = {}, B = {}, go = (jar, ip) => (path, body) => s.call('/api/ql/' + path, { method: body ? 'POST' : 'GET', body, jar, ip })
+  const r = await go(A, '1.1.1.1')('vao', { key: 'quan-ly-thu' }); eq(r.ok, true); eq((await go(A, '1.1.1.1')('tong-quan')).status, 200); eq((await go(B, '2.2.2.2')('vao', { key: 'quan-ly-thu' })).error, 'mail_loi'); ok((await go(A, '1.1.1.1')('bao-mat')).log.some(x => x.what.includes('không gửi được mã')))
+})
+
+test('tặng bạn bè bằng email, đổi email, xóa khách', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true })
+  let r = await s.ql('khach/tang', { emails: 'Ban1@gmail.com, ban2@gmail.com\nsai-mail ban1@gmail.com', plan: 'life', note: 'bạn cùng lớp', mail: true }); assert.deepEqual([r.done, r.had, r.bad], [['ban1@gmail.com', 'ban2@gmail.com'], [], ['sai-mail']])
+  ok(await wait(() => s.box.mails.filter(m => m.subject === 'Bạn được tặng PadMap').length === 2)); ok(s.box.mails.find(m => m.to === '<ban1@gmail.com>').text.includes('ban1@gmail.com'))
+  // bạn chưa từng cài app: cài, đăng nhập đúng email là chơi luôn
+  const a = await new s.Phone('Máy bạn', '1.1.1.1').install(); eq((await a.api('ping', {})).plan, 'new'); r = await a.login('ban1@gmail.com'); eq(r.plan, 'full'); eq(r.account.plan, 'life'); r = await a.start(); eq(r.seat, true); ok(r.ticket)
+  r = await s.ql('khach/tang', { emails: 'ban1@gmail.com', plan: 'days', days: 7 }); assert.deepEqual([r.done, r.had], [[], ['ban1@gmail.com']])
+  await s.ql('khach/tang', { emails: 'thu@y.vn', plan: 'days', days: 30 }); await s.ql('khach/tang', { emails: 'thu@y.vn', plan: 'days', days: 30 }); const b = await new s.Phone('B', '2.2.2.2').install(); r = await b.login('thu@y.vn'); ok(Math.abs(r.end - r.now - 60 * 86400) < 10, 'tặng thêm thì cộng dồn')
+  eq((await s.ql('khach/tang', { emails: ' ' })).status, 400); eq((await s.ql('khach/tang', { emails: Array.from({ length: 11 }, (_, i) => `x${i}@y.vn`).join(' ') })).status, 400)
+  const list = async loai => (await s.ql('khach?loai=' + loai, null, 'GET')).list.map(x => x.email).sort(); assert.deepEqual(await list('tang'), ['ban1@gmail.com', 'ban2@gmail.com', 'thu@y.vn']); assert.deepEqual(await list('mua'), [])
+  eq((await s.ql('tong-quan', null, 'GET')).sold, 0, 'tặng không tính là bán, không ăn vào suất giá mở bán')
+  // khách mất email cũ
+  const id = (await s.ql('khach?q=ban1', null, 'GET')).list[0].id; eq((await s.ql('khach/' + id, { do: 'email', email: 'thu@y.vn' })).status, 409); await s.ql('khach/' + id, { do: 'email', email: 'moi@y.vn' }); r = await a.api('ping', {}); eq(r.account.email, 'moi@y.vn'); eq(r.plan, 'full')
+  // xóa hẳn
+  await a.api('send', { text: 'chào' }); r = await s.ql('khach/' + id, { do: 'delete' }); eq(r.gone, true); eq((await s.ql('khach?q=moi', null, 'GET')).list.length, 0); r = await a.api('ping', {}); eq(r.account, undefined); eq((await s.ql('tin', null, 'GET')).list.length, 0)
+  ok((await s.ql('bao-mat', null, 'GET')).log.some(x => x.what === 'Tặng trọn đời cho ban1@gmail.com, ban2@gmail.com'))
 })

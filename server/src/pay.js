@@ -55,7 +55,7 @@ export async function sepay(env, s, req, b, later) {
   const amount = Math.round(Number(b.transferAmount) || 0), text = `${b.code || ''} ${b.content || ''} ${b.description || ''}`.toUpperCase()
   const ids = [...new Set([...text.matchAll(/PM[2-9A-HJKMNP-Z]{6}/g), ...text.replace(/[^A-Z0-9]/g, '').matchAll(/PM[2-9A-HJKMNP-Z]{6}/g)].map(m => m[0]))]
   let o = null
-  for (const id of ids) if ((o = await one(env, 'SELECT * FROM orders WHERE id=?', id))) break
+  for (const id of ids) if ((o = await one(env, 'SELECT * FROM orders WHERE id=? AND account_id IS NOT NULL', id))) break
   const ins = await run(env, 'INSERT OR IGNORE INTO txs(id,at,amount,content,bank,order_id,raw) VALUES(?,?,?,?,?,?,?)', String(b.id), now(), amount, String(b.content || '').slice(0, 300), String(b.gateway || ''), o?.id ?? null, JSON.stringify(b).slice(0, 2000))
   if (!ins.meta.changes) return { success: true } // SePay gửi lại lần nữa
   if (o && o.status !== 'paid') {

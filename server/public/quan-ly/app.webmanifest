@@ -1,0 +1,12 @@
+{
+  "name": "Quản lý PadMap", "short_name": "Quản lý PadMap", "lang": "vi", "id": "/quan-ly/", "start_url": "/quan-ly/", "scope": "/quan-ly/", "display": "standalone",
+  "background_color": "#121011", "theme_color": "#121011",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-tron-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tin nhắn", "url": "/quan-ly/#tin" }, { "name": "Đơn hàng", "url": "/quan-ly/#don" }, { "name": "Tặng bạn bè", "url": "/quan-ly/#tang" }
+  ]
+}

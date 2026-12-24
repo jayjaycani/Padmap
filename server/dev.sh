@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 if [ ! -f .dev.vars ]; then
   node -e '
   const {generateKeyPairSync:g}=require("crypto"),fs=require("fs"),k=g("ec",{namedCurve:"P-256"})
-  fs.writeFileSync(".dev.vars",`DEV=1\nSALT=muoi-thu\nADMIN_KEY=quan-ly-thu\nTICKET_KEY=${k.privateKey.export({type:"pkcs8",format:"der"}).toString("base64url")}\n`)
+  fs.writeFileSync(".dev.vars",`DEV=1\nSALT=muoi-thu\nADMIN_KEY=quan-ly-thu\nQL_THU=1\nTICKET_KEY=${k.privateKey.export({type:"pkcs8",format:"der"}).toString("base64url")}\n`)
   fs.writeFileSync("khoa-thu.txt",k.publicKey.export({type:"spki",format:"der"}).toString("base64"))'
 fi
 [ "$1" = khoa ] && exit 0
