@@ -90,7 +90,7 @@ object Coach {
         }
         val next = Ui.button(c, "Tiếp", true) {}.apply { minHeight = Ui.dp(c, 44f); setPadding(Ui.dp(c, 22f), 0, Ui.dp(c, 22f), 0) }
         btns.addView(link("Bỏ qua", Ui.MUTED) { finish(false) })
-        btns.addView(link("Tắt hết", Ui.MUTED) { finish(true) })
+        btns.addView(link("Bỏ qua tất cả", Ui.DANGER) { finish(true) })
         btns.addView(View(c), LinearLayout.LayoutParams(0, 1, 1f))
         btns.addView(count, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = Ui.dp(c, 10f) })
         btns.addView(next, LinearLayout.LayoutParams(-2, Ui.dp(c, 44f)))

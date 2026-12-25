@@ -854,6 +854,18 @@ class ShotsTest {
     private fun text(t: String): View? = roots().asReversed().firstNotNullOfOrNull { find(it, t) }
     private fun keys(tag: String) { ins.runOnMainSync { byTag(tag)?.let { it.requestFocus(); ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) } }; Thread.sleep(2200) }
 
+    /** Ghép mã: thông báo nhập mã tự thả xuống, chạm vào thân thông báo không rời màn đang mở. */
+    @Test fun n_pair() {
+        put2("== n_pair"); val i = Intent(ctx, PairService::class.java); shot("n0", SetupActivity::class.java) { ctx.startForegroundService(i); Thread.sleep(1200) }; cmd("input keyevent KEYCODE_HOME")
+        for (k in 1..3) {
+            check(until(6000) { PairService.instance != null }, "dịch vụ ghép nối chạy"); Thread.sleep(1500)
+            ins.runOnMainSync { PairService.instance!!.found("127.0.0.1", 40000 + k) }; Thread.sleep(1600); save("n${k}_drop")
+            val n = (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).activeNotifications.firstOrNull { it.id == PairService.CODE_ID }?.notification
+            check(n != null && n.contentIntent == null && n.actions[0].remoteInputs?.isNotEmpty() == true, "lần $k: có ô nhập mã, chạm vào không mở app"); Thread.sleep(6500)
+        }
+        ctx.startService(Intent(ctx, PairService::class.java).setAction(PairService.ACTION_STOP)); Thread.sleep(800)
+    }
+
     /** Thiếu quyền hiện trên app khác: mở đúng trang cài đặt, bật xong tự về và làm nốt. */
     @Test fun m_need() {
         put2("== m_need"); val top = { cmd("dumpsys activity activities").lines().firstOrNull { "topResumedActivity" in it || "mResumedActivity" in it } ?: "" }

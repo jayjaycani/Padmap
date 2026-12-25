@@ -1,1 +1,1 @@
-Thiếu quyền thì PadMap mở đúng chỗ để bật, bật xong tự quay lại làm tiếp.
+Ghép mã: thông báo tự thả xuống để nhập, chạm nhầm không còn bị văng ra. Trả lại nút "Bỏ qua tất cả" màu đỏ.

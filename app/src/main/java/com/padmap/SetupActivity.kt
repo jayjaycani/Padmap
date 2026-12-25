@@ -69,7 +69,7 @@ class SetupActivity : Activity() {
             "Mở Thông tin điện thoại", "c:s1") { open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number") }
         steps += Step(2, "Bật Gỡ lỗi không dây", "Trong Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" (Wireless debugging) rồi chọn Cho phép.",
             "Tới Gỡ lỗi không dây", "c:s2") { openWireless() }
-        val s3 = Step(3, "Ghép nối", "Bấm nút dưới, rồi trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã ghép nối\". Kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap và gõ 6 số đang hiện.",
+        val s3 = Step(3, "Ghép nối", "Bấm nút dưới, rồi trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã ghép nối\". Thông báo PadMap tự thả xuống, bấm \"Nhập mã\" và gõ 6 số đang hiện. Đừng rời màn đó.",
             "Bắt đầu ghép nối", "c:s3") { startPairing() }
         steps += s3
         codeField = Ui.field(this, "Hoặc gõ mã 6 số ở đây").apply { inputType = InputType.TYPE_CLASS_NUMBER; typeface = Ui.font(context, 400) }

@@ -42,18 +42,28 @@ class PairService : Service() {
     private fun begin() {
         channel(this)
         val n = build("Đang chờ mã ghép nối…",
-            "Trong Gỡ lỗi không dây, bấm \"Ghép nối thiết bị bằng mã ghép nối\".", false)
+            "Trong Gỡ lỗi không dây, bấm \"Ghép nối thiết bị bằng mã ghép nối\".", false, waiting = true)
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTI_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         else startForeground(NOTI_ID, n)
         status = "Đang chờ mã ghép nối…"
+        instance = this; pairPort = -1; nm.cancel(CODE_ID)
         mdns?.stop()
         mdns = AdbMdns(this, AdbMdns.SERVICE_TYPE_TLS_PAIRING) { host, port ->
-            if (host != null && port > 0) {
-                pairHost = host.hostAddress ?: "127.0.0.1"; pairPort = port
-                main.post { show("Đã thấy mã ghép nối", "Kéo xuống, bấm \"Nhập mã\" và gõ 6 số đang hiện.", true) }
-            }
+            if (host != null && port > 0) main.post { found(host.hostAddress ?: "127.0.0.1", port) }
         }.also { it.start() }
         main.postDelayed({ if (pairPort <= 0) stopAll() }, 10 * 60_000L)
+    }
+
+    /**
+     * Hộp mã vừa hiện: gửi một thông báo MỚI (mã số riêng, kênh kêu) để máy tự thả xuống kèm ô nhập.
+     * Sửa thông báo đang chờ thì máy coi là tin cũ, có lúc không thả xuống nữa.
+     */
+    internal fun found(host: String, port: Int) {
+        pairHost = host
+        if (port == pairPort) return // báo lại đúng hộp đang mở: đừng động vào, người dùng có thể đang gõ dở
+        pairPort = port
+        nm.cancel(CODE_ID)
+        show("Nhập mã ghép nối", "Bấm \"Nhập mã\" rồi gõ 6 số đang hiện.", true)
     }
 
     private fun pairWith(code: String) {
@@ -80,31 +90,33 @@ class PairService : Service() {
 
     private fun stopSelfKeepNote() {
         mdns?.stop(); mdns = null; pairPort = -1
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH) else @Suppress("DEPRECATION") stopForeground(false)
+        @Suppress("DEPRECATION") stopForeground(true) // kết quả nằm ở thông báo CODE_ID, còn lại
         stopSelf()
     }
 
     private fun stopAll() {
-        mdns?.stop(); mdns = null; pairPort = -1
+        mdns?.stop(); mdns = null; pairPort = -1; nm.cancel(CODE_ID)
         @Suppress("DEPRECATION") stopForeground(true)
         stopSelf()
     }
 
-    override fun onDestroy() { mdns?.stop(); super.onDestroy() }
+    override fun onDestroy() { mdns?.stop(); if (instance === this) instance = null; super.onDestroy() }
 
     private fun show(title: String, text: String, askCode: Boolean) {
         status = title
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTI_ID, build(title, text, askCode))
+        nm.notify(CODE_ID, build(title, text, askCode))
     }
 
-    private fun build(title: String, text: String, askCode: Boolean): Notification {
-        val b = Notification.Builder(this, CHANNEL)
+    private val nm get() = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+    private fun build(title: String, text: String, askCode: Boolean, waiting: Boolean = false): Notification {
+        val b = Notification.Builder(this, if (waiting) WAIT else CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setOngoing(askCode).setOnlyAlertOnce(false)
-            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE))
+        // Đang ghép thì chạm vào thông báo KHÔNG được mở app: rời màn Cài đặt là hộp mã đóng, hỏng luôn lần ghép
+        if (!askCode && !waiting) b.setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true)
         if (askCode) {
             val ri = RemoteInput.Builder(KEY_CODE).setLabel("Mã 6 số").build()
             val pi = PendingIntent.getService(this, 1, Intent(this, PairService::class.java).setAction(ACTION_REPLY),
@@ -122,6 +134,9 @@ class PairService : Service() {
         const val KEY_CODE = "code"
         const val CHANNEL = "pair"
         const val NOTI_ID = 7
+        const val CODE_ID = 57
+        private const val WAIT = "pairwait"
+        @Volatile internal var instance: PairService? = null
         @Volatile var pairHost = "127.0.0.1"
         @Volatile var pairPort = -1
         @Volatile var status = ""
@@ -129,6 +144,7 @@ class PairService : Service() {
         fun channel(c: Context) {
             val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ghép nối", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(WAIT, "Đang chờ mã ghép nối", NotificationManager.IMPORTANCE_LOW))
         }
 
         /** Ghép nối bằng mã gõ trong app (khi chia đôi màn hình hoặc thông báo không hiện). */

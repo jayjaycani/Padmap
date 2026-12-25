@@ -65,6 +65,7 @@ run k_seat x 400
 run k_wide x 400
 natural
 run m_need x 200
+run n_pair x 200
 natural
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 if want h_engine; then
