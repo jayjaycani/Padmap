@@ -608,10 +608,9 @@ class MainActivity : Activity() {
     private fun run0() {
         val prepared = ConfigStore.prepared(this, ConfigStore.loadText(this))
         // Con trỏ ảo cần quyền hiển thị trên ứng dụng khác
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            refresh("Bật \"Hiển thị trên ứng dụng khác\" cho PadMap rồi bấm Bắt đầu lại (để thấy con trỏ).")
-            if (!prefs.getBoolean("askedOverlay", false)) { prefs.edit().putBoolean("askedOverlay", true).apply(); return }
+        if (!Settings.canDrawOverlays(this) && !prefs.getBoolean("askedOverlay", false)) {
+            val on = { prefs.edit().putBoolean("askedOverlay", true).apply(); run0() } // hỏi một lần; bỏ qua thì tay cầm vẫn chạy, chỉ thiếu nút nổi
+            Need.overlay(this, on, on); return
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
@@ -721,12 +720,12 @@ class MainActivity : Activity() {
     private fun toggleAi() {
         val s = svc ?: run { aiAfter = true; activate(thenStart = false); return }
         if (aiOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; ui.post { aiOn = false; aiCard.show("Đá AI", r, false) } }; return }
-        Risky.confirmAutoplay(this) {
+        Need.overlay(this) { Risky.confirmAutoplay(this) {
             AutoStart.start(this, manual = false, launch = true) { ok, r ->
                 aiOn = ok; aiCard.show("Đá AI", if (ok) r else aiSub(), ok)
                 if (!ok) Toast.makeText(this, r, Toast.LENGTH_LONG).show()
             }
-        }
+        } }
     }
 
     /** Tình trạng từ máy chủ vừa đổi: sân khấu, chấm báo, bản mới, thông báo chung. */

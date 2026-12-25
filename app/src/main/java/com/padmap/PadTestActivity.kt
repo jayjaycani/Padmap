@@ -104,7 +104,7 @@ class PadTestActivity : Activity(), NeedsPad {
     private lateinit var fixRow: LinearLayout
 
     private fun setFixing(on: Boolean) {
-        if (on && Bridge.svc == null) { toast("Kích hoạt PadMap ở Trang chủ trước"); return }
+        if (on && Bridge.svc == null) { Need.active(this) { setFixing(true) }; return }
         if (on && pads().isEmpty()) { toast("Kết nối tay cầm trước"); return }
         fixing = on
         if (on) { hint.text = "Chạm nút cần sửa trên hình"; hint.setTextColor(Ui.ACCENT_TEXT); (window.decorView.findViewWithTag<View>("c:keys")?.parent?.parent as? android.widget.ScrollView)?.smoothScrollTo(0, 0) }

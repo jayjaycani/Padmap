@@ -854,6 +854,20 @@ class ShotsTest {
     private fun text(t: String): View? = roots().asReversed().firstNotNullOfOrNull { find(it, t) }
     private fun keys(tag: String) { ins.runOnMainSync { byTag(tag)?.let { it.requestFocus(); ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) } }; Thread.sleep(2200) }
 
+    /** Thiếu quyền hiện trên app khác: mở đúng trang cài đặt, bật xong tự về và làm nốt. */
+    @Test fun m_need() {
+        put2("== m_need"); val top = { cmd("dumpsys activity activities").lines().firstOrNull { "topResumedActivity" in it || "mResumedActivity" in it } ?: "" }
+        Bridge.svc = Fake(); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW deny"); Thread.sleep(800)
+        shot("m1_need", GameActivity::class.java) {
+            tap("Đặt nút", 900); check(shown("Mở cài đặt"), "thiếu quyền: hiện hướng dẫn có nút mở cài đặt"); save("m1_ask")
+            tap("Mở cài đặt", 2500); check("settings" in top(), "mở đúng trang cài đặt: ${top().takeLast(90)}")
+            cmd("input keyevent KEYCODE_BACK"); check(until(6000) { shown("Vẫn chưa bật được") }, "quay về chưa bật: chỉ cách gỡ khóa mờ"); Thread.sleep(500); save("m2_stuck")
+            tap("Mở cài đặt", 2500); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
+            check(until(9000) { ctx.packageName in top() }, "vừa bật là tự quay về PadMap"); check(until(6000) { OverlayService.instance != null }, "tự làm nốt việc đang dở")
+        }
+        cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"); ctx.stopService(Intent(ctx, OverlayService::class.java)); Bridge.svc = null
+    }
+
     /** Điện thoại nằm ngang (gắn trên tay cầm): giá, ô đăng nhập, mã QR, khung nhắn tin vẫn hiện trọn. */
     @Test fun k_wide() {
         put2("== k_wide"); fresh(selling = true); Bridge.svc = Fake(); Cloud.ping(ctx); Cloud.start(ctx); land(); if (!wide()) forceWide(); check(wide(), "máy nằm ngang")

@@ -1,1 +1,1 @@
-Nhắn cho PadMap ngay trong app, gửi được ảnh. Cập nhật một chạm. Mang bộ phím từ bản cũ sang tự động.
+Thiếu quyền thì PadMap mở đúng chỗ để bật, bật xong tự quay lại làm tiếp.

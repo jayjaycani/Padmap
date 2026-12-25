@@ -310,14 +310,13 @@ class GameActivity : Activity() {
 
     private fun startCapture() = startInGame(OverlayService.ACTION_CAPTURE)
     private fun startQuick() {
-        if (pkg == null) { toast("Bấm Chọn game trước, để PadMap mở đúng game"); return }
+        if (pkg == null) { toast("Chọn game trước, để PadMap mở đúng game"); pickGame(); return }
         startInGame(OverlayService.ACTION_QUICK)
     }
 
     /** Hiện nút nổi của [action] rồi mở game, người chơi vào đúng màn thì bấm. */
-    private fun startInGame(action: String) {
-        if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở Trang chủ trước", Toast.LENGTH_LONG).show(); return }
-        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
+    private fun startInGame(action: String) = Need.active(this) { Need.overlay(this) { inGame(action) } }
+    private fun inGame(action: String) {
         val g = ConfigStore.activeGame(this); val p = GameApps.pkgOf(this, g.id)
         Risky.gate(this, g.id, p, g.name) {
             startForegroundService(Intent(this, OverlayService::class.java).setAction(action))
@@ -332,7 +331,7 @@ class GameActivity : Activity() {
     }
 
     private fun toggleAuto(manual: Boolean = false) {
-        val s = Bridge.svc ?: run { toast("Kích hoạt PadMap ở Trang chủ trước"); return }
+        val s = Bridge.svc ?: run { Need.active(this) { toggleAuto(manual) }; return }
         if (aiOn) { thread { val r = try { s.auto("stop") } catch (e: Throwable) { "Lỗi: $e" }; runOnUiThread { aiOn = false; aiStatus = r; showAi() } }; return }
         val go = {
             AutoStart.start(this, manual, launch = true) { ok, r ->
@@ -340,7 +339,7 @@ class GameActivity : Activity() {
                 if (!ok) toast(r)
             }
         }
-        if (efb) Risky.confirmAutoplay(this) { go() } else go()
+        Need.overlay(this) { if (efb) Risky.confirmAutoplay(this) { go() } else go() }
     }
 
     override fun onResume() {
@@ -363,12 +362,7 @@ class GameActivity : Activity() {
         startActivity(Intent(this, BindingsActivity::class.java))
     }
 
-    private fun openLayoutEditor() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            Toast.makeText(this, "Bật \"Hiển thị trên ứng dụng khác\" cho PadMap rồi bấm lại", Toast.LENGTH_LONG).show()
-            return
-        }
+    private fun openLayoutEditor() = Need.overlay(this) {
         startForegroundService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_EDIT))
         Toast.makeText(this, "Mở game, rồi bấm nút tay cầm nổi trên màn hình", Toast.LENGTH_LONG).show()
     }

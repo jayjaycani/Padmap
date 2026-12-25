@@ -87,9 +87,8 @@ class AutoRulesActivity : Activity() {
             }.show()
     }
 
-    private fun add() {
-        if (!Settings.canDrawOverlays(this)) { Toast.makeText(this, "Cần quyền hiển thị trên ứng dụng khác", Toast.LENGTH_LONG).show(); return }
-        if (Bridge.svc == null) { Toast.makeText(this, "Kích hoạt PadMap ở màn chính trước", Toast.LENGTH_LONG).show(); return }
+    private fun add() = Need.active(this) { Need.overlay(this) { add0() } }
+    private fun add0() {
         AutoRules.load(this) // đảm bảo đã có bộ có sẵn trước khi thêm
         val keys = actNames.keys.toList()
         Dlg(this).setTitle("Khi thấy nó thì làm gì?")

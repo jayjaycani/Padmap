@@ -64,6 +64,8 @@ run k_buy x 500
 run k_seat x 400
 run k_wide x 400
 natural
+run m_need x 200
+natural
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
 if want h_engine; then
 natural; adb push .github/pads /data/local/tmp/ ; adb shell "chmod 777 /data/local/tmp/pads; chmod 666 /data/local/tmp/pads/*"

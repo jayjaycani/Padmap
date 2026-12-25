@@ -50,6 +50,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **build-77 (25/12)** (người dùng: báo "Cần quyền hiển thị trên ứng dụng khác" mà không cho đường mở) Thiếu quyền hoặc chưa kích hoạt thì mở đúng trang để bật, bật xong tự quay về làm nốt việc đang dở; công tắc bị Android khóa mờ thì chỉ cách gỡ. Code: `Need.kt`, bài thử `m_need`. Quy tắc chung: đừng bao giờ chỉ báo thiếu mà không có nút mở.
 - **build-76 (24/12) DÙNG THỬ, TÀI KHOẢN, MUA, NHẮN TIN, APP TEST RIÊNG** (người dùng 24/12 00:03: "làm đi và đừng dừng lại… những cái gì cần tôi phải động tay động chân thì mai tôi sẽ làm", 5 lượt chuyển máy mỗi 30 ngày, không chơi hai máy cùng lúc). Mới ra **PadMap Test**, khách vẫn ở build-75. Cách hoạt động: doc `claude/padmap-tai-khoan-va-ban-thu.md`. Việc chủ app phải tự làm: doc `claude/padmap-viec-can-tay-ban.md`.
   · TỪ BẢN NÀY: đẩy lên `main` chỉ ra PadMap Test (link cố định https://github.com/jayjaycani/Padmap/releases/download/test/PadMap-Test.apk ). Khách nhận bản mới khi chủ app bấm Phát hành ở trang quản lý. Ghi có gì mới vào `BAN_MOI.txt` trước khi đẩy.
   · Hai app từ một bộ mã: PadMap (`vn.padmap.app`, khóa ký mới, chỉ dựng được khi có secret `PADMAP_KHOA`) và PadMap Test (`vn.padmap.test`, biểu tượng nền xanh đêm). Cả hai đã rút gọn mã (R8). App cũ `com.padmap` thôi cập nhật; mở app mới lần đầu thì tự mời chép bộ phím cũ sang.
