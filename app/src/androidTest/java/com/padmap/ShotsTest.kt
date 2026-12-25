@@ -860,9 +860,9 @@ class ShotsTest {
         Bridge.svc = Fake(); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW deny"); Thread.sleep(800)
         shot("m1_need", GameActivity::class.java) {
             tap("Đặt nút", 900); check(shown("Mở cài đặt"), "thiếu quyền: hiện hướng dẫn có nút mở cài đặt"); save("m1_ask")
-            tap("Mở cài đặt", 2500); check("settings" in top(), "mở đúng trang cài đặt: ${top().takeLast(90)}")
+            tapExact("Mở cài đặt", 2500); check("settings" in top(), "mở đúng trang cài đặt: ${top().takeLast(90)}")
             cmd("input keyevent KEYCODE_BACK"); check(until(6000) { shown("Vẫn chưa bật được") }, "quay về chưa bật: chỉ cách gỡ khóa mờ"); Thread.sleep(500); save("m2_stuck")
-            tap("Mở cài đặt", 2500); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
+            tapExact("Mở cài đặt", 2500); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
             check(until(9000) { ctx.packageName in top() }, "vừa bật là tự quay về PadMap"); check(until(6000) { OverlayService.instance != null }, "tự làm nốt việc đang dở")
         }
         cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"); ctx.stopService(Intent(ctx, OverlayService::class.java)); Bridge.svc = null
