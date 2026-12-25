@@ -33,11 +33,11 @@ object Need {
         val left = away(a, { Settings.canDrawOverlays(a) }, { stuck(a, skip, go) }, go)
         try { a.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${a.packageName}"))) }
         catch (_: Throwable) { try { a.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) } catch (_: Throwable) { details(a) } }
-        // Vừa gạt bật là đưa về PadMap luôn, khỏi bấm quay lại
+        // Vừa gạt bật là đóng trang cài đặt, về PadMap luôn (CLEAR_TOP: bấm quay lại không rơi về trang cài đặt nữa)
         var n = 0
         fun look() {
             if (!left() || a.isDestroyed || n++ > 400) return
-            if (Settings.canDrawOverlays(a)) try { a.startActivity(Intent(a, a.javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Throwable) {}
+            if (Settings.canDrawOverlays(a)) try { a.startActivity(Intent(a, a.javaClass).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Throwable) {}
             else ui.postDelayed({ look() }, 500)
         }
         ui.postDelayed({ look() }, 1000)

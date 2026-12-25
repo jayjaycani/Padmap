@@ -864,6 +864,7 @@ class ShotsTest {
             cmd("input keyevent KEYCODE_BACK"); check(until(6000) { shown("Vẫn chưa bật được") }, "quay về chưa bật: chỉ cách gỡ khóa mờ"); Thread.sleep(500); save("m2_stuck")
             tapExact("Mở cài đặt", 2500); cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
             check(until(9000) { ctx.packageName in top() }, "vừa bật là tự quay về PadMap"); check(until(6000) { OverlayService.instance != null }, "tự làm nốt việc đang dở")
+            Thread.sleep(2500); check(ctx.packageName in top(), "vẫn đứng ở PadMap"); check("settings" !in cmd("dumpsys activity activities").lines().filter { "ActivityRecord" in it && "Hist" in it }.joinToString(), "không còn trang cài đặt nằm dưới")
         }
         cmd("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"); ctx.stopService(Intent(ctx, OverlayService::class.java)); Bridge.svc = null
     }
