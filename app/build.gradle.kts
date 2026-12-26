@@ -57,10 +57,12 @@ android {
     productFlavors {
         create("khach") {
             dimension = "kenh"
-            applicationId = "vn.padmap.app"
+            // PADMAP_ID_KHACH=com.padmap: bản chính thức khi chưa mở bán, cài đè lên app khách đang có nên dùng khóa cũ
+            val cu = System.getenv("PADMAP_ID_KHACH")
+            applicationId = cu ?: "vn.padmap.app"
             manifestPlaceholders["ten"] = "PadMap"
             buildConfigField("String", "KENH", "\"main\"")
-            signingConfig = signingConfigs.findByName("khach")
+            signingConfig = if (cu != null) signingConfigs.getByName("debug") else signingConfigs.findByName("khach")
         }
         create("thu") {
             dimension = "kenh"

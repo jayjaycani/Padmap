@@ -13,11 +13,11 @@ import kotlin.concurrent.thread
 
 /**
  * Bản mới. Khách nhận bản chủ app đã duyệt, PadMap Test nhận mọi bản vừa dựng (máy chủ quyết định theo kênh).
- * Bản dựng không có máy chủ thì PadMap Test tự xem bản mới nhất ở GitHub.
+ * Bản dựng không có máy chủ thì tự xem ở GitHub: PadMap Test xem bản thử, PadMap xem bản chính thức mới nhất.
  */
 object Updater {
     class New(val build: Int, val name: String, val notes: String, val url: String, val sha: String, val size: Long, val must: Boolean)
-    private const val TEST = "https://api.github.com/repos/jayjaycani/Padmap/releases/tags/test"
+    private val SOURCE = "https://api.github.com/repos/jayjaycani/Padmap/releases/" + if (BuildConfig.KENH == "test") "tags/test" else "latest"
 
     /** Bản mới đã biết, null nếu đang là bản mới nhất. */
     fun known(c: Context): New? {
@@ -29,16 +29,16 @@ object Updater {
     /** Không có máy chủ: hỏi GitHub, tối đa 2 giờ một lần. Có máy chủ thì tin bản mới đi kèm mỗi lần hỏi tình trạng. */
     fun check(a: Activity, onNew: () -> Unit) {
         val p = a.getSharedPreferences("padmap", Activity.MODE_PRIVATE); val now = System.currentTimeMillis()
-        if (Cloud.on || BuildConfig.KENH != "test" || now - p.getLong("updAt", 0) < 2 * 3600_000L) return
+        if (Cloud.on || now - p.getLong("updAt", 0) < 2 * 3600_000L) return
         thread {
             try {
-                val c = URL(TEST).openConnection() as HttpURLConnection
+                val c = URL(SOURCE).openConnection() as HttpURLConnection
                 c.connectTimeout = 8000; c.readTimeout = 8000; c.setRequestProperty("Accept", "application/vnd.github+json")
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val f = j.getJSONArray("assets").let { l -> (0 until l.length()).map { l.getJSONObject(it) } }.first { it.getString("name").endsWith(".apk") }
-                // Tên bản phát hành: "PadMap Test 0.80 (180)"
-                val m = Regex("(0\\.\\d+) \\((\\d+)\\)").find(j.optString("name")) ?: return@thread
-                p.edit().putLong("updAt", now).putString("updJson", JSONObject().put("build", m.groupValues[2].toInt()).put("name", m.groupValues[1]).put("notes", j.optString("body").take(400))
+                // Bản thử đặt tên "PadMap Test 0.80 (180)"; bản chính thức gắn nhãn "build-80"
+                val so = (Regex("0\\.(\\d+) \\(\\d+\\)").find(j.optString("name")) ?: Regex("build-(\\d+)").find(j.optString("tag_name")) ?: return@thread).groupValues[1].toInt()
+                p.edit().putLong("updAt", now).putString("updJson", JSONObject().put("build", so + 100).put("name", "0.$so").put("notes", j.optString("body").take(400))
                     .put("url", f.getString("browser_download_url")).put("size", f.optLong("size")).put("sha", f.optString("digest").removePrefix("sha256:")).toString()).apply()
                 a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) onNew() }
             } catch (_: Throwable) {}

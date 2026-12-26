@@ -102,7 +102,7 @@ class MapperService() : IMapperService.Stub() {
      */
     private fun install(path: String): String {
         val pkg = path.substringAfter("/Android/data/", "").substringBefore('/')
-        if (!pkg.startsWith("vn.padmap.") || !Regex("^/[\\w./-]+\\.apk$").matches(path)) return "Lỗi: sai đường dẫn"
+        if (!(pkg.startsWith("vn.padmap.") || pkg == "com.padmap") || !Regex("^/[\\w./-]+\\.apk$").matches(path)) return "Lỗi: sai đường dẫn"
         val t = "/data/local/tmp/padmap_moi.apk"; val open = "am start -n $pkg/com.padmap.MainActivity >/dev/null 2>&1"
         return sh("cp $path $t && pm install -r $t || exit 1; rm -f $t; " + (Server.token?.let { "A=$(pm path $pkg | head -n 1 | cut -d: -f2); " + relaunch("\$A", "\${A%/*}/lib/" + Server.libDir.trimEnd('/').substringAfterLast('/')) } ?: "sleep 1; ") + open)
     }
