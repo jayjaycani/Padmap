@@ -1,0 +1,1 @@
+:app:compileThuReleaseKotlin :app:compileKhachDebugKotlin :app:compileKhachDebugAndroidTestKotlin

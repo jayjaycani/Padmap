@@ -98,6 +98,8 @@ class GuideActivity : Activity() {
             "• Trong trận dùng chế độ máy tự đá có sẵn của game.\n" +
             "• Nút AI nổi: bấm để Tạm dừng, Tiếp tục, Dừng hẳn. Số trên nút là số trận.\n" +
             "• Rời game hoặc tắt màn thì tự tạm dừng, vào lại game thì chạy tiếp.\n" +
+            "• Game xoay mãi quá 20 giây: PadMap tự tắt Wi-Fi rồi bật lại. Không thích thì tắt ở Tùy chọn Đá AI.\n" +
+            "• Sự kiện phải chọn đội: PadMap chọn bừa một đội. Sự kiện không đá tiếp được thì bỏ qua, sang sự kiện sau.\n" +
             "• Máy có nhiều tài khoản: trang trò chơi › Tùy chọn Đá AI › Bật thủ công.\n" +
             "• Các bước tự bấm: bật, tắt từng bước, giới hạn số trận, tự thêm bước bằng cách khoanh hình trên màn game."),
         Part(R.drawable.ic_share, "Chia sẻ và đổi máy", "Gửi bộ phím cho bạn bè, sao lưu tất cả",

@@ -18,7 +18,35 @@ import java.util.concurrent.TimeUnit
 object OcrWatch {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    private class Target(val id: String, val test: (String, Rect, Int, Int, Bitmap) -> Boolean)
+    /** find: nhìn cả màn rồi trả về chỗ cần bấm; test: tìm một dòng chữ rồi bấm vào chính nó. */
+    private class Target(val id: String, val find: (List<Pair<String, Rect>>, Bitmap) -> Pair<Float, Float>?)
+    private fun Target(id: String, test: (String, Rect, Int, Int, Bitmap) -> Boolean) = Target(id) { lines: List<Pair<String, Rect>>, b: Bitmap ->
+        lines.firstOrNull { (t, r) -> test(t, r, b.width, b.height, b) }?.second?.let { it.exactCenterX() to it.exactCenterY() }
+    }
+
+    /** Chữ trắng sáng (đang mở) hay xám tối (bị khóa / đã xong). */
+    private fun bright(b: Bitmap, r: Rect): Boolean {
+        var n = 0; var all = 0
+        for (y in maxOf(0, r.top) until minOf(b.height, r.bottom) step 2) for (x in maxOf(0, r.left) until minOf(b.width, r.right) step 2) {
+            val c = b.getPixel(x, y); all++; if (minOf(c shr 16 and 255, c shr 8 and 255, c and 255) > 190) n++
+        }
+        return n > all / 50
+    }
+
+    /** Màn "Select … Team": nút Next còn xám thì phải chọn một đội trước. Chọn bừa một thẻ, bấm vào tên đội. */
+    private fun team(lines: List<Pair<String, Rect>>, b: Bitmap): Pair<Float, Float>? {
+        val w = b.width; val h = b.height
+        val title = lines.firstOrNull { (t, r) -> norm(t).let { it.startsWith("select") && it.contains("team") } && r.centerY() < h * 0.35 && bright(b, r) } ?: return null
+        val next = lines.firstOrNull { (t, r) -> norm(t) == "next" && r.centerX() > w * 0.55 && r.centerY() > h * 0.75 }?.second ?: return null
+        val c = b.getPixel((next.left - next.height()).coerceIn(0, w - 1), next.centerY())
+        if ((c and 255) - (c shr 16 and 255) > 80) return null // Next đã xanh: đã chọn xong
+        val r = lines.filter { (t, r) -> t.count { it.isLetter() } >= 4 && r.top > title.second.bottom && r.centerY() < h * 0.82 && r.centerX() > w * 0.12 && r.centerX() < w * 0.85 }.randomOrNull()?.second ?: return null
+        return r.exactCenterX() to r.exactCenterY()
+    }
+
+    /** Màn chặng ("Aim for 1 win / Maximum Number of Matches"): thẻ sáng là chặng đang chơi được. Nhiều thẻ sáng thì lấy thẻ sau cùng. */
+    private fun stages(lines: List<Pair<String, Rect>>): List<Rect> =
+        if (lines.none { (t, _) -> norm(t).contains("number of matches") }) emptyList() else lines.filter { (t, _) -> norm(t).contains("aim for") }.map { it.second }
 
     private fun norm(t: String) = t.trim().replace(Regex("[›>»<«]+"), "").trim().lowercase()
 
@@ -45,6 +73,10 @@ object OcrWatch {
         Target("contw") { t, r, _, _, b -> norm(t) == "continue" && bgLum(b, r) > 190 },
         Target("vsai") { t, _, _, _, _ -> norm(t).replace(" ", "").contains("event-vsai") },
         Target("events") { t, _, _, _, _ -> norm(t) == "events" },
+        Target("enterw") { t, r, _, h, b -> norm(t) == "enter" && r.centerY() > h * 0.3 && bgLum(b, r) > 170 },
+        Target("team") { l: List<Pair<String, Rect>>, b: Bitmap -> team(l, b) },
+        Target("stage") { l: List<Pair<String, Rect>>, b: Bitmap -> stages(l).filter { bright(b, it) }.maxByOrNull { it.left }?.let { it.exactCenterX() to it.centerY() + b.height * 0.3f } },
+        Target("stageend") { l: List<Pair<String, Rect>>, b: Bitmap -> stages(l).firstOrNull()?.takeIf { stages(l).none { r -> bright(b, r) } }?.let { it.exactCenterX() to it.exactCenterY() } },
         Target("next") { t, r, w, h, _ -> norm(t) == "next" && r.centerX() > w * 0.55 && r.centerY() > h * 0.75 },
         Target("tomatch") { t, r, w, h, _ -> norm(t) == "to match" && r.centerX() > w * 0.55 && r.centerY() > h * 0.75 },
         // Màn tiêu đề (mọi mùa): dòng "User ID:" / "Konami Digital Entertainment" ở góc dưới phải → chạm giữa màn
@@ -74,9 +106,8 @@ object OcrWatch {
             val res = Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)), 5, TimeUnit.SECONDS)
             val lines = res.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { l.text to it } }
             for (tg in targets) {
-                val hit = lines.firstOrNull { (t, r) -> tg.test(t, r, bmp.width, bmp.height, bmp) } ?: continue
-                val r = hit.second
-                val ans = try { svc.auto("hit ${tg.id} ${r.exactCenterX()} ${r.exactCenterY()}") } catch (_: Throwable) { null }
+                val (x, y) = tg.find(lines, bmp) ?: continue
+                val ans = try { svc.auto("hit ${tg.id} $x $y") } catch (_: Throwable) { null }
                 if (ans == "ok" || ans == "stop") return tg.id
                 if (ans == "busy" || ans == "skip") return null
                 // "off": bước này đang tắt → thử bước khác
