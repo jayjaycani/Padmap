@@ -1,1 +1,1 @@
-Đá AI: game xoay mãi quá 20 giây thì tự tắt bật lại Wi-Fi. Sự kiện phải chọn đội thì chọn bừa một đội rồi vào chặng đang sáng. Sự kiện không đá tiếp được thì tự bỏ qua.
+Cùng bản với PadMap chính thức 0.80. Đá AI tự nối lại mạng khi game xoay mãi, tự chọn đội, tự bỏ qua sự kiện không đá được.

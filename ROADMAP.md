@@ -50,6 +50,10 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **Bản 80 (26/12) PHÁT HÀNH CHÍNH THỨC** (người dùng: "Cập nhật cho bản chính thức đi"). Khách `com.padmap` từ 0.75 lên thẳng 0.80, cài đè, giữ dữ liệu, vẫn miễn phí, chưa có máy chủ.
+  · Cách phát hành khi chưa có máy chủ: sửa `PHAT_HANH.txt` (dòng đầu = số bản, sau đó là có gì mới) rồi đẩy `ui2` để thử, đẩy `main` để phát hành. Quy trình `chinh-thuc.yml` tự cài bản khách đang dùng, nâng cấp, đạt mới đăng. CHỈ sửa tệp này khi chủ app bảo phát hành; đẩy mã thường vẫn chỉ ra PadMap Test.
+  · Sửa: bản chính thức không máy chủ trước đây không tự báo bản mới; giờ xem bản mới nhất ở GitHub, tự cài đè được.
+  · Lúc mở bán: app khách đổi sang `vn.padmap.app` (khóa mới), khách `com.padmap` phải cài app mới và kích hoạt lại một lần, app tự mời chép bộ phím.
 - **Bản 79 (26/12), Đá AI**, theo 2 video và ảnh người dùng gửi:
   · Vòng xoay tải (ô xám giữa màn, biểu tượng đen quay) quá 20 giây → `svc wifi disable`, 4 giây sau bật lại (tiến trình riêng nên phần nền chết vẫn bật lại); Wi-Fi đang tắt thì làm với 4G/5G. Tối đa 4 lần, cách nhau 45 giây, rồi báo. Đang xoay thì không bấm gì. Công tắc ở Tùy chọn Đá AI (`aiNet`, mặc định bật). Đã dò trên mọi video cũ: không nhận nhầm.
   · "Select … Team" → chọn bừa một thẻ → Next → bảng "Use …?" bấm Enter → màn chặng ("Aim for…") bấm thẻ chữ trắng; không có thẻ sáng thì vuốt tìm 3 lần rồi bỏ qua sự kiện (nhớ hình thẻ trong lượt chạy, coi như có tích). Vào một sự kiện 3 lần không đá được trận nào cũng bỏ qua.
