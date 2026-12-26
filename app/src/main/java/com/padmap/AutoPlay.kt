@@ -363,6 +363,101 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         for (j in 1..9) for (i in 1..16) { val x = s.w * i / 17; val y = s.h * j / 10; sum += s.at(x, y, 0) + s.at(x, y, 1) + s.at(x, y, 2); n++ }
         return sum / (n * 3) < 6
     }
+
+    // ---- Vòng xoay tải của game (ô xám nhạt bo góc giữa màn, biểu tượng đen quay) ----
+    private var net = false
+    /** Lần cuối thấy vòng xoay / lúc bắt đầu đợt xoay này / lúc nối lại mạng gần nhất. */
+    @Volatile private var loadSeen = 0L
+    private var loadT = 0L
+    private var netT = 0L
+    private var netTry = 0
+    @Volatile private var netN = 0
+    private val loadPats = HashSet<String>()
+    private val netWarn = "Game xoay mãi dù đã nối lại mạng vài lần. Xem lại Wi-Fi giúp, PadMap vẫn đang chờ."
+
+    /** Hình của biểu tượng quay (mỗi góc quay một chuỗi), hoặc null nếu không phải vòng xoay. */
+    private fun spinner(s: Shot): String? {
+        val px = IntArray(3)
+        fun p(dx: Double, dy: Double) { val x = (s.w / 2.0 + dx * s.h).toInt(); val y = (s.h / 2.0 + dy * s.h).toInt(); for (k in 0..2) px[k] = s.at(x, y, k) }
+        fun box(): Boolean = minOf(px[0], px[1], px[2]).let { it >= 185 && maxOf(px[0], px[1], px[2]) - it <= 40 }
+        for (i in 0..4) { val t = -0.07 + 0.035 * i
+            p(t, -0.097); if (!box()) return null; p(t, 0.097); if (!box()) return null
+            p(-0.097, t); if (!box()) return null; p(0.097, t); if (!box()) return null }
+        val sb = StringBuilder(169); var dark = 0
+        for (j in -6..6) for (i in -6..6) { p(i * 0.011, j * 0.011); val d = maxOf(px[0], px[1], px[2]) < 40; if (d) dark++; sb.append(if (d) '1' else '0') }
+        if (dark < 17 || dark > 101) return null
+        for ((dx, dy) in listOf(0.135 to 0.0, -0.135 to 0.0, 0.0 to 0.135, 0.0 to -0.135)) { p(dx, dy); if (minOf(px[0], px[1], px[2]) < 185) return sb.toString() }
+        return null // xung quanh cũng trắng: là bảng thông báo, không phải vòng xoay
+    }
+
+    /** Đang tải: đừng bấm gì. Xoay quá lâu thì tắt bật lại mạng. false = hình đứng yên, không phải vòng xoay. */
+    private fun loading(pat: String): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now - loadSeen > 5000) { loadT = now; loadPats.clear() }
+        if (now - loadSeen > 60_000) netTry = 0
+        loadPats.add(pat)
+        if (loadPats.size < 2 && now - loadT > 8000) return false
+        loadSeen = now
+        if (!net || loadPats.size < 2) return true
+        val since = now - maxOf(loadT, netT)
+        when {
+            netTry < 4 && since > (if (netTry == 0 || netT < loadT) 20_000 else 45_000) -> netReset()
+            netTry >= 4 && since > 45_000 && warn != netWarn -> { warn = netWarn; log("Tự đá: $warn") }
+            netTry >= 4 && since > 5 * 60_000 -> netTry = 0
+        }
+        return true
+    }
+
+    /**
+     * Tắt mạng 4 giây rồi bật lại. Lệnh bật nằm trong tiến trình riêng: phần chạy nền có bị tắt giữa chừng thì mạng vẫn được bật lại.
+     */
+    private fun netReset() {
+        netTry++; netT = SystemClock.uptimeMillis()
+        val wifi = sh("settings get global wifi_on").trim().let { it == "1" || it == "2" }
+        if (!wifi && sh("settings get global mobile_data").trim() != "1") { log("Tự đá: game xoay mãi nhưng máy đang không bật mạng nào"); return }
+        val kind = if (wifi) "wifi" else "data"; val key = if (wifi) "wifi_on" else "mobile_data"
+        netN++; last = "Nối lại mạng"; log("Tự đá: game xoay ${(netT - loadT) / 1000}s → tắt bật lại $kind (lần $netTry)")
+        val cmd = "svc $kind disable; sleep 4; for i in 1 2 3 4 5; do svc $kind enable; sleep 2; [ \"\$(settings get global $key)\" != 0 ] && break; done"
+        try { ProcessBuilder("setsid", "sh", "-c", "exec >/dev/null 2>&1; $cmd").start() } catch (e: Throwable) { log("Tự đá: không tắt bật được mạng: $e") }
+        lastActT = netT
+    }
+
+    // ---- Bỏ qua sự kiện không đá được ----
+    /** Ảnh thẻ sự kiện vừa vào, và các thẻ đã bỏ qua trong lượt này. */
+    private var card: IntArray? = null
+    private var enterN = 0
+    private var leftList = true
+    private val skipped = ArrayList<IntArray>()
+    private var stageN = 0
+    private var stageNone = 0
+    private var teamN = 0
+
+    /** Hình thẻ (ảnh, tên sự kiện) tính theo vị trí nút của thẻ. Ô nằm ngoài màn = -1. */
+    private fun cardSig(s: Shot, b: Hit): IntArray {
+        val gw = 24; val gh = 12
+        val x = b.cx - 0.78 * s.h; val y = b.cy - 0.6 * s.h; val w = 0.93 * s.h; val h = 0.45 * s.h
+        val g = samplePx(s, x, y, w, h, gw, gh)
+        for (j in 0 until gh) for (i in 0 until gw) { val cx = x + (i + 0.5) * w / gw; if (cx < w / gw || cx > s.w - w / gw) for (k in 0..2) g[(j * gw + i) * 3 + k] = -1 }
+        return g
+    }
+
+    private fun sameCard(a: IntArray, b: IntArray): Boolean {
+        var d = 0L; var n = 0
+        for (i in a.indices) if (a[i] >= 0 && b[i] >= 0) { d += abs(a[i] - b[i]); n++ }
+        return n > a.size / 3 && d.toDouble() / n < 9
+    }
+
+    /** Sự kiện này không đá tiếp được: ghi nhớ thẻ, coi như đã có tích, quay ra danh sách. */
+    private fun giveUp(why: String) {
+        card?.let { c -> if (skipped.none { sameCard(it, c) }) skipped.add(c) }
+        log("Tự đá: $why → bỏ qua sự kiện này"); last = "Bỏ qua sự kiện"
+        stageN = 0; stageNone = 0; teamN = 0; enterN = 0
+        val s = capture() ?: return
+        val back = curById["back"]?.let { findAll(s, Small(s), it, 1).firstOrNull() }
+        if (back != null) tap(back.cx.toFloat(), back.cy.toFloat()) else tap(0.163f * s.w, 0.909f * s.h)
+        lastId = "back"; lastT = SystemClock.uptimeMillis(); busyUntil = lastT + 2500
+    }
+
     private var worker: Thread? = null
 
     /**
@@ -439,6 +534,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         run = if (r.id == lastRuleId) run + 1 else 1
         lastRuleId = r.id
         if (r.stopAfter > 0 && run > r.stopAfter) { log("► Tự đá: hết sự kiện"); endMsg = "Đã xong hết sự kiện"; running = false; return -1 }
+        if (r.id == "tomatch") { enterN = 0; stageN = 0; stageNone = 0; teamN = 0 }
         val prevId = lastId
         lastId = r.id; lastT = now
         when (r.act) {
@@ -464,7 +560,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     /** Bộ đọc chữ (trong app) thấy chữ của bước [id] tại (x, y) điểm ảnh → làm bước đó. */
     private fun hitFromOcr(id: String, x: Float, y: Float): String {
         if (!running || paused || away) return "skip"
-        if (SystemClock.uptimeMillis() < busyUntil) return "busy"
+        if (SystemClock.uptimeMillis() < busyUntil || loadSeen != 0L && SystemClock.uptimeMillis() - loadSeen < 2500) return "busy"
         if (id.startsWith("rescue")) {
             // Chữ thoát (Close, OK…) chỉ bấm khi đã đứng yên quá lâu, tránh bấm nhầm lúc bình thường
             if (stuck != 1) return "off"
@@ -472,6 +568,17 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             return "ok"
         }
         val r = curRules.firstOrNull { it.id == id } ?: return "off"
+        when (id) {
+            "team" -> if (++teamN > 6) { synchronized(actLock) { acted(); giveUp("chọn đội mãi không được") }; return "ok" }
+            "stage" -> { stageNone = 0; if (++stageN > 5) { synchronized(actLock) { acted(); giveUp("bấm chặng mãi không vào được trận") }; return "ok" } }
+            "stageend" -> synchronized(actLock) {
+                acted()
+                // Chặng đang mở có thể nằm bên phải, ngoài màn: vuốt tìm vài lần đã
+                if (++stageNone <= 3) { val s = capture() ?: return "skip"; swipe(s, JSONArray("[0.7,0.45,0.22,0.45]")); last = "Tìm chặng đang mở"; busyUntil = SystemClock.uptimeMillis() + 1500 }
+                else giveUp("chặng nào cũng tối")
+                return "ok"
+            }
+        }
         val res = act(r, if (r.tx.isNaN()) x else -1f, if (r.ty.isNaN()) y else -1f, null, null)
         return if (res >= 0) "ok" else "stop"
     }
@@ -498,6 +605,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         if (rules.none { !it.helper }) return "Chưa có quy tắc nào đang bật"
         curRules = rules; curById = byId
         target = j.optInt("matches", 0); done = 0; last = ""; running = true; paused = false; away = false
+        net = j.optBoolean("net", false); loadSeen = 0L; loadT = 0L; netT = 0L; netTry = 0; netN = 0; loadPats.clear()
+        card = null; enterN = 0; leftList = true; skipped.clear(); stageN = 0; stageNone = 0; teamN = 0
         endMsg = ""; run = 0; lastRuleId = ""; lastCount = 0L; busyUntil = 0L
         pkg = j.optString("pkg", ""); lastId = ""; lastT = 0L
         manual = j.optBoolean("manual", false)
@@ -537,10 +646,13 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     val s = capture()
                     if (s != null) {
                         if (isBlack(s)) { blackN++; if (blackN == 8) { warn = "Không nhìn được màn hình game (màn đen). Game có thể đang chặn chụp màn hình, vd nằm trong Thư mục bảo mật."; log("Tự đá: $warn") } }
-                        else { blackN = 0; warn = "" }
+                        else { if (warn != netWarn || SystemClock.uptimeMillis() - loadSeen > 6000) warn = ""; blackN = 0 }
                     }
                     if (s == null) { SystemClock.sleep(1500); continue }
+                    val pat = spinner(s)
+                    if (pat != null && loading(pat)) { SystemClock.sleep(900); continue }
                     val sm = Small(s)
+                    var skipSeen = false; var cardNow: IntArray? = null; var onList = false
                     var tickCache: List<Hit>? = null
                     fun ticks(): List<Hit> = tickCache ?: (byId["tick"]?.let { findAll(s, sm, it, 10) } ?: emptyList()).also { tickCache = it }
                     var hit: Pair<Rule, Hit>? = null
@@ -548,17 +660,29 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                         if (r.helper || r.ocrOnly) continue
                         val h = if (r.noTick != null) {
                             // nút trên thẻ sự kiện: chọn nút đầu tiên (từ trái) mà thẻ chưa có tích
-                            findAll(s, sm, r, 6).firstOrNull { b ->
+                            findAll(s, sm, r, 6).also { if (it.isNotEmpty()) onList = true }.firstOrNull { b ->
                                 val ex = b.cx + r.noTick[0] * s.h; val ey = b.cy + r.noTick[1] * s.h; val rad = r.noTick[2] * s.h
-                                ex < s.w - rad && ticks().none { abs(it.cx - ex) < rad && abs(it.cy - ey) < rad }
+                                ex < s.w - rad && ticks().none { abs(it.cx - ex) < rad && abs(it.cy - ey) < rad } && cardSig(s, b).let { c ->
+                                    if (skipped.any { sameCard(it, c) }) { skipSeen = true; false } else { cardNow = c; true }
+                                }
                             }
                         } else findAll(s, sm, r, 1).firstOrNull()
                         if (h != null && r.requires != null && r.requires.none { id -> byId[id]?.let { findAll(s, sm, it, 1).isNotEmpty() } == true }) continue
                         if (h != null) { hit = r to h; break }
                     }
+                    // Thẻ còn lại toàn thẻ đã bỏ qua: vuốt tiếp như thẻ đã có tích
+                    if (hit == null && skipSeen) rules.firstOrNull { it.id == "tick" }?.let { hit = it to Hit(0.0, 0.0, 0.0, 0.0, 0.0) }
+                    if (!onList) leftList = true
                     if (hit == null) { SystemClock.sleep(1500); continue }
-                    val (r, hp) = hit
+                    val (r, hp) = hit!!
                     if (SystemClock.uptimeMillis() < busyUntil) continue // bộ đọc chữ vừa làm trong lúc dò
+                    val c = cardNow
+                    if (r.noTick != null && c != null) {
+                        // Vào cùng một sự kiện 3 lần mà lần nào cũng bị đẩy ra, chưa đá được trận nào → bỏ qua
+                        if (leftList) { enterN = if (card?.let { sameCard(it, c) } == true) enterN + 1 else 1; leftList = false }
+                        card = c
+                        if (enterN > 3) { skipped.add(c); enterN = 0; log("Tự đá: vào sự kiện 3 lần không đá được trận nào → bỏ qua"); last = "Bỏ qua sự kiện"; acted(); continue }
+                    }
                     val px = if (r.tx.isNaN()) hp.cx.toFloat() else (r.tx * s.w).toFloat()
                     val py = if (r.ty.isNaN()) hp.cy.toFloat() else (r.ty * s.h).toFloat()
                     if (act(r, px, py, s, sm) < 0) break
@@ -584,7 +708,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         !running -> "off"; away -> "away"; paused -> "pause"; else -> "run"
     }).put("done", done).put("target", target).put("last", last).put("end", endMsg).put("warn", warn)
         .put("stuck", stuck).put("secs", if (startWall == 0L) 0 else ((if (endWall != 0L) endWall else System.currentTimeMillis()) - startWall) / 1000)
-        .put("relaunch", relaunchN).toString()
+        .put("relaunch", relaunchN).put("net", netN).put("skipped", skipped.size).toString()
     }
 
     private fun resume(): String {

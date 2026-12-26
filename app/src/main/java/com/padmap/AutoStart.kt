@@ -21,6 +21,7 @@ object AutoStart {
         val limit = ConfigStore.load(ctx).optInt("autoLimit", 0)
         val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual)
             .put("dim", ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiDim", false))
+            .put("net", ConfigStore.isEfootball(ctx) && ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiNet", true))
         if (manual) Toast.makeText(ctx, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()
         else if (pkg == null) Toast.makeText(ctx, "Chưa chọn app game: PadMap sẽ không tự tạm dừng khi bạn rời game", Toast.LENGTH_LONG).show()
         val ui = Handler(Looper.getMainLooper())

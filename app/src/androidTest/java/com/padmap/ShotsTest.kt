@@ -854,6 +854,40 @@ class ShotsTest {
     private fun text(t: String): View? = roots().asReversed().firstNotNullOfOrNull { find(it, t) }
     private fun keys(tag: String) { ins.runOnMainSync { byTag(tag)?.let { it.requestFocus(); ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(it, 0) } }; Thread.sleep(2200) }
 
+    /** Đá AI với game giả: vòng xoay mãi thì tắt bật Wi-Fi thật, chọn bừa đội, bấm Enter, vào chặng sáng, chặng tối hết thì bỏ qua sự kiện. */
+    @Test fun o_ai() {
+        put2("== o_ai"); val sv = { try { cmd("settings get global wifi_on").trim() } catch (_: Throwable) { "?" } }
+        put2("  wifi_on lúc đầu: ${sv()}"); land()
+        home("o9_end") { a ->
+            ready(); lateinit var g: FakeEvents
+            val net0 = java.util.concurrent.atomic.AtomicBoolean(true)
+            ins.runOnMainSync { g = FakeEvents(a) { net0.get() }; a.setContentView(g); if (android.os.Build.VERSION.SDK_INT >= 30) a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
+            Thread.sleep(1200); put2("  khung ${g.width}x${g.height}")
+            var go = true; val states = ArrayList<String>()
+            val w = kotlin.concurrent.thread { while (go) { net0.set(sv() != "0"); Thread.sleep(400) } }
+            val oc = kotlin.concurrent.thread { while (go) { val id = try { OcrWatch.cycle() } catch (_: Throwable) { null }; if (id != null) states.add(id); Thread.sleep(if (id != null) 2600 else 1300) } }
+            fun start(net: Boolean) = Bridge.svc!!.auto("start " + org.json.JSONObject().put("matches", 0).put("rules", org.json.JSONArray(AutoPresets.EFOOTBALL)).put("pkg", "").put("net", net))
+            // Lượt 1: xoay mãi → nối lại mạng → chọn đội → Enter → chặng 1
+            start(true)
+            check(until(15000) { g.st == "spin" }, "bấm Continue ở danh sách"); save("o1_spin"); val t0 = System.currentTimeMillis()
+            check(until(60000) { !net0.get() }, "xoay mãi thì tự tắt Wi-Fi, sau ${(System.currentTimeMillis() - t0) / 1000}s"); check(until(30000) { net0.get() }, "Wi-Fi tự bật lại, wifi_on=${sv()}")
+            check(until(20000) { g.st != "spin" }, "game nối lại được"); save("o2_team")
+            check(until(25000) { g.team >= 0 }, "chọn bừa một đội: ${g.team}"); check(until(25000) { g.st == "ask" }, "đội đã chọn thì bấm Next"); save("o3_ask")
+            check(until(25000) { g.st == "stage" }, "bảng hỏi thì bấm Enter"); save("o4_stage"); check(until(25000) { g.st == "done" }, "bấm chặng đang sáng")
+            check(g.log.none { "xám" in it || "trượt" in it }, "không bấm nhầm chỗ nào"); put2("  bước: ${g.log}\n  đọc chữ: $states\n  ${Bridge.svc!!.auto("state")}")
+            check(Bridge.svc!!.auto("state").contains("\"net\":1"), "chỉ nối lại mạng một lần"); Bridge.svc!!.auto("stop")
+            // Lượt 2: chặng đang mở nằm ngoài màn bên phải
+            ins.runOnMainSync { g.log.clear(); g.stage = 2; g.scroll = 0f; g.st = "stage"; g.invalidate() }; start(true)
+            check(until(40000) { g.st == "done" }, "chặng 3 ngoài màn: vuốt tìm rồi bấm"); put2("  bước: ${g.log}"); Bridge.svc!!.auto("stop")
+            // Lượt 3: chặng nào cũng tối → quay ra, bỏ qua thẻ đó, sang thẻ sau
+            ins.runOnMainSync { g.log.clear(); g.allDark = true; g.scroll = 0f; g.st = "list"; g.invalidate() }; start(true)
+            check(until(25000) { g.st == "stage" }, "xoay ngắn thì chờ, không tắt mạng"); check(until(90000) { g.st == "done" }, "chặng tối hết thì bỏ qua, sang sự kiện sau"); save("o5_next")
+            val j = Bridge.svc!!.auto("state"); check(j.contains("\"skipped\":1") && j.contains("\"net\":0"), "ghi nhận bỏ qua 1 sự kiện"); put2("  bước: ${g.log}\n  $j")
+            check(sv() != "0", "xong việc Wi-Fi vẫn bật"); Bridge.svc!!.auto("stop"); go = false; w.join(3000); oc.join(5000)
+            put2("  nhật ký:\n" + cmd("tail -n 40 /data/local/tmp/padmap.log"))
+        }
+    }
+
     /** Ghép mã: thông báo nhập mã tự thả xuống, chạm vào thân thông báo không rời màn đang mở. */
     @Test fun n_pair() {
         put2("== n_pair"); val i = Intent(ctx, PairService::class.java); shot("n0", SetupActivity::class.java) { ctx.startForegroundService(i); Thread.sleep(1200) }; cmd("input keyevent KEYCODE_HOME")

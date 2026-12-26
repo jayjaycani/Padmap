@@ -189,6 +189,7 @@ class GameActivity : Activity() {
         addView(Ui.switchRow(context, R.drawable.ic_eye_off, "Giấu tay cầm khỏi game", "Để vừa cầm tay cầm vừa cho máy tự đá", ConfigStore.load(context).optBoolean("hidePad", false)) { on ->
             val c = ConfigStore.load(this@GameActivity); c.put("hidePad", on); ConfigStore.save(this@GameActivity, c); thread { Bridge.reload(this@GameActivity) }; true
         })
+        if (efb) addView(Ui.switchRow(context, R.drawable.ic_reset, "Tự nối lại mạng khi game xoay mãi", "Xoay quá 20 giây thì tắt Wi-Fi rồi bật lại. Đang dùng 4G/5G thì tắt bật 4G/5G", prefs.getBoolean("aiNet", true)) { on -> prefs.edit().putBoolean("aiNet", on).apply(); true })
         addView(Ui.switchRow(context, R.drawable.ic_dim, "Giảm sáng khi tự chạy", "Đỡ nóng, đỡ tốn pin. Tạm dừng là sáng lại", prefs.getBoolean("aiDim", false)) { on -> prefs.edit().putBoolean("aiDim", on).apply(); true })
         addView(Ui.switchRow(context, R.drawable.ic_bell, "Rung và chuông khi xong", "Báo cả khi bị kẹt ở màn lạ", prefs.getBoolean("aiAlert", true), divider = false) { on -> prefs.edit().putBoolean("aiAlert", on).apply(); true })
     }

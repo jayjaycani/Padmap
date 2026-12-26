@@ -36,6 +36,7 @@ class AutoBubble(private val ctx: Context) {
     private var st = "off"
     private var lastWarn = ""
     private var lastStuck = 0
+    private var lastNet = 0
     private var lastJ: JSONObject? = null
     private var screenRx: BroadcastReceiver? = null
 
@@ -168,6 +169,9 @@ class AutoBubble(private val ctx: Context) {
         val stk = j?.optInt("stuck") ?: 0
         if (stk == 3 && lastStuck != 3) alert("Đá AI có vẻ bị kẹt", "Đứng ở một màn lạ quá lâu. Vào xem giúp, PadMap vẫn đang chờ.")
         lastStuck = stk
+        val nets = j?.optInt("net") ?: 0
+        if (nets > lastNet) Toast.makeText(ctx, "PadMap: game xoay mãi, đang tắt bật lại mạng", Toast.LENGTH_LONG).show()
+        lastNet = nets
         val w = j?.optString("warn").orEmpty()
         if (w.isNotEmpty() && w != lastWarn) Toast.makeText(ctx, "PadMap: $w", Toast.LENGTH_LONG).show()
         lastWarn = w
@@ -181,7 +185,8 @@ class AutoBubble(private val ctx: Context) {
         val t = if (secs >= 3600) "${secs / 3600} giờ ${secs % 3600 / 60} phút" else "${maxOf(1, secs / 60)} phút"
         val end = j.optString("end").ifEmpty { "Đã dừng" }
         val rl = j.optInt("relaunch")
-        val txt = "$end · $n trận · $t" + if (rl > 0) " · mở lại game $rl lần" else ""
+        val txt = "$end · $n trận · $t" + (if (rl > 0) " · mở lại game $rl lần" else "") +
+            (j.optInt("net").let { if (it > 0) " · nối lại mạng $it lần" else "" }) + (j.optInt("skipped").let { if (it > 0) " · bỏ qua $it sự kiện" else "" })
         val at = java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.US).format(java.util.Date())
         prefs.edit().putString("aiLast", "$txt (lúc $at)").apply()
         return txt

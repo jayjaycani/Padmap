@@ -90,6 +90,7 @@ timeout 30 adb shell "logcat -d -s ActivityTaskManager" | grep "START u0" | tail
 timeout 10 adb shell "cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837" > shots/server.txt
 fi
 timeout 20 adb shell "pkill -f 'commands.[u]input'"
+if want o_ai; then natural; run o_ai x 400; fi
 # Chữ to, máy nhỏ, máy tính bảng. Để cuối cùng vì đổi cỡ màn có lúc làm sập máy ảo
 if want d_sizes; then
 logs; natural
