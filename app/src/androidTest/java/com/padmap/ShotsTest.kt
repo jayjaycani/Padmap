@@ -857,16 +857,16 @@ class ShotsTest {
     /** Đá AI với game giả: vòng xoay mãi thì tắt bật Wi-Fi thật, chọn bừa đội, bấm Enter, vào chặng sáng, chặng tối hết thì bỏ qua sự kiện. */
     @Test fun o_ai() {
         put2("== o_ai"); val sv = { try { cmd("settings get global wifi_on").trim() } catch (_: Throwable) { "?" } }
-        put2("  wifi_on lúc đầu: ${sv()}"); land()
+        put2("  wifi_on lúc đầu: ${sv()}"); fresh(selling = false); land()
         home("o9_end") { a ->
-            ready(); lateinit var g: FakeEvents
+            ready(); check(until(8000) { Cloud.state(ctx)?.plan == "free" } && Cloud.allowed(ctx), "có vé chơi"); lateinit var g: FakeEvents
             val net0 = java.util.concurrent.atomic.AtomicBoolean(true)
             ins.runOnMainSync { g = FakeEvents(a) { net0.get() }; a.setContentView(g); if (android.os.Build.VERSION.SDK_INT >= 30) a.window.insetsController?.hide(android.view.WindowInsets.Type.systemBars()) }
             Thread.sleep(1200); put2("  khung ${g.width}x${g.height}")
             var go = true; val states = ArrayList<String>()
             val w = kotlin.concurrent.thread { while (go) { net0.set(sv() != "0"); Thread.sleep(400) } }
             val oc = kotlin.concurrent.thread { while (go) { val id = try { OcrWatch.cycle() } catch (_: Throwable) { null }; if (id != null) states.add(id); Thread.sleep(if (id != null) 2600 else 1300) } }
-            fun start(net: Boolean) = Bridge.svc!!.auto("start " + org.json.JSONObject().put("matches", 0).put("rules", org.json.JSONArray(AutoPresets.EFOOTBALL)).put("pkg", "").put("net", net))
+            fun start(net: Boolean) = put2("  bắt đầu: " + Bridge.svc!!.auto("start " + Cloud.stamp(ctx, org.json.JSONObject().put("matches", 0).put("rules", org.json.JSONArray(AutoPresets.EFOOTBALL)).put("pkg", "").put("net", net))))
             // Lượt 1: xoay mãi → nối lại mạng → chọn đội → Enter → chặng 1
             start(true)
             check(until(15000) { g.st == "spin" }, "bấm Continue ở danh sách"); save("o1_spin"); val t0 = System.currentTimeMillis()
