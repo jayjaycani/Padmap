@@ -1,1 +1,1 @@
-Ghép mã: thông báo tự thả xuống để nhập, chạm nhầm không còn bị văng ra. Trả lại nút "Bỏ qua tất cả" màu đỏ.
+Đá AI: game xoay mãi quá 20 giây thì tự tắt bật lại Wi-Fi. Sự kiện phải chọn đội thì chọn bừa một đội rồi vào chặng đang sáng. Sự kiện không đá tiếp được thì tự bỏ qua.

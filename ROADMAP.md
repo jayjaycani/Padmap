@@ -50,6 +50,11 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **Bản 79 (26/12), Đá AI**, theo 2 video và ảnh người dùng gửi:
+  · Vòng xoay tải (ô xám giữa màn, biểu tượng đen quay) quá 20 giây → `svc wifi disable`, 4 giây sau bật lại (tiến trình riêng nên phần nền chết vẫn bật lại); Wi-Fi đang tắt thì làm với 4G/5G. Tối đa 4 lần, cách nhau 45 giây, rồi báo. Đang xoay thì không bấm gì. Công tắc ở Tùy chọn Đá AI (`aiNet`, mặc định bật). Đã dò trên mọi video cũ: không nhận nhầm.
+  · "Select … Team" → chọn bừa một thẻ → Next → bảng "Use …?" bấm Enter → màn chặng ("Aim for…") bấm thẻ chữ trắng; không có thẻ sáng thì vuốt tìm 3 lần rồi bỏ qua sự kiện (nhớ hình thẻ trong lượt chạy, coi như có tích). Vào một sự kiện 3 lần không đá được trận nào cũng bỏ qua.
+  · Sửa lỗi cũ: dừng rồi bật lại nhanh thì lượt cũ còn bấm chồng lên lượt mới.
+  · Bài thử `o_ai` (game giả FakeEvents). CHƯA thử với game thật: màn sau khi bấm chặng (video dừng ở đó), màn sau khi đá xong một chặng.
 - **build-78 (25/12)** Ghép mã: thấy mã thì gửi thông báo mới ở kênh riêng để tự thả xuống, chạm vào thân thông báo không mở app (mở app là hộp mã đóng, ghép hỏng). Trả lại nút "Bỏ qua tất cả" màu đỏ ở hướng dẫn: mình tự đổi thành "Tắt hết" màu xám ở build-73, người dùng KHÔNG đồng ý. Đừng tự đổi chữ, màu những chỗ người dùng đã quen khi làm lại giao diện. Bài thử `n_pair`.
 - **build-77 (25/12)** (người dùng: báo "Cần quyền hiển thị trên ứng dụng khác" mà không cho đường mở) Thiếu quyền hoặc chưa kích hoạt thì mở đúng trang để bật, bật xong tự quay về làm nốt việc đang dở; công tắc bị Android khóa mờ thì chỉ cách gỡ. Code: `Need.kt`, bài thử `m_need`. Quy tắc chung: đừng bao giờ chỉ báo thiếu mà không có nút mở.
 - **build-76 (24/12) DÙNG THỬ, TÀI KHOẢN, MUA, NHẮN TIN, APP TEST RIÊNG** (người dùng 24/12 00:03: "làm đi và đừng dừng lại… những cái gì cần tôi phải động tay động chân thì mai tôi sẽ làm", 5 lượt chuyển máy mỗi 30 ngày, không chơi hai máy cùng lúc). Mới ra **PadMap Test**, khách vẫn ở build-75. Cách hoạt động: doc `claude/padmap-tai-khoan-va-ban-thu.md`. Việc chủ app phải tự làm: doc `claude/padmap-viec-can-tay-ban.md`.
