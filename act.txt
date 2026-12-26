@@ -1,0 +1,35 @@
+--------- beginning of main
+12-26 04:24:37.692  7257  7458 W padmap  : máy chủ 1: /api/messages: ConnectException Failed to connect to /10.0.2.2:8787
+12-26 04:24:39.939  7257  7464 W padmap  : máy chủ 1: /api/send: ConnectException Failed to connect to /10.0.2.2:8787
+12-26 04:25:50.247  7783  7808 I padmap  : kích hoạt +220 ms: có khóa
+12-26 04:25:50.513  7783  7808 I padmap  : kích hoạt +486 ms: đã nối adb
+12-26 04:25:51.481  7783  7808 I padmap  : kích hoạt +1455 ms: [setsid] nối được phần nền
+12-26 04:25:51.633  7783  7808 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:26:52.545  7783  7797 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:27:46.315  8666  8692 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:27:46.523  8666  8692 I padmap  : kích hoạt +241 ms: đã nối adb
+12-26 04:27:47.292  8666  8692 I padmap  : kích hoạt +1010 ms: [setsid] nối được phần nền
+12-26 04:27:47.330  8666  8692 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:31:30.293  9692  9764 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:31:30.686  9692  9764 I padmap  : kích hoạt +396 ms: đã nối adb
+12-26 04:31:31.874  9692  9764 I padmap  : kích hoạt +1584 ms: [setsid] nối được phần nền
+12-26 04:31:31.966  9692  9764 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:32:17.922  9944 10024 I padmap  : kích hoạt +3 ms: có khóa
+12-26 04:32:18.378  9944 10024 I padmap  : kích hoạt +462 ms: đã nối adb
+12-26 04:32:19.281  9944 10024 I padmap  : kích hoạt +1365 ms: [setsid] nối được phần nền
+12-26 04:32:19.295  9944 10024 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:34:55.778 10342 10434 I padmap  : kích hoạt +5 ms: có khóa
+12-26 04:34:56.142 10342 10434 I padmap  : kích hoạt +369 ms: đã nối adb
+12-26 04:34:57.515 10342 10434 I padmap  : kích hoạt +1742 ms: [setsid] nối được phần nền
+12-26 04:34:57.554 10342 10434 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:35:56.941 10342 10357 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:36:15.621 11493 11536 I padmap  : kích hoạt +1 ms: có khóa
+12-26 04:36:16.073 11493 11536 I padmap  : kích hoạt +453 ms: đã nối adb
+12-26 04:36:16.776 11493 11536 I padmap  : kích hoạt +1157 ms: [setsid] nối được phần nền
+12-26 04:36:16.810 11493 11536 I padmap  : ensure: ok, svc=SocketMapper
+12-26 04:38:59.208 13400 13502 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:38:59.500 13400 13502 I padmap  : kích hoạt +293 ms: đã nối adb
+12-26 04:39:40.845 13623 13720 I padmap  : kích hoạt +23 ms: có khóa
+12-26 04:39:40.874 13623 13720 I padmap  : kích hoạt +53 ms: đã nối adb
+12-26 04:40:29.266 13813 13932 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:40:29.355 13813 13932 I padmap  : kích hoạt +91 ms: đã nối adb

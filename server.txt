@@ -1,0 +1,4 @@
+PadMap server 0.66 bắt đầu, uid=0
+PadMap: đang nghe cổng 41837
+root         11450  2661 0 04:36:07 ?     00:00:00 sh -c cat /data/local/tmp/padmap.log | tail -40; ps -ef | grep -i padmap; ss -ltnp | grep 41837
+root         11455 11450 0 04:36:07 ?     00:00:00 grep -i padmap

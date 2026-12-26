@@ -1,0 +1,66 @@
+kích hoạt: SocketMapper sau 0 ms
+sau khi bấm Bắt đầu: running=true status=running
+thiết bị:
+/dev/input/event1|AT Translated Set 2 keyboard|0
+/dev/input/event0|Power Button|0
+/dev/input/event2|virtio_input_multi_touch_1|0
+/dev/input/event3|virtio_input_multi_touch_2|0
+/dev/input/event4|virtio_input_multi_touch_3|0
+/dev/input/event5|virtio_input_multi_touch_4|0
+/dev/input/event6|virtio_input_multi_touch_5|0
+/dev/input/event7|virtio_input_multi_touch_6|0
+/dev/input/event8|virtio_input_multi_touch_7|0
+/dev/input/event9|virtio_input_multi_touch_8|0
+/dev/input/event10|virtio_input_multi_touch_9|0
+/dev/input/event11|virtio_input_multi_touch_10|0
+/dev/input/event12|virtio_input_multi_touch_11|0
+/dev/input/event13|GameSir-Nova 2 Lite|1
+
+chạm nhận được khi đang chạy: 18 (màn ngang=true)
+  0 ngón=1 0.153 0.766
+  1 ngón=1 0.219 0.766
+  0 ngón=1 0.766 0.823
+  1 ngón=1 0.711 0.823
+  0 ngón=1 0.766 0.823
+  1 ngón=1 0.766 0.823
+  di chuyển: 12, vd [2 ngón=1 0.163 0.766, 2 ngón=1 0.184 0.766, 2 ngón=1 0.197 0.766] … [2 ngón=1 0.749 0.823, 2 ngón=1 0.711 0.823]
+vị trí: pass=[0.766,0.823] joystick=[0.153,0.766]
+chạm nhận được sau khi dừng: 0
+bấm Chơi: đang mở=com.google.android.calendar cần=com.google.android.calendar map=true
+sau khi bấm Home, app trên cùng lần lượt: [237ms com.google.android.apps.nexuslauncher, 2249ms com.google.android.calendar]
+tự bật, chưa mở game: đang mở=com.google.android.calendar map=true
+tự bật, đã mở game: đang mở=com.google.android.calendar map=true
+tự bật, đã thoát game: đang mở=com.google.android.apps.nexuslauncher map=false
+thử lớp nhãn trên com.google.android.deskclock: màn ngang=true
+chạm bị Android chặn: lớp phủ đặc 10 (cần > 0), tên nút 0 (cần 0), đang mở=com.google.android.deskclock map=true null màn ngang=true
+nhật ký:
+NÚT  code=311  bấm
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  nhả
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  bấm
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  nhả
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  bấm
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  nhả
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  bấm
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  nhả
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  bấm
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+NÚT  code=311  nhả
+NÚT  code=304  bấm
+NÚT  code=304  nhả

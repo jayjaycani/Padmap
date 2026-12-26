@@ -1,0 +1,2 @@
+root         10319  2661 0 04:34:31 ?     00:00:00 sh -c ps -ef | grep -i padmap; ss -ltnp | grep 41837
+root         10322 10319 0 04:34:31 ?     00:00:00 grep -i padmap

@@ -1,0 +1,62 @@
+== app cũ có sẵn bộ phím
+Performing Streamed Install
+Success
+  ghi vào app cũ: 289 chữ
+== mở lần đầu
+  ĐẠT cài bản rút gọn: Performing Streamed Install
+Success
+  ĐẠT có app cũ thì bỏ phần giới thiệu, nói đúng việc cần làm
+shell        14220     1 1 04:40:50 ?     00:00:00 padmap_server
+PadMap server 0.201 bắt đầu, uid=2000
+PadMap: đang nghe cổng 41837
+  ĐẠT bản rút gọn tự kích hoạt được qua ADB rồi mời chép bộ phím
+  ĐẠT về Trang chủ, đã kích hoạt
+  ĐẠT trò của app cũ đã sang app mới
+== dùng thử
+  ĐẠT chưa chơi thì ghi có 3 ngày dùng thử
+  ĐẠT bấm Bắt đầu là chạy (vé kiểm tra được trong bản rút gọn)
+  ĐẠT máy chủ ghi 1 máy dùng thử: 1
+PadMap server 0.201 bắt đầu, uid=2000
+PadMap: đang nghe cổng 41837
+== nhắn tin
+  ĐẠT mở màn nhắn tin
+  ĐẠT chủ app nhận được tin
+  ĐẠT bộ đọc chữ chạy trong bản rút gọn: Đọc chữ: chạy tốt
+== tự cập nhật
+  ĐẠT PadMap Test thấy bản mới
+  ĐẠT tự tải, tự cài: 301 thành 302 sau 2 giây
+  ĐẠT cài xong tự mở lại, dùng được ngay dù không có Wi-Fi
+  ĐẠT hết báo bản mới
+shell        15047     1 2 04:42:37 ?     00:00:00 padmap_server
+PadMap server 0.202 bắt đầu, uid=2000
+PadMap: đang nghe cổng 41837
+== cài đè bằng đường khác, không có Wi-Fi
+  ĐẠT cài đè từ ngoài
+  ĐẠT phần chạy nền cũ tự đổi sang mã mới, không phải kích hoạt lại
+PadMap server 0.203 bắt đầu, uid=2000
+PadMap: đang nghe cổng 41837
+shell        15319     1 3 04:42:52 ?     00:00:00 padmap_server
+12-26 04:38:59.208 13400 13502 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:38:59.500 13400 13502 I padmap  : kích hoạt +293 ms: đã nối adb
+12-26 04:39:40.845 13623 13720 I padmap  : kích hoạt +23 ms: có khóa
+12-26 04:39:40.874 13623 13720 I padmap  : kích hoạt +53 ms: đã nối adb
+12-26 04:40:29.266 13813 13932 I padmap  : kích hoạt +2 ms: có khóa
+12-26 04:40:29.355 13813 13932 I padmap  : kích hoạt +91 ms: đã nối adb
+12-26 04:40:51.334 14161 14182 I padmap  : kích hoạt +127 ms: có khóa
+12-26 04:40:51.433 14161 14182 I padmap  : kích hoạt +226 ms: đã nối adb
+12-26 04:40:52.270 14161 14182 I padmap  : kích hoạt +1064 ms: [setsid] nối được phần nền
+12-26 04:40:53.771 14161 14182 I padmap  : ensure: ok, svc=J5
+12-26 04:42:22.891 14852 14872 I padmap  : ensure: ok, svc=J5
+12-26 04:42:41.490 15135 15154 I padmap  : ensure: ok, svc=J5
+12-26 04:42:53.050 15248 15296 I padmap  : phần nền bản 302, app bản 303, tự đổi mã: ok
+12-26 04:42:54.419 15248 15296 I padmap  : ensure: ok, svc=J5
+package:/data/app/~~FUY-ODglELJm8Q-W-FgmQg==/vn.padmap.test-xUWRnUgpYUk0XWPJl289yw==/base.apk
+== bản chưa có máy chủ, máy chưa từng có PadMap
+  ĐẠT cài bản không có máy chủ
+  ĐẠT người mới: thấy phần giới thiệu
+  ĐẠT sau giới thiệu chỉ hiện hướng dẫn từng bước, không chồng hộp khác
+  ĐẠT tự kích hoạt
+  ĐẠT không có máy chủ thì không nói gì về dùng thử
+  ĐẠT chơi được, không cần tài khoản
+  ĐẠT Cài đặt không có mục mua
+  ĐẠT góp ý đi đường email như bản cũ

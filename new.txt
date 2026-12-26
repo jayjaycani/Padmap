@@ -1,0 +1,232 @@
+menu hiện khi chưa nhả tay: true
+kéo tiếp thì menu đóng: true
+thứ tự sau khi thả: [eFootball, Liên Quân Mobile, FC Mobile, PUBG Mobile, Trò tự đặt tên rất dài]
+nhả tay menu vẫn còn: false
+giữ thẻ ở Trang chủ cũng ra menu: false
+macro ghi được: [{"k":"a","hold":120,"next":490},{"k":"rb+a","hold":140,"next":430},{"k":"rs:right","hold":190,"next":190},{"k":"rs:down-right","hold":100,"next":100},{"k":"rs:down","hold":150,"next":380},{"k":"rb","hold":70,"next":170}]
+  (cần: a, rb+a, rs:right, rs:down-right, rs:down, rb)
+== h_ready
+  ĐẠT  thêm khi máy chưa cài game: [eFootball, FC Mobile]
+  ĐẠT  đã có rồi thì không mời thêm nữa
+  ĐẠT  máy không có FC Mobile thì không tự thêm
+  ĐẠT  cài game sau: gắn vào trò đã có, [eFootball, FC Mobile]
+  ĐẠT  đã xóa thì không tự thêm lại
+  ĐẠT  máy có sẵn game thì tự thêm
+  ĐẠT  bật Tự bật cũng hỏi trước
+  ĐẠT  bấm Chơi lần đầu thì hỏi trước
+  ĐẠT  chưa đồng ý thì chưa chạy
+== h_quick
+  ĐẠT  trò mới thì tự nhắc cạnh nút nổi
+  ĐẠT  đang chỉ chỗ thì tạm dừng map
+  ĐẠT  lùi lại thì hỏi lại nút Chuyền
+  ĐẠT  xong thì chạy tiếp
+  ĐẠT  nhớ là đã đặt
+  ĐẠT  joystick lưu 0.17, 0.7 (chạm 0.17, 0.7)
+  ĐẠT  pass lưu 0.76, 0.8 (chạm 0.76, 0.8)
+  ĐẠT  shoot lưu 0.925, 0.52 (chạm 0.925, 0.52)
+  ĐẠT  through lưu 0.835, 0.585 (chạm 0.835, 0.585)
+  ĐẠT  dash lưu 0.88, 0.86 (chạm 0.88, 0.86)
+  ĐẠT  menu nút nổi có Đặt nút nhanh
+  ĐẠT  thoát giữa chừng thì giữ nguyên chỗ cũ
+  ĐẠT  thoát giữa chừng thì chạy tiếp
+== k_chat
+  ĐẠT  gửi xong: null
+  ĐẠT  chủ app nhận được tin
+  ĐẠT  kèm thông tin máy: Đọc chữ: chạy tốt
+  ĐẠT  đang đợi trả lời: nửa tiếng hỏi một lần
+  ĐẠT  đang mở màn chat thì thấy trả lời ngay
+  ĐẠT  mở ra là đã đọc
+  ĐẠT  chủ app biết khách đã xem
+  ĐẠT  gửi ảnh
+  ĐẠT  mất mạng: tin nằm chờ, có báo
+  ĐẠT  có mạng lại, chạm là gửi được: null
+  ĐẠT  chạy nền: hiện thông báo có trả lời
+  ĐẠT  mở app thì mời xem trả lời
+  ĐẠT  Cài đặt ghi số tin mới
+  ĐẠT  thông báo chung hiện ở Trang chủ
+  ĐẠT  ẩn được
+== k_update
+  ĐẠT  chưa duyệt thì khách không thấy
+  ĐẠT  duyệt rồi thì khách thấy bản mới
+  ĐẠT  thẻ bản mới ở Trang chủ
+  ĐẠT  tải lỗi thì báo, bấm lại được
+  ĐẠT  bản quá cũ thì bắt cập nhật
+== k_buy
+  ĐẠT  kích hoạt thật qua ADB máy ảo: SocketMapper
+  ĐẠT  chưa bán: miễn phí, có vé
+  ĐẠT  miễn phí thì không nói gì về dùng thử
+  ĐẠT  miễn phí thì bấm Bắt đầu là chạy: running
+  ĐẠT  vé thật: phần chạy nền nhận
+  ĐẠT  không vé: phần chạy nền từ chối
+  ĐẠT  vé sửa chữ ký: từ chối
+  ĐẠT  vé của máy khác: từ chối
+  ĐẠT  Đá AI cũng cần vé
+  ĐẠT  từ chối thì không chạy gì
+  ĐẠT  chưa nối được máy chủ lần nào: cho dùng tạm
+  ĐẠT  quá một ngày vẫn chưa nối được thì thôi: 1000000000
+  ĐẠT  bật bán: máy này được dùng thử, vé miễn phí bị thu
+  ĐẠT  Trang chủ ghi có 3 ngày dùng thử
+  ĐẠT  bấm Bắt đầu: tính dùng thử rồi chạy
+  ĐẠT  đang dùng thử
+  ĐẠT  ô nhỏ ghi còn bao lâu
+  ĐẠT  Cài đặt có nhóm Tài khoản
+  ĐẠT  gỡ ra cài lại: vẫn tính tiếp, không được thử lại từ đầu
+  ĐẠT  hết thử giữa trận: không cắt ngang
+  ĐẠT  giữa trận vẫn chỉnh nút được
+  ĐẠT  hết thử đã lâu mà vẫn để chạy: dừng
+  ĐẠT  có thông báo hết dùng thử
+  ĐẠT  Trang chủ: hết dùng thử, nút thành mở khóa
+  ĐẠT  ô bật nhanh cũng không bật được
+  ĐẠT  tự bật và Đá AI cũng bị chặn
+  ĐẠT  bấm mở khóa ra trang giá
+  ĐẠT  email sai thì nhắc
+  ĐẠT  gửi mã xong qua bước nhập mã
+  ĐẠT  mã sai thì báo
+  ĐẠT  đủ 6 số là tự đăng nhập, quay về mua tiếp
+  ĐẠT  ra màn chuyển khoản
+  ĐẠT  chụp màn hình rồi đọc QR ra đúng đơn: 00020101021238540010A00000072701240006970422011001234567890208QRIBFTTA53037045405490005802VN62120808PMAKV9QB6304D328
+  ĐẠT  đã lưu ảnh QR vào thư viện: 1
+  ĐẠT  chủ app thấy khách báo đã chuyển
+  ĐẠT  ngân hàng báo tiền về
+  ĐẠT  màn hình tự chuyển sang đã mở khóa
+  ĐẠT  tài khoản đã là trọn đời
+  ĐẠT  mua xong chơi được ngay
+  ĐẠT  đang giữ chỗ chơi
+  ĐẠT  đã mua thì không còn nhắc dùng thử
+== k_seat
+  ĐẠT  kích hoạt thật qua ADB máy ảo: SocketMapper
+  ĐẠT  mã sai thì báo
+  ĐẠT  mã đúng thì mở khóa
+  ĐẠT  máy này chơi
+  ĐẠT  máy hai hỏi chơi: được báo máy này đang chơi ({"error":"may_khac","message":"Tài khoản đang chơi ở Google sdk_gphone64_x86_64. Chơi ở đây thì máy kia sẽ dừng.","other":"Google sdk_gphone64_x86_64","busy":true,"free":false,"left":5})
+  ĐẠT  máy hai chuyển sang
+  ĐẠT  máy này dừng khi mất chỗ
+  ĐẠT  có thông báo máy nào vừa vào chơi
+  ĐẠT  Trang chủ ghi đang chơi ở máy khác
+  ĐẠT  bấm Bắt đầu thì hỏi chuyển máy
+  ĐẠT  chuyển về máy này rồi chạy
+  ĐẠT  đã dùng 2 lượt: còn 3
+  ĐẠT  màn Tài khoản thấy đủ hai máy và số lượt
+  ĐẠT  quá 5 lượt thì báo ngày có lượt mới
+  ĐẠT  không chạy
+  ĐẠT  máy đang giữ chỗ thì vẫn chơi bình thường
+  ĐẠT  đăng xuất: hết quyền
+  ĐẠT  đăng nhập lại không mất lượt
+== k_wide
+  ĐẠT  máy nằm ngang
+  ĐẠT  đang dùng thử: nút chính hiện trọn
+  ĐẠT  hết dùng thử: nút mở khóa hiện trọn
+  ĐẠT  trang giá: thấy giá và nút mua
+  ĐẠT  đăng nhập: thấy ô email và nút gửi mã
+  ĐẠT  đang mở bàn phím vẫn thấy ô email
+  ĐẠT  gửi mã
+  ĐẠT  đang mở bàn phím vẫn thấy ô mã
+  ĐẠT  vào được, quay về mua tiếp
+  ĐẠT  ra màn chuyển khoản
+  ĐẠT  mã QR hiện trọn, không phải cuộn
+  ĐẠT  chụp màn hình ngang đọc được QR
+  ĐẠT  xoay máy hay đổi nền giữa chừng vẫn giữ đơn
+  ĐẠT  tiền về là mở khóa
+  ĐẠT  nút Chơi ngay hiện trọn
+  ĐẠT  nhắn tin: thấy cách tự xử lý
+  ĐẠT  đang mở bàn phím vẫn thấy ô nhắn
+== m_need
+  ĐẠT  thiếu quyền: hiện hướng dẫn có nút mở cài đặt
+  ĐẠT  mở đúng trang cài đặt:   topResumedActivity=ActivityRecord{103158c u0 com.android.settings/.spa.SpaActivity t195}
+  ĐẠT  quay về chưa bật: chỉ cách gỡ khóa mờ
+  ĐẠT  vừa bật là tự quay về PadMap
+  ĐẠT  tự làm nốt việc đang dở
+  ĐẠT  vẫn đứng ở PadMap
+  ĐẠT  không còn trang cài đặt nằm dưới
+== n_pair
+  ĐẠT  dịch vụ ghép nối chạy
+  ĐẠT  lần 1: có ô nhập mã, chạm vào không mở app
+  ĐẠT  dịch vụ ghép nối chạy
+  ĐẠT  lần 2: có ô nhập mã, chạm vào không mở app
+  ĐẠT  dịch vụ ghép nối chạy
+  ĐẠT  lần 3: có ô nhập mã, chạm vào không mở app
+== h_engine
+kích hoạt: true sau 0 ms, màn ngang=true
+  ĐẠT  màn nằm ngang
+PadMap 0.66 đang chạy: GameSir-Nova 2 Lite (/dev/input/event13) | Bảng phím: Generic.kl (3537:1010)
+  ĐẠT  số cú: 15 (cần 15)
+  ĐẠT  A chuyền: 0.785,0.840 tới 0.785,0.840 trong 105 ms
+  ĐẠT  X chuyền bổng: 0.785,0.840 tới 0.785,0.710 trong 165 ms
+  ĐẠT  RB+B cứa lòng: 0.900,0.570 tới 0.900,0.700 trong 167 ms
+  ĐẠT  LB+B sút lốp: 0.900,0.570 tới 0.900,0.440 trong 168 ms
+  ĐẠT  LT+X giả sút: 0.900,0.570 tới 0.840,0.570 trong 168 ms
+  ĐẠT  LT+B sút uy lực: 0.900,0.570 tới 0.960,0.570 trong 167 ms
+  ĐẠT  LB đổi người: 0.785,0.840 tới 0.785,0.840 trong 60 ms
+  ĐẠT  LT+A lốp nhẹ, chạm 1: 0.785,0.840 tới 0.785,0.840 trong 45 ms
+  ĐẠT  LT+A lốp nhẹ, chạm 2: 0.785,0.840 tới 0.785,0.840 trong 46 ms
+  ĐẠT  RB+Y thủ môn: 0.800,0.620 tới 0.800,0.750 trong 166 ms
+  ĐẠT  RT giữ chạy: 0.895,0.810 tới 0.895,0.810 trong 399 ms
+  ĐẠT  R3 kỹ thuật khi đang chạy: 0.895,0.810 tới 0.895,0.810 trong 78 ms
+  ĐẠT  chạy tiếp: 0.895,0.810 tới 0.895,0.810 trong 380 ms
+  ĐẠT  cần phải gạt sang phải: 0.895,0.810 tới 0.978,0.810 trong 127 ms
+  ĐẠT  chạy tiếp: 0.895,0.810 tới 0.895,0.810 trong 771 ms
+nhật ký:
+ nhả
+NÚT  code=311  bấm
+NÚT  code=305  bấm
+NÚT  code=305  nhả
+NÚT  code=311  nhả
+NÚT  code=310  bấm
+NÚT  code=305  bấm
+NÚT  code=305  nhả
+NÚT  code=310  nhả
+TRỤC code=10  giá trị=255  (0..255)
+NÚT  code=307  bấm
+NÚT  code=307  nhả
+TRỤC code=10  giá trị=0  (0..255)
+TRỤC code=10  giá trị=255  (0..255)
+NÚT  code=305  bấm
+NÚT  code=305  nhả
+TRỤC code=10  giá trị=0  (0..255)
+NÚT  code=310  bấm
+NÚT  code=310  nhả
+TRỤC code=10  giá trị=255  (0..255)
+NÚT  code=304  bấm
+NÚT  code=304  nhả
+TRỤC code=10  giá trị=0  (0..255)
+NÚT  code=311  bấm
+NÚT  code=308  bấm
+NÚT  code=308  nhả
+NÚT  code=311  nhả
+TRỤC code=9  giá trị=255  (0..255)
+NÚT  code=318  bấm
+NÚT  code=318  nhả
+TRỤC code=9  giá trị=0  (0..255)
+== o_ai
+  wifi_on lúc đầu: 1
+  ĐẠT  kích hoạt thật qua ADB máy ảo: SocketMapper
+  ĐẠT  có vé chơi
+  khung 2340x1080
+  bắt đầu: Đang tự đá
+  ĐẠT  bấm Continue ở danh sách
+  ĐẠT  xoay mãi thì tự tắt Wi-Fi, sau 24s
+  ĐẠT  Wi-Fi tự bật lại, wifi_on=1
+  ĐẠT  game nối lại được
+  ĐẠT  chọn bừa một đội: 0
+  ĐẠT  đội đã chọn thì bấm Next
+  ĐẠT  bảng hỏi thì bấm Enter
+  ĐẠT  bấm chặng đang sáng
+  ĐẠT  không bấm nhầm chỗ nào
+  bước: [list>spin, mạng về sau 28s, spin>team, đội 0, team>ask, ask>stage, chặng 0, stage>done]
+  đọc chữ: [team, next, enterw, stage]
+  {"st":"run","done":0,"target":0,"last":"Sự kiện có nhiều chặng → bấm chặng đang sáng (đọc chữ)","end":"","warn":"","stuck":0,"secs":57,"relaunch":0,"net":1,"skipped":0}
+  ĐẠT  chỉ nối lại mạng một lần
+  bắt đầu: Đang tự đá
+  ĐẠT  chặng 3 ngoài màn: vuốt tìm rồi bấm
+  bước: [vuốt@stage, chặng 2, stage>done]
+  bắt đầu: Đang tự đá
+  ĐẠT  xoay ngắn thì chờ, không tắt mạng
+  ĐẠT  chặng tối hết thì bỏ qua, sang sự kiện sau
+  ĐẠT  ghi nhận bỏ qua 1 sự kiện
+  bước: [list>spin, spin>stage, vuốt@stage, vuốt@stage, vuốt@stage, stage>list, list>done]
+  {"st":"run","done":0,"target":0,"last":"Nút Continue → bấm (thẻ chưa có tích)","end":"","warn":"","stuck":0,"secs":34,"relaunch":0,"net":0,"skipped":1}
+  ĐẠT  xong việc Wi-Fi vẫn bật
+  nhật ký:
+PadMap server 0.66 bắt đầu, uid=0
+PadMap: đang nghe cổng 41837
+
