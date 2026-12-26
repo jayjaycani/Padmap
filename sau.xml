@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="introSeen" value="true" />
+    <boolean name="tipDone" value="true" />
+    <long name="updAt" value="1798299167010" />
+    <boolean name="adbPaired" value="true" />
+    <string name="dau_rieng">con-nguyen</string>
+    <string name="serverToken">58df3c798f8e4de89ef2c2f474dc65d0b58469c65e8742f98eb5845ea30ac028</string>
+    <int name="newsSeen" value="4" />
+    <string name="updJson">{&quot;build&quot;:175,&quot;name&quot;:&quot;0.75&quot;,&quot;url&quot;:&quot;https:\/\/github.com\/jayjaycani\/Padmap\/releases\/download\/build-75\/PadMap.apk&quot;}</string>
+</map>

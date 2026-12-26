@@ -1,0 +1,11 @@
+ĐẠT  cài bản khách đang dùng
+ĐẠT  bản cũ có dữ liệu để giữ (326 byte)
+ĐẠT  cài đè bản mới lên bản cũ
+    versionName=0.80
+ĐẠT  bản mới mở được sau khi cài đè
+ĐẠT  dữ liệu cũ còn nguyên
+  mục cũ: ['adbPaired', 'dau_rieng', 'introSeen', 'serverToken', 'tipDone']
+  mục mất sau khi nâng cấp: []
+ĐẠT  mở lại lần nữa vẫn chạy
+ĐẠT  không văng
+ĐẠT  bản chính thức cũ hơn thì tự báo: Có bản mới 0.75
