@@ -1,0 +1,300 @@
+12-26 04:09:27.300  3653  3653 W vn.padmap.app: ClassLoaderContext size mismatch. expected=1, actual=2 (PCL[/system/framework/android.test.mock.jar*2077058553:/system/framework/android.test.runner.jar*3846605392] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553];PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk*1398547923:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes2.dex*4067691388:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes3.dex*1952226120:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes4.dex*
+12-26 04:09:27.301  3653  3653 W vn.padmap.app: Found duplicate classes, falling back to extracting from APK : /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:09:27.301  3653  3653 W vn.padmap.app: NOTE: This wastes RAM and hurts startup performance.
+12-26 04:09:27.301  3653  3653 W vn.padmap.app: Found duplicated class when checking oat files: 'Landroidx/concurrent/futures/ListenableFutureKt$await$$inlined$suspendCancellableCoroutine$lambda$1;' in /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk and /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:09:27.301  3653  3653 W vn.padmap.app: 
+12-26 04:09:27.317  3653  3653 W vn.padmap.app: ClassLoaderContext size mismatch. expected=1, actual=2 (PCL[] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194];PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk*1398547923:/da
+12-26 04:09:27.317  3653  3653 W vn.padmap.app: Found duplicate classes, falling back to extracting from APK : /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk
+12-26 04:09:27.317  3653  3653 W vn.padmap.app: NOTE: This wastes RAM and hurts startup performance.
+12-26 04:09:27.317  3653  3653 W vn.padmap.app: Found duplicated class when checking oat files: 'Landroid/support/v4/app/INotificationSideChannel$Default;' in /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk and /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk
+12-26 04:09:27.317  3653  3653 W vn.padmap.app: 
+12-26 04:09:27.696  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/app/Instrumentation;->execStartActivity(Landroid/content/Context;Landroid/os/IBinder;Landroid/os/IBinder;Landroid/app/Activity;Landroid/content/Intent;ILandroid/os/Bundle;)Landroid/app/Instrumentation$ActivityResult; (light greylist, linking)
+12-26 04:09:27.696  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/app/Instrumentation;->execStartActivity(Landroid/content/Context;Landroid/os/IBinder;Landroid/os/IBinder;Ljava/lang/String;Landroid/content/Intent;ILandroid/os/Bundle;)Landroid/app/Instrumentation$ActivityResult; (light greylist, linking)
+12-26 04:09:27.700  3653  3653 I AndroidJUnitRunner: newApplication com.padmap.PadApp
+12-26 04:09:27.707  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/os/ServiceManager;->getService(Ljava/lang/String;)Landroid/os/IBinder; (light greylist, reflection)
+12-26 04:09:27.710  3653  3653 W vn.padmap.app: Accessing hidden field Landroid/os/Trace;->TRACE_TAG_APP:J (light greylist, reflection)
+12-26 04:09:27.710  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (light greylist, reflection)
+12-26 04:09:27.761  3653  3669 I TestRunner: run started: 1 tests
+12-26 04:09:27.763  3653  3669 I TestRunner: started: k_chat(com.padmap.ShotsTest)
+12-26 04:09:27.953  1925  3442 I ActivityManager: START u0 {flg=0x14008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:27.999  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: PRE_ON_CREATE
+12-26 04:09:28.101  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: CREATED
+12-26 04:09:28.104  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: STARTED
+12-26 04:09:28.109  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: RESUMED
+12-26 04:09:29.511  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:09:29.511  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:09:29.511  3653  3653 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->traceCounter(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:09:29.512  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +1s523ms
+12-26 04:09:29.681  1877  1918 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:29.681  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:30.845  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: PAUSED
+12-26 04:09:31.057  1925  2121 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:31.222  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: PRE_ON_CREATE
+12-26 04:09:31.258  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: CREATED
+12-26 04:09:31.261  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: STARTED
+12-26 04:09:31.262  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: RESUMED
+12-26 04:09:31.382  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.ChatActivity to vn.padmap.app/com.padmap.ChatActivity#1
+12-26 04:09:31.626  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +360ms
+12-26 04:09:31.633  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: STOPPED
+12-26 04:09:31.633  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@4eee543 in: DESTROYED
+12-26 04:09:31.821  1877  2306 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:31.821  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:32.836  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: PAUSED
+12-26 04:09:33.269  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: PRE_ON_CREATE
+12-26 04:09:33.305  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: CREATED
+12-26 04:09:33.306  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: STARTED
+12-26 04:09:33.307  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: RESUMED
+12-26 04:09:33.667  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +349ms
+12-26 04:09:33.763  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: STOPPED
+12-26 04:09:33.764  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@c413068 in: DESTROYED
+12-26 04:09:33.771  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{91b4a8a token=Token{b62bcf5 ActivityRecord{ee1a2c u0 vn.padmap.app/com.padmap.ChatActivity t78}}}#0
+12-26 04:09:33.856  1877  1918 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:33.856  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:34.593  3653  3658 I vn.padmap.app: Compiler allocated 4MB to compile void android.widget.TextView.<init>(android.content.Context, android.util.AttributeSet, int, int)
+12-26 04:09:34.625  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.ChatActivity to vn.padmap.app/com.padmap.ChatActivity#1
+12-26 04:09:33.061  1925  2121 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:36.215  3653  3680 I chatty  : uid=10067(vn.padmap.app) identical 3 lines
+12-26 04:09:37.445  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: PAUSED
+12-26 04:09:37.648  1925  1936 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:37.904  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: PRE_ON_CREATE
+12-26 04:09:37.949  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: CREATED
+12-26 04:09:37.950  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: STARTED
+12-26 04:09:37.952  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: RESUMED
+12-26 04:09:38.062  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.ChatActivity to vn.padmap.app/com.padmap.ChatActivity#1
+12-26 04:09:38.219  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +286ms
+12-26 04:09:38.259  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: STOPPED
+12-26 04:09:38.260  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@2ecf296 in: DESTROYED
+12-26 04:09:38.265  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{adfd2ec token=Token{1f0819f ActivityRecord{53ebf3e u0 vn.padmap.app/com.padmap.ChatActivity t79}}}#0
+12-26 04:09:38.408  1877  2000 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:38.408  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:39.688  3653  3705 W GooglePlayServicesUtil: vn.padmap.app requires the Google Play Store, but it is missing.
+12-26 04:09:43.823  3653  3705 W GooglePlayServicesUtil: vn.padmap.app requires the Google Play Store, but it is missing.
+12-26 04:09:45.345  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: PAUSED
+12-26 04:09:45.603  1925  3093 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:45.780  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: PRE_ON_CREATE
+12-26 04:09:45.833  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: CREATED
+12-26 04:09:45.840  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: STARTED
+12-26 04:09:45.841  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: RESUMED
+12-26 04:09:46.044  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +271ms
+12-26 04:09:46.253  1877  2000 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:46.253  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:46.290  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: STOPPED
+12-26 04:09:46.291  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8d23a50 in: DESTROYED
+12-26 04:09:46.300  1877  1914 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{703644f token=Token{cf9beae ActivityRecord{cc79b29 u0 vn.padmap.app/com.padmap.ChatActivity t80}}}#0
+12-26 04:09:53.017  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: PAUSED
+12-26 04:09:53.606  1925  1936 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:53.683  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: STOPPED
+12-26 04:09:53.684  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@7080181 in: DESTROYED
+12-26 04:09:53.805  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: PRE_ON_CREATE
+12-26 04:09:53.850  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: CREATED
+12-26 04:09:53.851  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: STARTED
+12-26 04:09:53.857  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: RESUMED
+12-26 04:09:54.257  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +400ms
+12-26 04:09:54.447  1877  2306 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:54.447  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:57.214  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: PAUSED
+12-26 04:09:57.430  1925  2990 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:09:57.645  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: PRE_ON_CREATE
+12-26 04:09:57.724  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: CREATED
+12-26 04:09:57.730  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: STARTED
+12-26 04:09:57.730  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: RESUMED
+12-26 04:09:57.799  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.ChatActivity to vn.padmap.app/com.padmap.ChatActivity#1
+12-26 04:09:58.097  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +420ms
+12-26 04:09:58.213  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: STOPPED
+12-26 04:09:58.214  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@8db64e6 in: DESTROYED
+12-26 04:09:58.228  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{33ac4d8 token=Token{57197bb ActivityRecord{8b42c4a u0 vn.padmap.app/com.padmap.ChatActivity t82}}}#0
+12-26 04:09:58.262  1877  2000 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:09:58.262  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:00.160  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: PAUSED
+12-26 04:10:00.500  3755  3755 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 04:10:00.564  3755  3755 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-26 04:10:00.568  3755  3755 D AndroidRuntime: Shutting down VM
+12-26 04:10:00.662  3769  3769 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 04:10:00.727  3769  3769 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-26 04:10:00.735  3769  3769 D AndroidRuntime: Shutting down VM
+12-26 04:10:00.817  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: STOPPED
+12-26 04:10:00.818  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@27367a6 in: DESTROYED
+12-26 04:10:00.822  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{5912b03 token=Token{645fb2 ActivityRecord{b8bcdbd u0 vn.padmap.app/com.padmap.ChatActivity t83}}}#0
+12-26 04:10:03.781  1925  3093 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:10:03.932  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: PRE_ON_CREATE
+12-26 04:10:03.976  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: CREATED
+12-26 04:10:03.981  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: STARTED
+12-26 04:10:03.985  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: RESUMED
+12-26 04:10:03.993  3653  3801 W padmap  : máy chủ 1: /api/messages: ConnectException Failed to connect to /10.0.2.2:8787
+12-26 04:10:04.268  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +310ms
+12-26 04:10:04.480  1877  2306 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:04.481  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:05.722  3653  3805 W padmap  : máy chủ 1: /api/send: ConnectException Failed to connect to /10.0.2.2:8787
+12-26 04:10:06.963  3806  3806 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 04:10:06.995  3806  3806 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-26 04:10:06.998  3806  3806 D AndroidRuntime: Shutting down VM
+12-26 04:10:07.055  3820  3820 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 04:10:07.085  3820  3820 D AndroidRuntime: Calling main entry com.android.commands.svc.Svc
+12-26 04:10:07.087  3820  3820 D AndroidRuntime: Shutting down VM
+12-26 04:10:11.020  3653  3668 I vn.padmap.app: Waiting for a blocking GC ProfileSaver
+12-26 04:10:16.730  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: PAUSED
+12-26 04:10:17.171  1925  1925 D ZenLog  : disable_effects: 0|vn.padmap.app|9|null|10067,booleanState
+12-26 04:10:17.398  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: STOPPED
+12-26 04:10:17.398  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@99d51a7 in: DESTROYED
+12-26 04:10:17.413  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{9a039c token=Token{e47470f ActivityRecord{8a8746e u0 vn.padmap.app/com.padmap.ChatActivity t84}}}#0
+12-26 04:10:23.152  1925  3803 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:23.424  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: PRE_ON_CREATE
+12-26 04:10:23.530  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: CREATED
+12-26 04:10:23.531  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: STARTED
+12-26 04:10:23.691  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: RESUMED
+12-26 04:10:23.863  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.MainActivity to vn.padmap.app/com.padmap.MainActivity#1
+12-26 04:10:24.988  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +1s572ms
+12-26 04:10:25.203  1877  2306 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:25.203  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:26.817  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: PAUSED
+12-26 04:10:27.029  1925  3442 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:27.307  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: PRE_ON_CREATE
+12-26 04:10:27.433  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: CREATED
+12-26 04:10:27.434  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: STARTED
+12-26 04:10:27.453  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: RESUMED
+12-26 04:10:27.522  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.MainActivity to vn.padmap.app/com.padmap.MainActivity#2
+12-26 04:10:27.776  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +453ms
+12-26 04:10:27.962  1877  1914 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:27.962  1877  1914 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:28.148  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: STOPPED
+12-26 04:10:28.152  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cd19f3d in: DESTROYED
+12-26 04:10:28.167  3653  3653 E WindowManager: android.view.WindowLeaked: Activity com.padmap.MainActivity has leaked window DecorView@3808576[MainActivity] that was originally added here
+12-26 04:10:28.167  3653  3653 E WindowManager: 	at com.padmap.Dlg.show(Dlg.kt:153)
+12-26 04:10:28.167  3653  3653 E WindowManager: 	at com.padmap.Chat.popup(Chat.kt:111)
+12-26 04:10:28.167  3653  3653 E WindowManager: 	at com.padmap.MainActivity.onResume(MainActivity.kt:653)
+12-26 04:10:28.171  1877  1914 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{d5daa4 token=Token{90f7537 ActivityRecord{6e96236 u0 vn.padmap.app/com.padmap.MainActivity t85}}}#0
+12-26 04:10:29.427  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: PAUSED
+12-26 04:10:29.637  1925  2509 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:29.811  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: PRE_ON_CREATE
+12-26 04:10:29.853  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: CREATED
+12-26 04:10:29.853  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: STARTED
+12-26 04:10:29.866  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: RESUMED
+12-26 04:10:30.415  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +562ms
+12-26 04:10:30.474  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: STOPPED
+12-26 04:10:30.480  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@9c416a5 in: DESTROYED
+12-26 04:10:30.487  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{69a68a0 token=Token{10dcda3 ActivityRecord{77968d2 u0 vn.padmap.app/com.padmap.MainActivity t86}}}#0
+12-26 04:10:30.587  1877  2188 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:30.587  1877  2188 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:31.763  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: PAUSED
+12-26 04:10:32.045  1925  3442 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:32.227  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: PRE_ON_CREATE
+12-26 04:10:32.291  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: CREATED
+12-26 04:10:32.293  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: STARTED
+12-26 04:10:32.330  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: RESUMED
+12-26 04:10:32.400  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.MainActivity to vn.padmap.app/com.padmap.MainActivity#1
+12-26 04:10:32.655  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +435ms
+12-26 04:10:32.871  1877  1918 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:32.871  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:33.926  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: STOPPED
+12-26 04:10:33.927  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@f94a3aa in: DESTROYED
+12-26 04:10:35.928  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: PAUSED
+12-26 04:10:36.116  1925  3093 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.ChatActivity} from uid 10067
+12-26 04:10:36.345  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: PRE_ON_CREATE
+12-26 04:10:36.392  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: CREATED
+12-26 04:10:36.394  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: STARTED
+12-26 04:10:36.394  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: RESUMED
+12-26 04:10:36.786  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.ChatActivity: +414ms
+12-26 04:10:36.841  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: STOPPED
+12-26 04:10:36.842  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@e039cc0 in: DESTROYED
+12-26 04:10:36.859  1877  2306 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{f02e04c token=Token{b6be87f ActivityRecord{23df59e u0 vn.padmap.app/com.padmap.MainActivity t88}}}#0
+12-26 04:10:36.991  1877  1914 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:36.991  1877  1914 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:37.297  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: PAUSED
+12-26 04:10:37.575  3653  3669 I TestRunner: finished: k_chat(com.padmap.ShotsTest)
+12-26 04:10:37.728  3653  3669 I chatty  : uid=10067(vn.padmap.app) identical 2 lines
+12-26 04:10:37.980  3653  3669 I chatty  : uid=10067(vn.padmap.app) identical 3 lines
+12-26 04:10:38.079  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: STOPPED
+12-26 04:10:38.079  3653  3653 D LifecycleMonitor: Lifecycle status change: com.padmap.ChatActivity@24d8c1e in: DESTROYED
+12-26 04:10:38.083  3653  3669 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
+12-26 04:10:38.085  1877  2188 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{53b1512 token=Token{f207c9d ActivityRecord{a21ef74 u0 vn.padmap.app/com.padmap.ChatActivity t89}}}#0
+12-26 04:10:38.092  1925  2121 I ActivityManager: Force stopping vn.padmap.app appid=10067 user=0: finished inst
+12-26 04:10:38.092  1925  2121 I ActivityManager: Killing 3653:vn.padmap.app/u0a67 (adj 0): stop vn.padmap.app
+12-26 04:10:38.098  3644  3644 D AndroidRuntime: Shutting down VM
+12-26 04:10:38.938  3933  3933 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 04:10:38.991  3933  3933 D AndroidRuntime: Calling main entry com.android.commands.am.Am
+12-26 04:10:38.994  1925  2121 I ActivityManager: Force stopping vn.padmap.app appid=10067 user=0: start instr
+12-26 04:10:39.006  1925  1945 I ActivityManager: Start proc 3942:vn.padmap.app/u0a67 for added application vn.padmap.app
+12-26 04:10:39.009  3942  3942 I vn.padmap.app: Late-enabling -Xcheck:jni
+12-26 04:10:39.021  3942  3942 W vn.padmap.app: Unexpected CPU variant for X86 using defaults: x86_64
+12-26 04:10:39.044  3942  3942 W ActivityThread: Package uses different ABI(s) than its instrumentation: package[vn.padmap.app]: x86_64, null instrumentation[vn.padmap.app.test]: null, null
+12-26 04:10:39.046  3942  3942 I vn.padmap.app: The ClassLoaderContext is a special shared library.
+12-26 04:10:39.046  3942  3942 I vn.padmap.app: The ClassLoaderContext is a special shared library.
+12-26 04:10:39.047  3942  3942 W vn.padmap.app: ClassLoaderContext classpath element mismatch for position 0. expected=/system/framework/android.test.mock.jar, found=/system/framework/android.test.runner.jar (PCL[/system/framework/android.test.mock.jar*2077058553:/system/framework/android.test.runner.jar*3846605392] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553])
+12-26 04:10:39.047  3942  3942 W vn.padmap.app: Found duplicate classes, falling back to extracting from APK : /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:10:39.047  3942  3942 W vn.padmap.app: NOTE: This wastes RAM and hurts startup performance.
+12-26 04:10:39.047  3942  3942 W vn.padmap.app: Found duplicated class when checking oat files: 'Ljunit/runner/BaseTestRunner;' in /system/framework/android.test.runner.jar and /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:10:39.047  3942  3942 W vn.padmap.app: 
+12-26 04:10:39.064  3942  3942 W vn.padmap.app: ClassLoaderContext classpath size mismatch for position 0. expected=0, found=6 (PCL[] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194])
+12-26 04:10:39.092  3942  3942 I vn.padmap.app: The ClassLoaderContext is a special shared library.
+12-26 04:10:39.092  3942  3942 I vn.padmap.app: The ClassLoaderContext is a special shared library.
+12-26 04:10:39.092  3942  3942 W vn.padmap.app: ClassLoaderContext size mismatch. expected=1, actual=2 (PCL[/system/framework/android.test.mock.jar*2077058553:/system/framework/android.test.runner.jar*3846605392] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553];PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk*1398547923:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes2.dex*4067691388:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes3.dex*1952226120:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk!classes4.dex*
+12-26 04:10:39.093  3942  3942 W vn.padmap.app: Found duplicate classes, falling back to extracting from APK : /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:10:39.093  3942  3942 W vn.padmap.app: NOTE: This wastes RAM and hurts startup performance.
+12-26 04:10:39.093  3942  3942 W vn.padmap.app: Found duplicated class when checking oat files: 'Landroidx/concurrent/futures/ListenableFutureKt$await$$inlined$suspendCancellableCoroutine$lambda$1;' in /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk and /data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk
+12-26 04:10:39.093  3942  3942 W vn.padmap.app: 
+12-26 04:10:39.110  3942  3942 W vn.padmap.app: ClassLoaderContext size mismatch. expected=1, actual=2 (PCL[] | PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194];PCL[/system/framework/android.test.runner.jar*3846605392:/system/framework/android.test.mock.jar*2077058553:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk*1746457270:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes2.dex*2383962967:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes3.dex*1974640383:/data/app/vn.padmap.app.test-HfcfpWD1hykCNRyWtZmWFw==/base.apk!classes4.dex*1794893194:/data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk*1398547923:/da
+12-26 04:10:39.111  3942  3942 W vn.padmap.app: Found duplicate classes, falling back to extracting from APK : /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk
+12-26 04:10:39.111  3942  3942 W vn.padmap.app: NOTE: This wastes RAM and hurts startup performance.
+12-26 04:10:39.111  3942  3942 W vn.padmap.app: Found duplicated class when checking oat files: 'Landroid/support/v4/app/INotificationSideChannel$Default;' in /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk and /data/app/vn.padmap.app-MjUst8sGw4GT4lQUoxHg0g==/base.apk
+12-26 04:10:39.111  3942  3942 W vn.padmap.app: 
+12-26 04:10:39.499  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/app/Instrumentation;->execStartActivity(Landroid/content/Context;Landroid/os/IBinder;Landroid/os/IBinder;Landroid/app/Activity;Landroid/content/Intent;ILandroid/os/Bundle;)Landroid/app/Instrumentation$ActivityResult; (light greylist, linking)
+12-26 04:10:39.500  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/app/Instrumentation;->execStartActivity(Landroid/content/Context;Landroid/os/IBinder;Landroid/os/IBinder;Ljava/lang/String;Landroid/content/Intent;ILandroid/os/Bundle;)Landroid/app/Instrumentation$ActivityResult; (light greylist, linking)
+12-26 04:10:39.503  3942  3942 I AndroidJUnitRunner: newApplication com.padmap.PadApp
+12-26 04:10:39.510  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/os/ServiceManager;->getService(Ljava/lang/String;)Landroid/os/IBinder; (light greylist, reflection)
+12-26 04:10:39.513  3942  3942 W vn.padmap.app: Accessing hidden field Landroid/os/Trace;->TRACE_TAG_APP:J (light greylist, reflection)
+12-26 04:10:39.513  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (light greylist, reflection)
+12-26 04:10:39.559  3942  3958 I TestRunner: run started: 1 tests
+12-26 04:10:39.560  3942  3958 I TestRunner: started: k_update(com.padmap.ShotsTest)
+12-26 04:10:39.757  1925  2121 I ActivityManager: START u0 {flg=0x14008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:39.806  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: PRE_ON_CREATE
+12-26 04:10:39.920  3942  3947 I vn.padmap.app: Compiler allocated 4MB to compile void android.widget.TextView.<init>(android.content.Context, android.util.AttributeSet, int, int)
+12-26 04:10:39.921  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: CREATED
+12-26 04:10:39.923  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: STARTED
+12-26 04:10:39.980  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: RESUMED
+12-26 04:10:42.020  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +2s254ms
+12-26 04:10:42.026  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:10:42.026  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:10:42.026  3942  3942 W vn.padmap.app: Accessing hidden method Landroid/os/Trace;->traceCounter(JLjava/lang/String;I)V (light greylist, reflection)
+12-26 04:10:42.204  1877  1914 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:42.204  1877  1914 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:44.665  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: PAUSED
+12-26 04:10:44.887  1925  3577 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:44.981  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: PRE_ON_CREATE
+12-26 04:10:45.103  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: CREATED
+12-26 04:10:45.115  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: STARTED
+12-26 04:10:45.133  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: RESUMED
+12-26 04:10:45.225  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.MainActivity to vn.padmap.app/com.padmap.MainActivity#1
+12-26 04:10:45.485  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +526ms
+12-26 04:10:45.635  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: STOPPED
+12-26 04:10:45.635  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4eee543 in: DESTROYED
+12-26 04:10:45.669  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{e7bd330 token=Token{bdf0873 ActivityRecord{d528ce2 u0 vn.padmap.app/com.padmap.MainActivity t90}}}#0
+12-26 04:10:45.677  1877  2188 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:45.677  1877  2188 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:46.956  3942  3953 I vn.padmap.app: NativeAlloc concurrent copying GC freed 7514(514KB) AllocSpace objects, 4(208KB) LOS objects, 49% free, 2MB/5MB, paused 5.328ms total 19.176ms
+12-26 04:10:46.996  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: PAUSED
+12-26 04:10:47.457  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: PRE_ON_CREATE
+12-26 04:10:47.586  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: CREATED
+12-26 04:10:47.593  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: STARTED
+12-26 04:10:47.694  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: RESUMED
+12-26 04:10:47.831  1877  1877 D SurfaceFlinger: duplicate layer name: changing vn.padmap.app/com.padmap.MainActivity to vn.padmap.app/com.padmap.MainActivity#2
+12-26 04:10:48.046  1925  1951 I ActivityManager: Displayed vn.padmap.app/com.padmap.MainActivity: +607ms
+12-26 04:10:48.266  1877  1918 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:48.266  1877  1918 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen vn.padmap.app#0
+12-26 04:10:48.383  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: STOPPED
+12-26 04:10:48.384  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@cedd2d1 in: DESTROYED
+12-26 04:10:48.391  1877  2000 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{d80bd9f token=Token{83a6b3e ActivityRecord{fc3dff9 u0 vn.padmap.app/com.padmap.MainActivity t91}}}#0
+12-26 04:10:50.046  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: PAUSED
+12-26 04:10:47.263  1925  3577 I ActivityManager: START u0 {flg=0x10008000 cmp=vn.padmap.app/com.padmap.MainActivity} from uid 10067
+12-26 04:10:50.346  3942  3958 I TestRunner: finished: k_update(com.padmap.ShotsTest)
+12-26 04:10:50.656  3942  3958 I chatty  : uid=10067(vn.padmap.app) identical 6 lines
+12-26 04:10:50.767  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: STOPPED
+12-26 04:10:50.768  3942  3942 D LifecycleMonitor: Lifecycle status change: com.padmap.MainActivity@4793552 in: DESTROYED
+12-26 04:10:50.780  3942  3942 E WindowManager: android.view.WindowLeaked: Activity com.padmap.MainActivity has leaked window DecorView@4901d17[MainActivity] that was originally added here
+12-26 04:10:50.780  3942  3942 E WindowManager: 	at com.padmap.Dlg.show(Dlg.kt:153)
+12-26 04:10:50.780  3942  3942 E WindowManager: 	at com.padmap.MainActivity.mustUpdate(MainActivity.kt:777)
+12-26 04:10:50.780  3942  3942 E WindowManager: 	at com.padmap.MainActivity.onResume(MainActivity.kt:653)
+12-26 04:10:50.787  1877  2188 W SurfaceFlinger: Attempting to destroy on removed layer: AppWindowToken{7ec298 token=Token{af3f47b ActivityRecord{707040a u0 vn.padmap.app/com.padmap.MainActivity t92}}}#0
+12-26 04:10:50.815  3942  3958 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored
+12-26 04:10:50.820  1925  3697 I ActivityManager: Force stopping vn.padmap.app appid=10067 user=0: finished inst
+12-26 04:10:50.820  1925  3697 I ActivityManager: Killing 3942:vn.padmap.app/u0a67 (adj 0): stop vn.padmap.app
+12-26 04:10:50.828  3933  3933 D AndroidRuntime: Shutting down VM

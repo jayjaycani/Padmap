@@ -1,0 +1,9 @@
+--------- beginning of main
+--------- beginning of system
+12-26 04:06:16.768  3163  3189 I padmap  : ensure: Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ., svc=null
+12-26 04:06:16.771  3163  3223 I padmap  : ensure: Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ., svc=null
+12-26 04:06:16.773  3163  3232 I padmap  : ensure: Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ., svc=null
+12-26 04:06:16.774  3163  3238 I padmap  : ensure: Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ., svc=null
+12-26 04:06:16.775  3163  3244 I padmap  : ensure: Android 10 trở xuống không có Gỡ lỗi không dây. Dùng Shizuku ở mục Công cụ., svc=null
+12-26 04:10:03.993  3653  3801 W padmap  : máy chủ 1: /api/messages: ConnectException Failed to connect to /10.0.2.2:8787
+12-26 04:10:05.722  3653  3805 W padmap  : máy chủ 1: /api/send: ConnectException Failed to connect to /10.0.2.2:8787

@@ -1,0 +1,22 @@
+== k_chat
+  ĐẠT  gửi xong: null
+  ĐẠT  chủ app nhận được tin
+  ĐẠT  kèm thông tin máy: Đọc chữ: chạy tốt
+  ĐẠT  đang đợi trả lời: nửa tiếng hỏi một lần
+  ĐẠT  đang mở màn chat thì thấy trả lời ngay
+  ĐẠT  mở ra là đã đọc
+  ĐẠT  chủ app biết khách đã xem
+  ĐẠT  gửi ảnh
+  ĐẠT  mất mạng: tin nằm chờ, có báo
+  ĐẠT  có mạng lại, chạm là gửi được: null
+  ĐẠT  chạy nền: hiện thông báo có trả lời
+  ĐẠT  mở app thì mời xem trả lời
+  ĐẠT  Cài đặt ghi số tin mới
+  ĐẠT  thông báo chung hiện ở Trang chủ
+  ĐẠT  ẩn được
+== k_update
+  ĐẠT  chưa duyệt thì khách không thấy
+  ĐẠT  duyệt rồi thì khách thấy bản mới
+  ĐẠT  thẻ bản mới ở Trang chủ
+  ĐẠT  tải lỗi thì báo, bấm lại được
+  ĐẠT  bản quá cũ thì bắt cập nhật
