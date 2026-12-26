@@ -85,12 +85,32 @@ export const cleanMail = e => {
   return m
 }
 
+/** Tài khoản của riêng một máy, có khi khách nhập mã mà không đăng nhập. "Email" dạng may:<máy>, không trùng được với email thật. */
+export const isAnon = a => !!a?.email?.startsWith('may:')
+export async function ownAccount(env, d) {
+  const e = 'may:' + d.id
+  await run(env, 'INSERT INTO accounts(email,created,seen) VALUES(?1,?2,?2) ON CONFLICT(email) DO NOTHING', e, now())
+  const a = await one(env, 'SELECT * FROM accounts WHERE email=?', e)
+  await run(env, 'UPDATE devices SET account_id=? WHERE id=?', a.id, d.id); d.account_id = a.id
+  return a
+}
+/** Khách nhập mã rồi mới thêm email: dồn quyền dùng, tin nhắn sang tài khoản email, bỏ tài khoản tạm. */
+async function mergeInto(env, from, to) {
+  const t = now(), q = (s, ...a) => env.DB.prepare(s).bind(...a), st = []
+  if (from.plan === 'life') st.push(q("UPDATE accounts SET plan='life', until=NULL, paid_at=COALESCE(paid_at,?), source=CASE WHEN plan='life' THEN source ELSE ? END WHERE id=?", from.paid_at || t, from.source, to.id))
+  else if (isFull(from, t) && to.plan !== 'life') st.push(q("UPDATE accounts SET until=?, plan='days', paid_at=COALESCE(paid_at,?), source=? WHERE id=?", (isFull(to, t) ? to.until : t) + from.until - t, from.paid_at || t, from.source, to.id))
+  await env.DB.batch([...st, q('UPDATE OR IGNORE gift_uses SET account_id=? WHERE account_id=?', to.id, from.id), q('DELETE FROM gift_uses WHERE account_id=?', from.id), q('UPDATE threads SET account_id=NULL WHERE account_id=?', from.id),
+    q('DELETE FROM moves WHERE account_id=?', from.id), q('UPDATE devices SET account_id=? WHERE account_id=?', to.id, from.id), q('DELETE FROM accounts WHERE id=?', from.id)])
+}
+
 /** Đăng nhập xong: gắn máy vào tài khoản. Quá số máy thì máy lâu không dùng nhất bị đăng xuất. */
 export async function link(env, s, d, email, name) {
-  const t = now()
+  const t = now(), tmp = await account(env, d.account_id)
+  if (isAnon(tmp) && tmp.blocked) throw new Err(403, 'bi_khoa', 'Máy này đang bị khóa. Nhắn cho PadMap để được giúp.')
   await run(env, 'INSERT INTO accounts(email,name,created,seen) VALUES(?1,?2,?3,?3) ON CONFLICT(email) DO UPDATE SET seen=?3, name=COALESCE(NULLIF(?2,\'\'),name)', email, clip(name, 80), t)
-  const a = await one(env, 'SELECT * FROM accounts WHERE email=?', email)
+  let a = await one(env, 'SELECT * FROM accounts WHERE email=?', email)
   if (a.blocked) throw new Err(403, 'bi_khoa', 'Tài khoản này đang bị khóa. Nhắn cho PadMap để được giúp.')
+  if (isAnon(tmp)) { await mergeInto(env, tmp, a); d.account_id = a.id; a = await account(env, a.id) }
   if (d.account_id !== a.id) await run(env, 'UPDATE devices SET account_id=? WHERE id=?', a.id, d.id)
   d.account_id = a.id
   if (d.net) await run(env, 'INSERT INTO nets(device_id,net,at) VALUES(?1,?2,?3) ON CONFLICT(device_id,net) DO UPDATE SET at=?3', d.id, d.net, t)
@@ -109,7 +129,7 @@ export async function link(env, s, d, email, name) {
   }
   return a
 }
-export async function unlink(env, d) { await run(env, 'UPDATE devices SET account_id=NULL WHERE id=?', d.id); d.account_id = null }
+export async function unlink(env, d) { if (isAnon(await account(env, d.account_id))) return; await run(env, 'UPDATE devices SET account_id=NULL WHERE id=?', d.id); d.account_id = null }
 
 /** Những lần chuyển sang máy khác đã tính trong 30 ngày qua. */
 export async function moves(env, s, a) {
@@ -176,7 +196,7 @@ export async function state(env, s, d, { withPrice = true } = {}) {
   if (a) {
     const m = await moves(env, s, a)
     const list = await all(env, 'SELECT id,model,seen,playing FROM devices WHERE account_id=? ORDER BY seen DESC', a.id)
-    o.account = { email: a.email, plan: isFull(a, t) ? a.plan : '', until: a.until || 0, moves: s.moves, left: m.left, next: m.next,
+    o.account = { email: isAnon(a) ? '' : a.email, anon: isAnon(a), plan: isFull(a, t) ? a.plan : '', until: a.until || 0, moves: s.moves, left: m.left, next: m.next,
       devices: list.map(x => ({ id: x.id, name: x.model, me: x.id === d.id, active: x.id === a.active_device, seen: x.seen })) }
   }
   return o

@@ -1,7 +1,7 @@
 // Cổng vào của máy chủ PadMap. App gọi /api/*, trang quản lý gọi /api/ql/*, ngân hàng báo tiền về qua /sepay.
 import { DAY, Err, body, clip, count, ipOf, json, limit, netOf, now, rand, same, sha, hmac, unb64u } from './util.js'
 import { canMail, settings } from './settings.js'
-import { addMessage, all, account, claim, cleanMail, device, isFull, link, markPlaying, one, openThread, price, register, run, startTrial, state, threadOf, touch, unlink } from './core.js'
+import { addMessage, all, account, claim, cleanMail, device, isFull, link, markPlaying, one, openThread, price, register, run, startTrial, state, threadOf, touch, unlink, isAnon } from './core.js'
 import { buy, orderView, redeem, sepay } from './pay.js'
 import { admin, view } from './admin.js'
 import { enter, guard, leave } from './owner.js'
@@ -110,7 +110,7 @@ async function api(env, ctx, req, url) {
       }
       return json({ ...orderView(s, o), told: o.told || !!b.told })
     }
-    case 'redeem': await limit(env, 'doi:' + d.id, 10, 3600); { const g = await redeem(env, d, b.code); return now_({ gift: g }) }
+    case 'redeem': await limit(env, 'doi:' + d.id, 10, 3600); await limit(env, 'doiip:' + ipOf(req), 60, 3600); { const g = await redeem(env, d, b.code); return now_({ gift: g }) }
     case 'messages': { // đọc cuộc trò chuyện; [read] = đang mở màn chat
       const t = await threadOf(env, d); if (!t) return json({ messages: [] })
       const list = await all(env, 'SELECT id,mine,text,image,at,read FROM messages WHERE thread_id=? AND id>? ORDER BY id DESC LIMIT 100', t.id, b.after | 0)
@@ -133,8 +133,8 @@ function tell(env, s, t, d, text, later, info = '', origin = '') {
   if (!canMail(s, env) || t.mailed > now() - 600) return
   later((async () => {
     await run(env, 'UPDATE threads SET mailed=? WHERE id=?', now(), t.id); const a = await account(env, d.account_id)
-    await sendMail(env, s, { to: s.owner_email, subject: `[PadMap] ${a?.email || d.model || 'Khách'}: ${text.replace(/\s+/g, ' ').slice(0, 60)}`, replyTo: a?.email,
-      text: `${text}\n\nTừ: ${a?.email || 'chưa đăng nhập'}${isFull(a) ? ' (đã mua)' : ''}\nMáy: ${d.model}, Android ${d.android}, bản ${d.build}\nCuộc số ${t.id}\n\nTrả lời: ${origin}/quan-ly/#tin/${t.id}${info ? '\n\n' + info : ''}` })
+    await sendMail(env, s, { to: s.owner_email, subject: `[PadMap] ${!isAnon(a) && a?.email || d.model || 'Khách'}: ${text.replace(/\s+/g, ' ').slice(0, 60)}`, replyTo: isAnon(a) ? undefined : a?.email,
+      text: `${text}\n\nTừ: ${isAnon(a) ? 'khách dùng mã, chưa có email' : a?.email || 'chưa đăng nhập'}${isFull(a) ? ' (đã mua)' : ''}\nMáy: ${d.model}, Android ${d.android}, bản ${d.build}\nCuộc số ${t.id}\n\nTrả lời: ${origin}/quan-ly/#tin/${t.id}${info ? '\n\n' + info : ''}` })
   })().catch(e => console.error('mail', e.message)))
 }
 /** [thr] = cuộc trò chuyện của máy đang hỏi; không truyền = chủ app xem. */

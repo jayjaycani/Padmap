@@ -97,10 +97,34 @@ test('mua: QR đúng chuẩn, SePay báo tiền, thiếu tiền, gửi trùng, x
 
 test('mã kích hoạt', async t => {
   const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true }); const a = await new s.Phone('A', '1.1.1.1').install()
-  const { codes } = await s.ql('ma', { n: 2, plan: 'days', days: 7, max: 1 }); eq(codes.length, 2); eq((await a.api('redeem', { code: codes[0] })).error, 'can_dang_nhap'); await a.login('m@y.vn')
+  const { codes } = await s.ql('ma', { n: 2, plan: 'days', days: 7, max: 1 }); eq(codes.length, 2); await a.login('m@y.vn')
   let r = await a.api('redeem', { code: codes[0].toLowerCase().replace(/(.{4})/g, '$1-') }); eq(r.plan, 'full'); eq(r.gift.days, 7); ok(r.end > r.now + 6 * 86400)
   eq((await a.api('redeem', { code: codes[0] })).error, 'ma_dung_roi'); r = await a.api('redeem', { code: codes[1] }); ok(r.end > r.now + 13 * 86400, 'cộng dồn ngày')
   const b = await new s.Phone('B', '2.2.2.2').install(); await b.login('n@y.vn'); eq((await b.api('redeem', { code: codes[0] })).error, 'ma_het'); eq((await b.api('redeem', { code: 'BAYBA' })).error, 'ma_sai')
+})
+
+test('mã cho shop: nhập là chơi, không cần email; thêm email sau; đếm theo shop; không lách được', async t => {
+  const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true }); const P = async (n, ip) => new s.Phone(n, ip).install()
+  let r = await s.ql('ma', { shop: ' Đồ chơi  Tuấn ', n: 5, plan: 'days', days: 30 }); eq(r.codes.length, 5); eq(r.shop, 'Đồ chơi Tuấn'); ok(r.codes.every(c => /^DOCHOITU[2-9A-HJKMNP-Z]{6}$/.test(c))); const c = r.codes
+  const a = await P('A', '1.1.1.1'); r = await a.api('redeem', { code: c[0].slice(0, 8).toLowerCase() + '-' + c[0].slice(8) }); eq(r.plan, 'full'); eq(r.account.anon, true); eq(r.account.email, ''); r = await a.start(); eq(r.seat, true); ok(readTicket(r.ticket).e > r.now)
+  eq((await (await P('B', '2.2.2.2')).api('redeem', { code: c[0] })).error, 'ma_het', 'mỗi mã một người'); eq((await a.api('redeem', { code: c[0] })).error, 'ma_dung_roi')
+  eq((await a.api('logout', {})).plan, 'full', 'chưa có email thì không đăng xuất được, khỏi mất quyền'); eq((await a.api('buy', { plan: 'life' })).error, 'can_dang_nhap')
+  // cài lại app vẫn còn
+  await a.install(); eq((await a.api('ping', {})).plan, 'full')
+  // thêm email sau: quyền, tin nhắn đi theo, đổi máy đăng nhập là có
+  await a.api('send', { text: 'chào shop' }); r = await a.login('a@y.vn'); eq(r.plan, 'full'); eq(r.account.email, 'a@y.vn'); eq(r.account.anon, false); ok(Math.abs(r.end - r.now - 30 * 86400) < 20); eq((await a.api('messages', {})).messages.length, 1); eq((await a.start()).seat, true)
+  const a2 = await P('A2', '3.3.3.3'); eq((await a2.login('a@y.vn')).plan, 'full'); eq((await s.ql('khach?q=may:', null, 'GET')).list.length, 0, 'tài khoản tạm đã dọn')
+  // email đã có sẵn ngày thì cộng dồn; mã dùng chung không xoay vòng được trên một máy
+  await s.ql('khach/tang', { emails: 'd@y.vn', plan: 'days', days: 10 }); const d = await P('D', '4.4.4.4'); await d.api('redeem', { code: c[1] }); r = await d.login('d@y.vn'); ok(Math.abs(r.end - r.now - 40 * 86400) < 20)
+  await s.ql('ma', { code: 'CHUNG', plan: 'days', days: 7, max: 50 }); const e = await P('E', '5.5.5.5'); await e.api('redeem', { code: 'CHUNG' }); await e.login('e@y.vn'); await e.api('logout', {}); eq((await e.api('redeem', { code: 'chung' })).error, 'ma_dung_roi')
+  // email đã mua trọn đời thì vẫn trọn đời, và mã trọn đời dồn sang email mới
+  await s.ql('khach/tang', { emails: 'v@y.vn', plan: 'life' }); const v = await P('V', '6.6.6.6'); await v.api('redeem', { code: c[2] }); eq((await v.login('v@y.vn')).account.plan, 'life')
+  const l = (await s.ql('ma', { shop: 'đồ chơi tuấn', n: 1, plan: 'life' })); eq(l.shop, 'Đồ chơi Tuấn', 'gõ khác hoa thường vẫn là một shop'); const g = await P('G', '7.7.7.7'); await g.api('redeem', { code: l.codes[0] }); eq((await g.login('g@y.vn')).account.plan, 'life')
+  // khách của shop tự mua
+  const o = await a.api('buy', { plan: 'life' }); await s.ql(`don/${o.id}/nhan`, {}); r = await s.ql('ma', null, 'GET'); assert.deepEqual([r.shops.length, r.shops[0].n, r.shops[0].used, r.shops[0].con, r.shops[0].bought], [1, 6, 4, 2, 1]); eq(r.free.length, 2); eq(r.list.length, 1)
+  eq((await s.ql('ma', { shop_off: 'Đồ chơi Tuấn' })).off, 2); eq((await (await P('H', '8.8.8.8')).api('redeem', { code: c[3] })).error, 'ma_sai'); eq((await a2.api('ping', {})).plan, 'full', 'tắt mã không đụng người đã dùng')
+  // bị khóa thì không thoát được bằng email mới
+  const x = await P('X', '1.2.3.4'); await s.ql('ma', { code: 'KHOA1', plan: 'days', days: 7, max: 1 }); await x.api('redeem', { code: 'KHOA1' }); const id = (await s.ql('khach?q=may:', null, 'GET')).list[0].id; await s.ql('khach/' + id, { do: 'block' }); eq((await x.login('x@y.vn')).error, 'bi_khoa')
 })
 
 test('nhắn tin: chưa đăng nhập, ảnh, chủ app trả lời, đăng nhập thì cuộc trò chuyện đi theo', async t => {

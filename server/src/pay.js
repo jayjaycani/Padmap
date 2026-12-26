@@ -1,6 +1,6 @@
 // Mua: tạo đơn kèm mã VietQR, nhận báo tiền về từ SePay (hoặc chủ app xác nhận tay), mở khóa.
 import { ABC, DAY, Err, now, rand, count, same } from './util.js'
-import { all, one, run, account, isFull, price } from './core.js'
+import { all, one, run, account, isAnon, isFull, ownAccount, price } from './core.js'
 import { missing } from './settings.js'
 import { vietqr } from './vietqr.js'
 import { sendMail, mailHtml, p } from './mail.js'
@@ -15,7 +15,7 @@ export function orderView(s, o) {
 }
 export async function buy(env, s, d, plan) {
   if (!s.selling || missing(s, env).includes('bank')) throw new Err(409, 'chua_ban', 'PadMap chưa mở bán.')
-  const a = await account(env, d.account_id); if (!a) throw new Err(401, 'can_dang_nhap', 'Đăng nhập trước để giữ quyền dùng khi đổi máy.')
+  const a = await account(env, d.account_id); if (!a || isAnon(a)) throw new Err(401, 'can_dang_nhap', 'Đăng nhập trước để giữ quyền dùng khi đổi máy.')
   if (a.plan === 'life') throw new Err(409, 'da_mua', 'Tài khoản này đã mua trọn đời rồi.')
   const pr = await price(env, s, true), amount = plan === 'life' ? pr.life : plan === 'week' ? pr.week : 0
   if (!amount) throw new Err(400, 'goi_sai', 'Gói này không còn bán.')
@@ -69,14 +69,17 @@ export async function sepay(env, s, req, b, later) {
 }
 
 export async function redeem(env, d, code) {
-  const a = await account(env, d.account_id); if (!a) throw new Err(401, 'can_dang_nhap', 'Đăng nhập trước rồi nhập mã.')
+  let a = await account(env, d.account_id)
+  if (d.blocked || a?.blocked) throw new Err(403, 'bi_khoa', 'Máy này đang bị khóa. Nhắn cho PadMap để được giúp.')
   const c = String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, ''), g = await one(env, 'SELECT * FROM gifts WHERE code=?', c)
   if (!g || g.off) throw new Err(404, 'ma_sai', 'Mã này không đúng.')
-  if (await one(env, 'SELECT 1 x FROM gift_uses WHERE code=? AND account_id=?', c, a.id)) throw new Err(409, 'ma_dung_roi', 'Tài khoản này đã dùng mã rồi.')
-  if (a.plan === 'life') throw new Err(409, 'da_mua', 'Tài khoản này đã có bản trọn đời, khỏi cần mã.')
+  if (await one(env, 'SELECT 1 x FROM gift_uses WHERE code=? AND (account_id=? OR device_id=?)', c, a?.id ?? -1, d.id)) throw new Err(409, 'ma_dung_roi', 'Bạn đã dùng mã này rồi.')
+  if (a?.plan === 'life') throw new Err(409, 'da_mua', 'Bạn đã có bản trọn đời, khỏi cần mã.')
   const r = await run(env, 'UPDATE gifts SET used=used+1 WHERE code=? AND used<max AND off=0', c)
   if (!r.meta.changes) throw new Err(409, 'ma_het', 'Mã này đã hết lượt dùng.')
-  await run(env, 'INSERT INTO gift_uses(code,account_id,at) VALUES(?,?,?)', c, a.id, now())
+  // Chưa đăng nhập thì mã gắn vào máy này, sau thêm email lúc nào cũng được
+  a ||= await ownAccount(env, d)
+  await run(env, 'INSERT INTO gift_uses(code,account_id,at,device_id) VALUES(?,?,?,?)', c, a.id, now(), d.id)
   await grant(env, a.id, g.plan, g.days, 'ma:' + c); await count(env, 'dung_ma')
   return { plan: g.plan, days: g.days }
 }

@@ -32,6 +32,9 @@ class AccountActivity : Activity() {
     private var sent = false
     private var resendAt = 0L
     private var busy = false
+    /** Đang dùng bằng mã và muốn thêm email. */
+    private var adding = false
+    private fun guest(s: Cloud.State?) = s?.account == null || s.anon && adding
     private val watch = { if (!isDestroyed && !busy) render() }
 
     override fun onCreate(b: Bundle?) {
@@ -39,21 +42,22 @@ class AccountActivity : Activity() {
         super.onCreate(b)
         email = b?.getString("email") ?: getSharedPreferences("cloud", MODE_PRIVATE).getString("lastEmail", "") ?: ""
         sent = b?.getBoolean("sent") == true; resendAt = b?.getLong("resendAt") ?: 0L
+        adding = b?.getBoolean("adding") ?: intent.getBooleanExtra("need", false)
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         Ui.screen(this, "Tài khoản", body)
         render()
     }
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("email", email); o.putBoolean("sent", sent); o.putLong("resendAt", resendAt) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putString("email", email); o.putBoolean("sent", sent); o.putLong("resendAt", resendAt); o.putBoolean("adding", adding) }
     override fun onResume() { super.onResume(); Cloud.watchers.add(watch); thread { try { Cloud.ping(applicationContext) } catch (_: Throwable) {} } }
     override fun onPause() { Cloud.watchers.remove(watch); super.onPause() }
     override fun onDestroy() { ui.removeCallbacksAndMessages(null); super.onDestroy() }
 
     private fun render() {
         // Đang gõ dở thì không dựng lại màn, để không mất chữ và bàn phím
-        if (currentFocus is EditText && Cloud.state(this)?.account == null && body.childCount > 0 && body.tag == sent) return
+        if (currentFocus is EditText && guest(Cloud.state(this)) && body.childCount > 0 && body.tag == sent) return
         body.removeAllViews(); body.tag = null
         val s = Cloud.state(this)
-        if (s?.account != null) signedIn(s) else { body.tag = sent; if (sent) codeStep() else mailStep() }
+        if (s != null && !guest(s)) signedIn(s) else { body.tag = sent; if (sent) codeStep() else mailStep() }
     }
 
     private fun head(title: String, text: String, mood: Mascot.Mood) {
@@ -83,7 +87,8 @@ class AccountActivity : Activity() {
 
     private fun mailStep() {
         if (Cloud.state(this)?.canLogin == false) { head("Chưa mở đăng nhập", "Hiện PadMap dùng miễn phí, chưa cần tài khoản.", Mascot.Mood.READY); return }
-        head(if (intent.getBooleanExtra("need", false)) "Đăng nhập trước đã" else "Đăng nhập", "Để đổi điện thoại vẫn giữ được bản quyền. Không cần mật khẩu, PadMap gửi mã về email.", Mascot.Mood.READY)
+        if (Cloud.state(this)?.anon == true && !intent.getBooleanExtra("need", false)) head("Thêm email", "Đổi điện thoại hay cài lại app thì đăng nhập là dùng tiếp. Không cần mật khẩu, PadMap gửi mã về email.", Mascot.Mood.HAPPY)
+        else head(if (intent.getBooleanExtra("need", false)) "Đăng nhập trước đã" else "Đăng nhập", "Để đổi điện thoại vẫn giữ được bản quyền. Không cần mật khẩu, PadMap gửi mã về email.", Mascot.Mood.READY)
         val e = errView()
         val f = Ui.field(this, "Email của bạn", email).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; typeface = Ui.font(context, 400); background = Ui.bg(Ui.CARD, 18f, null, context); tag = "acc:mail"
@@ -160,7 +165,7 @@ class AccountActivity : Activity() {
     }
 
     private fun done() {
-        sent = false; currentFocus?.clearFocus()
+        sent = false; adding = false; currentFocus?.clearFocus()
         getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(body.windowToken, 0)
         if (intent.getBooleanExtra("need", false)) { setResult(RESULT_OK); finish(); return }
         Toast.makeText(this, "Đã đăng nhập", Toast.LENGTH_SHORT).show(); body.removeAllViews(); render()
@@ -176,13 +181,14 @@ class AccountActivity : Activity() {
             addView(ImageView(context).apply { setImageDrawable(Mascot(if (s.plan == "full") Mascot.Mood.HAPPY else Mascot.Mood.READY)) }, LinearLayout.LayoutParams(Ui.dp(context, 52f), Ui.dp(context, 52f)).apply { marginEnd = Ui.dp(context, 14f) })
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(Ui.text(context, s.email ?: "", 16f, Ui.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
+                addView(Ui.text(context, s.email ?: "Dùng bằng mã", 16f, Ui.TEXT, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
                 addView(Ui.text(context, planText(this@AccountActivity, s), 14f, if (s.plan == "full") Ui.OK else Ui.MUTED, s.plan == "full").apply { setPadding(0, Ui.dp(context, 3f), 0, 0) })
             }, Ui.lp(w = 0, weight = 1f))
         })
         if (s.selling && a.optString("plan") != "life") card.addView(Ui.button(this, if (s.plan == "full") "Mua trọn đời" else "Mua PadMap", primary = true) { startActivity(Intent(this, BuyActivity::class.java)) },
             Ui.lp(h = Ui.dp(this, 52f), top = Ui.dp(this, 16f)).apply { marginStart = Ui.dp(this@AccountActivity, 18f); marginEnd = Ui.dp(this@AccountActivity, 18f) })
         body.addView(card, Ui.lp(top = Ui.dp(this, 8f)))
+        if (s.anon && s.canLogin) body.addView(Ui.card(this).apply { addView(Ui.row(context, R.drawable.ic_shield, "Thêm email để khỏi mất", "Mã đang gắn với riêng máy này. Có email thì đổi máy, cài lại vẫn dùng tiếp", divider = false) { adding = true; this@AccountActivity.body.removeAllViews(); render() }) }, Ui.lp(top = Ui.dp(this, 12f)))
 
         body.addView(Ui.header(this, "Máy của bạn"))
         val l = s.devices
@@ -193,15 +199,15 @@ class AccountActivity : Activity() {
                     value = if (d.me) null else "Đăng xuất", chevron = false, divider = i < l.size - 1) { if (!d.me) kick(d) }.apply { if (d.me) { isClickable = false; isFocusable = false; foreground = null } })
             }
         })
-        if (s.plan == "full") {
+        if (s.plan == "full" && !s.anon) {
             val next = a.optLong("next").let { if (s.movesLeft == 0 && it > 0) " Lượt tiếp theo mở lại ngày ${SimpleDateFormat("dd/MM", Locale.US).format(Date(it * 1000))}." else "" }
             body.addView(Ui.text(this, "Mỗi lúc chơi trên một máy. Còn ${s.movesLeft} trên ${s.moves} lượt chuyển máy trong 30 ngày.$next Hai máy dùng chung Wi‑Fi thì chuyển qua lại không tính lượt.", 13.5f, Ui.MUTED).apply { setLineSpacing(0f, 1.14f); setPadding(Ui.dp(context, 6f), Ui.dp(context, 12f), Ui.dp(context, 6f), 0) })
         }
         body.addView(Ui.header(this, "Khác"))
         body.addView(Ui.card(this).apply {
-            if (a.optString("plan") != "life") addView(Ui.row(context, R.drawable.ic_ticket, "Nhập mã kích hoạt", "Mã được tặng hoặc mua qua kênh khác") { giftDialog(this@AccountActivity) { body.removeAllViews(); render() } })
-            addView(Ui.row(context, R.drawable.ic_chat, "Nhắn cho PadMap") { Chat.open(this@AccountActivity) })
-            addView(Ui.row(context, R.drawable.ic_out, "Đăng xuất", divider = false, chevron = false) { askOut(s) })
+            if (a.optString("plan") != "life") addView(Ui.row(context, R.drawable.ic_ticket, "Nhập mã kích hoạt", "Mã shop tặng hoặc mã được tặng") { giftDialog(this@AccountActivity) { body.removeAllViews(); render() } })
+            addView(Ui.row(context, R.drawable.ic_chat, "Nhắn cho PadMap", divider = !s.anon) { Chat.open(this@AccountActivity) })
+            if (!s.anon) addView(Ui.row(context, R.drawable.ic_out, "Đăng xuất", divider = false, chevron = false) { askOut(s) })
         })
     }
 
@@ -212,8 +218,8 @@ class AccountActivity : Activity() {
         .setPositiveButton("Đăng xuất") { _, _ -> thread { MapSwitch.off() }; ask(null, null, "", { Cloud.logout(applicationContext); Chat.reset(applicationContext) }) { body.removeAllViews(); render() } }.setNegativeButton("Thôi", null).show()
 
     private fun gift() {
-        if (Cloud.state(this)?.selling != true) return
-        body.addView(Ui.text(this, "Có mã kích hoạt? Đăng nhập xong là nhập được.", 13.5f, Ui.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 22f), 0, 0) })
+        val s = Cloud.state(this); if (s?.selling != true || s.account != null) return
+        body.addView(Ui.card(this).apply { addView(Ui.row(context, R.drawable.ic_ticket, "Nhập mã", "Có mã được tặng thì nhập luôn, khỏi đăng nhập", divider = false) { giftDialog(this@AccountActivity) { currentFocus?.clearFocus(); this@AccountActivity.body.removeAllViews(); render() } }) }, Ui.lp(top = Ui.dp(this, 22f)))
     }
 
     companion object {
@@ -227,8 +233,8 @@ class AccountActivity : Activity() {
         }
 
         fun giftDialog(a: Activity, ok: () -> Unit) {
-            val f = Ui.field(a, "XXXX-XXXX-XXXX").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; tag = "acc:gift" }
-            Dlg(a).setTitle("Mã kích hoạt").setView(f).setPositiveButton("Kích hoạt") { _, _ ->
+            val f = Ui.field(a, "Gõ hoặc dán mã vào đây").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; tag = "acc:gift" }
+            Dlg(a).setTitle("Nhập mã").setView(f).setPositiveButton("Kích hoạt") { _, _ ->
                 val code = f.text.toString().trim(); if (code.isEmpty()) return@setPositiveButton
                 thread {
                     val m = try { Cloud.redeem(a.applicationContext, code); null } catch (e: Throwable) { (e as? Cloud.Fail)?.message ?: "Có lỗi, thử lại nhé." }

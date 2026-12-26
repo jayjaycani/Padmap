@@ -799,6 +799,25 @@ class ShotsTest {
         home("k16_settings_full", 2); fresh(selling = false)
     }
 
+    /** Mã shop: nhập ở màn mua là chơi luôn, không đăng nhập; thêm email sau vẫn giữ. */
+    @Test fun k_code() {
+        put2("== k_code"); fresh(selling = true)
+        val codes = ql("ma", "shop" to "Tay cầm Tuấn", "plan" to "days", "days" to 30, "n" to 5).getJSONArray("codes"); val c0 = codes.getString(0)
+        home("k70_home") { ready(it) }
+        home("k70_settings", 2) { check(shown("Nhập mã"), "Cài đặt có dòng Nhập mã") }
+        shot("k71_buy", BuyActivity::class.java) {
+            check(shown("Nhập mã"), "màn mua có ô nhập mã"); tapExact("Nhập mã", 900); check(!shown("Đăng nhập trước đã"), "nhập mã không bắt đăng nhập"); typeIn("acc:gift", c0.dropLast(6).lowercase() + "-" + c0.takeLast(6)); save("k72_dlg")
+            tapExact("Kích hoạt", 400); check(until(8000) { shown("Mở khóa rồi") }, "nhập mã xong là mở khóa"); save("k73_done"); check(shown("Thêm email"), "gợi ý thêm email")
+        }
+        check(Cloud.state(ctx)?.plan == "full" && Cloud.state(ctx)?.anon == true && Cloud.state(ctx)?.email == null, "đủ tính năng, chưa có email")
+        home("k74_play") { main(); check(until(9000) { Bridge.running }, "chơi được ngay"); if (shown("Đã hiểu")) tap("Đã hiểu"); MapSwitch.off() }
+        shot("k75_account", AccountActivity::class.java) { check(shown("Dùng bằng mã") && !shown("Đăng xuất"), "Tài khoản ghi dùng bằng mã, không có Đăng xuất")
+            tap("Thêm email để khỏi mất", 900); save("k76_mail"); typeIn("acc:mail", "khach.shop@gmail.com"); tapExact("Gửi mã", 200); check(until(8000) { shown("Nhập mã 6 số") }, "gửi mã"); typeIn("acc:code", web("/dev/ma?email=khach.shop@gmail.com").getString("code"))
+            check(until(8000) { shown("khach.shop@gmail.com") }, "thêm email xong"); save("k77_linked") }
+        check(Cloud.state(ctx)?.plan == "full" && Cloud.state(ctx)?.email == "khach.shop@gmail.com", "thêm email vẫn giữ quyền dùng")
+        theme(1); home("k78_light", 2); theme(0)
+    }
+
     /** Một tài khoản một máy: máy thứ hai giành chỗ, máy này dừng, chuyển lại, hết lượt; mã kích hoạt; đăng xuất. */
     @Test fun k_seat() {
         put2("== k_seat"); fresh(selling = true); val mail = "hai.may@gmail.com"

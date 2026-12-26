@@ -1,6 +1,6 @@
 // Việc của chủ app: xem khách, trả lời tin, xác nhận đơn, đổi giá, phát hành bản mới.
 import { ABC, DAY, Err, now, vnDay, rand, clip } from './util.js'
-import { all, one, run, account, addMessage, cleanMail, extendTrial, isFull, moves, trial } from './core.js'
+import { all, one, run, account, addMessage, cleanMail, extendTrial, isAnon, isFull, moves, trial } from './core.js'
 import { SECRET, missing, save } from './settings.js'
 import { grant, paid } from './pay.js'
 import { mailHtml, p, sendMail } from './mail.js'
@@ -37,7 +37,7 @@ export async function admin(env, s, path, method, b, later, me, req) {
         await addMessage(env, t, { mine: false, text })
         // Khách đang không mở app thì gửi thêm một mail, để không phải đợi app tự hỏi
         const a = await account(env, t.account_id), d = await one(env, 'SELECT seen FROM devices WHERE id=?', t.device_id)
-        if (a && (d?.seen || 0) < now() - 600) later(sendMail(env, s, { to: a.email, subject: 'PadMap trả lời bạn', text: text + '\n\nTrả lời tiếp: mở PadMap › Cài đặt › Nhắn cho PadMap.', html: mailHtml('PadMap trả lời bạn', p(text) + p('Muốn hỏi tiếp thì mở PadMap › Cài đặt › Nhắn cho PadMap.')) }).catch(() => {}))
+        if (a && !isAnon(a) && (d?.seen || 0) < now() - 600) later(sendMail(env, s, { to: a.email, subject: 'PadMap trả lời bạn', text: text + '\n\nTrả lời tiếp: mở PadMap › Cài đặt › Nhắn cho PadMap.', html: mailHtml('PadMap trả lời bạn', p(text) + p('Muốn hỏi tiếp thì mở PadMap › Cài đặt › Nhắn cho PadMap.')) }).catch(() => {}))
       }
       else await run(env, 'UPDATE threads SET todo=? WHERE id=?', b.todo ? 1 : 0, id)
     }
@@ -61,7 +61,7 @@ export async function admin(env, s, path, method, b, later, me, req) {
   if (path === 'khach' && method === 'GET') {
     const q = '%' + String(b.q || '').toLowerCase().replace(/[%_]/g, '') + '%', full = "(plan='life' OR plan='days' AND until>" + now() + ')'
     const kind = { mua: ` AND ${full} AND source='mua'`, tang: ` AND ${full} AND source!='mua'`, chua: ` AND (plan IS NULL OR NOT ${full})`, khoa: ' AND blocked=1' }[b.loai] || ''
-    return { list: await all(env, `SELECT id,email,plan,until,created,seen,source,blocked,note FROM accounts WHERE email LIKE ?${kind} ORDER BY COALESCE(paid_at,0) DESC, seen DESC LIMIT 100`, q) }
+    return { list: await all(env, `SELECT id,email,plan,until,created,seen,source,blocked,note,(SELECT g.shop FROM gift_uses u JOIN gifts g ON g.code=u.code WHERE u.account_id=accounts.id AND g.shop IS NOT NULL LIMIT 1) shop FROM accounts WHERE email LIKE ?${kind} ORDER BY COALESCE(paid_at,0) DESC, seen DESC LIMIT 100`, q) }
   }
   // Tặng bằng email: người đó chưa cài app cũng được, đăng nhập đúng email là có luôn
   if (path === 'khach/tang' && method === 'POST') {
@@ -98,7 +98,7 @@ export async function admin(env, s, path, method, b, later, me, req) {
         await env.DB.batch([`DELETE FROM images WHERE thread_id IN (${th})`, `DELETE FROM messages WHERE thread_id IN (${th})`, 'DELETE FROM threads WHERE account_id=?', 'UPDATE devices SET account_id=NULL WHERE account_id=?', 'DELETE FROM moves WHERE account_id=?', 'DELETE FROM gift_uses WHERE account_id=?', "UPDATE orders SET status=CASE WHEN status IN ('pending','short') THEN 'cancelled' ELSE status END, account_id=NULL WHERE account_id=?", 'DELETE FROM accounts WHERE id=?'].map(q => env.DB.prepare(q).bind(a.id)))
         await did('Xóa hẳn một khách'); return { gone: true }
       } else throw new Err(400, 'viec_la', 'Không rõ việc cần làm.')
-      if (said) await did(said + a.email)
+      if (said) await did(said + (isAnon(a) ? 'khách dùng mã' : a.email))
     }
     const c = await account(env, a.id)
     return { ...c, full: isFull(c), moves: await moves(env, s, c), devices: await all(env, 'SELECT id,model,android,build,seen,playing FROM devices WHERE account_id=? ORDER BY seen DESC', a.id),
@@ -114,7 +114,17 @@ export async function admin(env, s, path, method, b, later, me, req) {
   if (path === 'ma') {
     if (method === 'POST') {
       if (b.off) { await run(env, 'UPDATE gifts SET off=1 WHERE code=?', String(b.off)); await did('Tắt mã kích hoạt ' + String(b.off).slice(0, 4) + '…'); return { ok: true } }
+      if (b.shop_off) { const r = await run(env, 'UPDATE gifts SET off=1 WHERE shop=? AND used<max AND off=0', String(b.shop_off)); await did(`Tắt ${r.meta.changes} mã chưa dùng của shop ${b.shop_off}`); return { off: r.meta.changes } }
       const n = Math.min(200, Math.max(1, b.n | 0)), life = b.plan === 'life', days = life ? 0 : Math.min(3650, Math.max(1, b.days | 0)), out = []
+      const shop = clip(b.shop, 60).trim().replace(/\s+/g, ' ')
+      if (shop) { // mỗi mã một người: lộ một mã thì cũng chỉ mất một lượt
+        const head = shop.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8) || 'SHOP'
+        const had = (await all(env, 'SELECT DISTINCT shop FROM gifts WHERE shop IS NOT NULL')).find(x => x.shop.toLowerCase() === shop.toLowerCase())?.shop || shop
+        for (let i = 0; i < n; i++) out.push(head + rand(6, ABC))
+        await env.DB.batch(out.map(c => env.DB.prepare('INSERT INTO gifts(code,plan,days,max,created,note,shop) VALUES(?,?,?,1,?,NULL,?)').bind(c, life ? 'life' : 'days', days, now(), had)))
+        await did(`Tạo ${n} mã ${life ? 'trọn đời' : days + ' ngày'} cho shop ${had}`)
+        return { codes: out, shop: had }
+      }
       const max = Math.min(100000, Math.max(1, b.max | 0 || 1))
       const own = String(b.code || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20)
       if (own && await one(env, 'SELECT 1 x FROM gifts WHERE code=?', own)) throw new Err(409, 'trung', 'Mã này có rồi.')
@@ -123,7 +133,12 @@ export async function admin(env, s, path, method, b, later, me, req) {
       await did(`Tạo ${out.length} mã kích hoạt ${life ? 'trọn đời' : days + ' ngày'}, mỗi mã ${max} người`)
       return { codes: out }
     }
-    return { list: await all(env, 'SELECT * FROM gifts ORDER BY created DESC LIMIT 300') }
+    return { list: await all(env, 'SELECT * FROM gifts WHERE shop IS NULL ORDER BY created DESC LIMIT 300'),
+      // bought = khách của shop sau đó tự bỏ tiền mua
+      shops: await all(env, `SELECT g.shop, COUNT(*) n, SUM(g.used) used, SUM(g.used<g.max AND g.off=0) con, MAX(g.created) at,
+        (SELECT COUNT(DISTINCT o.account_id) FROM orders o JOIN gift_uses u ON u.account_id=o.account_id JOIN gifts x ON x.code=u.code WHERE o.status='paid' AND x.shop=g.shop) bought
+        FROM gifts g WHERE g.shop IS NOT NULL GROUP BY g.shop ORDER BY at DESC LIMIT 200`),
+      free: await all(env, 'SELECT code,shop,plan,days FROM gifts WHERE shop IS NOT NULL AND used<max AND off=0 ORDER BY created DESC LIMIT 2000') }
   }
   // --- Bản phát hành ---
   if (path === 'ban' && method === 'GET') return { list: (await all(env, 'SELECT * FROM builds ORDER BY build DESC LIMIT 30')).map(view), main_build: s.main_build, main_percent: s.main_percent, min_build: s.min_build }

@@ -72,8 +72,9 @@ object SettingsPage {
         if (s == null || !s.selling && s.account == null) return null
         fun go(cls: Class<*>) = a.startActivity(Intent(a, cls))
         val k = Ui.card(a); val life = s.account?.optString("plan") == "life"
-        if (s.account != null) k.addView(Ui.row(a, R.drawable.ic_user, s.email ?: "Tài khoản", AccountActivity.planText(a, s), divider = s.selling && !life) { go(AccountActivity::class.java) })
+        if (s.account != null) k.addView(Ui.row(a, R.drawable.ic_user, s.email ?: "Dùng bằng mã", AccountActivity.planText(a, s), divider = s.selling && !life) { go(AccountActivity::class.java) })
         else k.addView(Ui.row(a, R.drawable.ic_user, "Đăng nhập", "Đã mua rồi, hoặc muốn giữ bản quyền khi đổi máy") { go(AccountActivity::class.java) })
+        if (s.selling && !life) k.addView(Ui.row(a, R.drawable.ic_ticket, "Nhập mã", "Mã shop tặng hoặc mã được tặng") { AccountActivity.giftDialog(a) {} })
         if (s.selling && !life) k.addView(Ui.row(a, R.drawable.ic_unlock, "Mua PadMap", if (s.account == null) AccountActivity.planText(a, s) else "Trả một lần, dùng mãi",
             value = s.price?.optInt("life")?.takeIf { it > 0 }?.let { Money.vnd(it) }, divider = false) { go(BuyActivity::class.java) })
         return k

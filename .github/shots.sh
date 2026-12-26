@@ -62,6 +62,7 @@ adb shell "nohup uinput /data/local/tmp/pad.json > /data/local/tmp/uinput.log 2>
 sleep 4
 run k_buy x 500
 run k_seat x 400
+run k_code x 300
 run k_wide x 400
 natural
 run m_need x 200

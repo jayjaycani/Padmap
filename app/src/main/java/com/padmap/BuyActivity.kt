@@ -172,17 +172,17 @@ class BuyActivity : Activity() {
         if (left > 0 && plan == "life") body.addView(Ui.text(this, "Giá mở bán, còn $left suất. Hết suất về ${Money.vnd(full)}", 14f, Ui.ACCENT_TEXT, true).apply {
             gravity = Gravity.CENTER; background = Ui.bg(Ui.ACCENT_SOFT, 100f, null, context); setPadding(Ui.dp(context, 16f), Ui.dp(context, 9f), Ui.dp(context, 16f), Ui.dp(context, 10f))
         }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = Ui.dp(this@BuyActivity, 14f) })
+        body.addView(Ui.card(this).apply { addView(Ui.row(context, R.drawable.ic_ticket, "Nhập mã", "Có mã shop tặng thì khỏi trả tiền", divider = false) { signIn(2) }.apply { tag = "buy:code" }) }, Ui.lp(top = Ui.dp(this, 18f)))
         fun line(icon: Int, t: String, sub: String, last: Boolean = false) = Ui.row(this, icon, t, sub, divider = !last, chevron = false) {}.apply { isClickable = false; isFocusable = false; foreground = null }
         body.addView(Ui.card(this).apply {
             addView(line(R.drawable.ic_games, "Mọi trò, mọi tính năng", "Bộ phím có sẵn, macro, turbo, layout, Đá AI"))
             addView(line(R.drawable.ic_swap, "Đổi điện thoại vẫn giữ", "Bản quyền nằm trong email của bạn, đăng nhập là dùng tiếp"))
             addView(line(R.drawable.ic_shield, "Không chạy được thì hoàn tiền", "Trong 7 ngày đầu, nếu PadMap lỗi trên máy bạn mà chưa sửa được", last = true))
         }, Ui.lp(top = Ui.dp(this, 18f)))
-        body.addView(Ui.text(this, "Có mã kích hoạt?", 14.5f, Ui.ACCENT_TEXT, true).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 18f), 0, Ui.dp(context, 6f)); setOnClickListener { signIn(2) } })
         val foot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(Ui.button(context, "Mở khóa " + Money.vnd(if (plan == "week") week else life), primary = true) { signIn(1) }.apply { tag = "buy:go" }, LinearLayout.LayoutParams(-1, Ui.dp(context, 56f)))
-            if (s?.account == null) addView(Ui.text(context, "Đã mua rồi? Đăng nhập", 14.5f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, Ui.dp(context, 4f)); setOnClickListener { signIn(3) } })
+            if (s?.email == null) addView(Ui.text(context, "Đã mua rồi? Đăng nhập", 14.5f, Ui.TEXT, true).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, Ui.dp(context, 4f)); setOnClickListener { signIn(3) } })
         }
         page(if (s?.plan == "over") Stage.Look.NIGHT else Stage.Look.DAWN, if (s?.plan == "over") Mascot.Mood.SLEEP else Mascot.Mood.READY, title, text, body = body, foot = foot)
     }
@@ -200,7 +200,8 @@ class BuyActivity : Activity() {
     private var after = 0
     private fun signIn(what: Int) {
         after = what
-        if (Cloud.state(this)?.account == null) {
+        // Nhập mã thì khỏi đăng nhập. Mua thì cần email để đổi máy vẫn giữ được
+        if (what != 2 && Cloud.state(this)?.email == null) {
             @Suppress("DEPRECATION") startActivityForResult(Intent(this, AccountActivity::class.java).putExtra("need", true), 81)
         } else go()
     }
@@ -300,8 +301,10 @@ class BuyActivity : Activity() {
     private fun success() {
         doneShown = true
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        body.addView(Ui.text(this, Cloud.state(this)?.email?.let { "Bản quyền nằm trong $it. Đổi máy thì cài PadMap rồi đăng nhập là dùng tiếp." } ?: "", 14.5f, Ui.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, 0) })
-        page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Mở khóa rồi, vào trận thôi", "Cảm ơn bạn đã ủng hộ PadMap.", tall = 280f, body = body,
+        body.addView(Ui.text(this, Cloud.state(this)?.email?.let { "Bản quyền nằm trong $it. Đổi máy thì cài PadMap rồi đăng nhập là dùng tiếp." } ?: "Mã đã gắn với máy này. Thêm email thì đổi máy hay cài lại app vẫn dùng tiếp.", 14.5f, Ui.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 14f), 0, 0) })
+        val s = Cloud.state(this)
+        if (s?.anon == true && s.canLogin) body.addView(Ui.text(this, "Thêm email", 15f, Ui.ACCENT_TEXT, true).apply { gravity = Gravity.CENTER; setPadding(Ui.dp(context, 20f), Ui.dp(context, 14f), Ui.dp(context, 20f), Ui.dp(context, 14f)); setOnClickListener { signIn(3) } })
+        page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Mở khóa rồi, vào trận thôi", if (s?.plan == "full" && s.account?.optString("plan") != "life") AccountActivity.planText(this, s) else "Cảm ơn bạn đã ủng hộ PadMap.", tall = 280f, body = body,
             foot = LinearLayout(this).apply { addView(Ui.button(context, "Chơi ngay", primary = true) { startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() }, LinearLayout.LayoutParams(-1, Ui.dp(context, 56f))) })
     }
 }

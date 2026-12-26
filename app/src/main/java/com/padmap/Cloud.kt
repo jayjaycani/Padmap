@@ -41,7 +41,9 @@ object Cloud {
         val canLogin = j.optBoolean("login")
         val trialDays = j.optJSONObject("trial")?.optInt("days", 3) ?: 3
         val account: JSONObject? = j.optJSONObject("account")
-        val email: String? = account?.optString("email")
+        val email: String? = account?.optString("email")?.takeIf { it.isNotEmpty() }
+        /** Dùng bằng mã, chưa thêm email: quyền dùng gắn với riêng máy này. */
+        val anon = account?.optBoolean("anon") == true
         val price: JSONObject? = j.optJSONObject("price")
         val notice: JSONObject? = j.optJSONObject("notice")
         val update: JSONObject? = j.optJSONObject("update")
