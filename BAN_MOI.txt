@@ -1,1 +1,1 @@
-Cùng bản với PadMap chính thức 0.80. Đá AI tự nối lại mạng khi game xoay mãi, tự chọn đội, tự bỏ qua sự kiện không đá được.
+Nhập mã được tặng là chơi luôn, không cần đăng nhập (hiện ra khi đã mở bán).

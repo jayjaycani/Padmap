@@ -50,6 +50,11 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
+- **Mã cho shop (26/12)** (người dùng: tặng bằng mail khó, muốn đưa mã cho shop quảng bá, mỗi shop 5 lượt; sau này lên CH Play nhập mã vẫn miễn phí). Có ở PadMap Test, chỉ hiện khi máy chủ chạy và đã bật bán. Bản chính thức CHƯA có.
+  · Nhập mã không cần đăng nhập: mã gắn với máy (tài khoản tạm `may:<máy>`), thêm email sau thì dồn quyền, tin nhắn sang. Mua bằng tiền vẫn cần email.
+  · Trang quản lý › Thêm › Mã kích hoạt: tạo mã theo tên shop, mỗi mã MỘT người (mã chung 5 người dễ bị đăng lên mạng, hết lượt oan), chép sẵn lời nhắn, đếm đã dùng bao nhiêu, bao nhiêu người sau đó mua thật, tắt mã còn lại. Mã dùng chung nhiều người vẫn tạo được ở "Mã khác".
+  · CH Play: quyền dùng nằm ở máy chủ nên bản CH Play vẫn nhận. Khóa ký khác thì mã máy đổi, khách chưa thêm email sẽ phải nhờ hỗ trợ: giữ cùng khóa ký khi đưa lên, và nhắc khách thêm email. Phần mua trong bản CH Play phải đổi sang thanh toán của Google.
+  · Bài thử: `mã cho shop` trong server/test, `k_code` trong ShotsTest.
 - **Bản 80 (26/12) PHÁT HÀNH CHÍNH THỨC** (người dùng: "Cập nhật cho bản chính thức đi"). Khách `com.padmap` từ 0.75 lên thẳng 0.80, cài đè, giữ dữ liệu, vẫn miễn phí, chưa có máy chủ.
   · Cách phát hành khi chưa có máy chủ: sửa `PHAT_HANH.txt` (dòng đầu = số bản, sau đó là có gì mới) rồi đẩy `ui2` để thử, đẩy `main` để phát hành. Quy trình `chinh-thuc.yml` tự cài bản khách đang dùng, nâng cấp, đạt mới đăng. CHỈ sửa tệp này khi chủ app bảo phát hành; đẩy mã thường vẫn chỉ ra PadMap Test.
   · Sửa: bản chính thức không máy chủ trước đây không tự báo bản mới; giờ xem bản mới nhất ở GitHub, tự cài đè được.
