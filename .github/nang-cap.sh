@@ -24,6 +24,6 @@ mo; chup 3_mo_lai; adb shell pidof $P > /dev/null; ok $? "mở lại lần nữa
 adb logcat -d -b crash > kq/vang.txt; ! grep -q "$P" kq/vang.txt; ok $? "không văng"
 
 adb uninstall $P; adb install /tmp/thap.apk; quyen; mo; adb shell am force-stop $P; sleep 1
-chen introSeen=true tipDone=true coach_main=true updAt=
+chen introSeen=true tipDone=true coach_main=true newsSeen=99 updAt=
 mo; sleep 6; chup 4_co_ban_moi; grep -q "Có bản mới 0" kq/4_co_ban_moi.xml; ok $? "bản chính thức cũ hơn thì tự báo: $(grep -o 'Có bản mới 0[0-9.]*' kq/4_co_ban_moi.xml | head -1)"
 exit $HONG

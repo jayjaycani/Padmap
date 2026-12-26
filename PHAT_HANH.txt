@@ -1,5 +1,5 @@
 80
-- Giao diện mới, có nền tối và nền sáng.
+- Giao diện mới, đổi được nền tối hoặc sáng.
 - Ghép mã: thông báo tự thả xuống để nhập, chạm nhầm không bị văng ra.
 - Thiếu quyền thì có nút mở đúng chỗ để bật.
 - Đá AI eFootball: game xoay mãi thì tự nối lại mạng; sự kiện phải chọn đội thì tự chọn; sự kiện không đá được thì tự bỏ qua.

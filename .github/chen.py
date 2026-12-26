@@ -14,6 +14,8 @@ else:
             r.remove(x)
         if v in ('true', 'false'):
             E.SubElement(r, 'boolean', name=k, value=v)
+        elif v.isdigit():
+            E.SubElement(r, 'int', name=k, value=v)
         elif v:
             E.SubElement(r, 'string', name=k).text = v
     t.write(sys.argv[1], encoding='utf-8', xml_declaration=True)
