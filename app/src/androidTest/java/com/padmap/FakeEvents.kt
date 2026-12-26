@@ -70,7 +70,7 @@ class FakeEvents(c: Context, private val online: () -> Boolean) : View(c) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { dx = e.x; return true }
         if (e.actionMasked != MotionEvent.ACTION_UP) return true
         val x = e.x; val y = e.y; val h = height
-        if (dx - x > 200) { log.add("vuốt@$st"); scroll += dx - x; invalidate(); return true }
+        if (dx - x > 200) { log.add("vuốt@$st"); scroll = (scroll + dx - x).coerceAtMost(if (st == "stage") 1480f else 9999f); invalidate(); return true }
         fun inb(l: Float, t: Float, r: Float, b: Float) = x in l..r && y in t..b
         val back = kotlin.math.abs(x - .163f * width) < 200 && y > .86f * h
         when (st) {

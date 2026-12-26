@@ -266,6 +266,8 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
     }
 
     @Volatile private var running = false
+    /** Số lượt chạy: lượt cũ còn sót (đang chụp màn dở) thấy số khác thì tự thôi, không bấm chồng lên lượt mới. */
+    @Volatile private var gen = 0
     @Volatile private var done = 0
     @Volatile private var target = 0
     @Volatile private var last = ""
@@ -615,10 +617,11 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         dim = j.optBoolean("dim", false); restoreBright()
         lastActT = 0L; stuck = 0; rescueN = 0; relaunchN = 0; crashCheck = false
         startWall = System.currentTimeMillis(); endWall = 0L
+        val g = ++gen
         worker = thread(name = "autoplay") {
             log("► Tự đá: bắt đầu, " + (if (target > 0) "$target trận" else "không giới hạn") + ", ${rules.size} quy tắc")
             try {
-                while (running) {
+                while (running && g == gen) {
                     if (pkg.isNotEmpty()) {
                         val wasAway = away
                         away = isAway()
@@ -675,6 +678,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     if (!onList) leftList = true
                     if (hit == null) { SystemClock.sleep(1500); continue }
                     val (r, hp) = hit!!
+                    if (g != gen || !running) break // vừa dừng hoặc chạy lượt mới trong lúc đang dò
                     if (SystemClock.uptimeMillis() < busyUntil) continue // bộ đọc chữ vừa làm trong lúc dò
                     val c = cardNow
                     if (r.noTick != null && c != null) {
@@ -688,15 +692,14 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
                     if (act(r, px, py, s, sm) < 0) break
                 }
             } catch (_: InterruptedException) {}
-            setDim(false)
-            endWall = System.currentTimeMillis()
+            if (g == gen) { setDim(false); endWall = System.currentTimeMillis() }
             log("► Tự đá: đã dừng")
         }
         return "Đang tự đá"
     }
 
     fun stop() {
-        running = false; paused = false; worker?.interrupt(); worker = null
+        gen++; running = false; paused = false; worker?.interrupt(); worker = null
         if (dimmed) setDim(false)
         if (endWall == 0L && startWall != 0L) endWall = System.currentTimeMillis()
     }
