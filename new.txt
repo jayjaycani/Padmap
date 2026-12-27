@@ -1,0 +1,10 @@
+== h_ready
+  ĐẠT  thêm khi máy chưa cài game: [eFootball, FC Mobile]
+  ĐẠT  đã có rồi thì không mời thêm nữa
+  ĐẠT  máy không có FC Mobile thì không tự thêm
+  ĐẠT  cài game sau: gắn vào trò đã có, [eFootball, FC Mobile]
+  ĐẠT  đã xóa thì không tự thêm lại
+  ĐẠT  máy có sẵn game thì tự thêm
+  ĐẠT  bật Tự bật cũng hỏi trước
+  ĐẠT  bấm Chơi lần đầu thì hỏi trước
+  ĐẠT  chưa đồng ý thì chưa chạy
