@@ -31,7 +31,10 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
-(trống)
+- (27/12, người dùng đã duyệt "làm hết") Game màn dọc: màn chỉnh nút và động cơ chạy được khi game xoay dọc.
+- (27/12) D‑pad 8 hướng làm nút (chéo = hai hướng cùng lúc), chỉ khi D‑pad không dùng để đổi bộ nút.
+- (27/12) Tiếng Anh cho toàn app và bảng phím (cần trước khi bán ra nước ngoài), sau đó Bồ Đào Nha, Indonesia.
+- (27/12) Khi kho đã riêng tư: chép tài liệu Project (bán hàng, chiến lược, hỗ trợ khách, mã shop…) vào `docs/`. Đã có `docs/VAN-HANH.md`.
 
 ## Gợi ý chờ người dùng duyệt
 - (22/12) Giao diện mới + giá + lộ trình: tài liệu https://claude.ai/artifact/VL2LL9FHeB4rTvUzCfN7Ku ; bản vẽ https://claude.ai/artifact/4tBC8g1p3Y4CsY2yudeguQ (nền tối, 1 màu nhấn cam, font Be Vietnam Pro, 3 tab Trang chủ / Bộ phím / Cài đặt, 1 nút nổi có menu + vùng kéo để ẩn, trang Pro: tuần 15.000đ, trọn đời 99.000đ / 49.000đ cho 100 người đầu). Giao diện đã làm ở build-73, giá + trang mua ở build-76.
@@ -50,7 +53,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - Cần trái / nút chạy / ngắm / điểm bút đang dùng chung mọi layout. Nếu cần khác nhau theo layout thì tách riêng.
 
 ## Chờ người dùng test
-- **build-77 (27/12) BẢN MIỄN PHÍ + NGƯỜI MỚI** (làm từ chat thị trường; người dùng 27/12: "sửa gì thì sửa đi"). Chỉ có hiệu lực khi đã bật bán hàng.
+- **27/12 BẢN MIỄN PHÍ + NGƯỜI MỚI** (làm từ chat thị trường; người dùng 27/12: "sửa gì thì sửa đi"). Chỉ có hiệu lực khi đã bật bán hàng.
   · Dùng thử mặc định 5 ngày (trước 3). Hết thử KHÔNG khóa: về bản miễn phí. Lần bật đầu tiên sau khi hết thử hiện bảng "Đang dùng bản miễn phí" (Mở khóa / Chơi bản miễn phí), một lần.
   · Bản miễn phí (`Free.kt`, phần chạy nền tự lọc khi không có vé, app bị sửa cũng không mở thêm được): giữ chạm, cần trái, giữ chạy (Dash), xoay camera, chuột ảo, độ nhạy, bộ nút đầu tiên. Bỏ vuốt mọi hướng, vuốt A→B, vẽ đường vuốt, tổ hợp nút, turbo / giữ khóa / nhiều lần / lần lượt, macro, ngắm chiêu, flick và kéo bằng cần phải, các bộ nút khác (phạt góc, penalty).
   · Đá AI miễn phí 2 trận mỗi tuần (tuần tính từ thứ Hai 0 giờ giờ VN), đếm ở `/data/local/tmp/.padmap_ai` nên gỡ app cài lại không xin thêm được. Chỉnh số trận ở trang quản lý › Bán hàng › "Số trận Đá AI miễn phí mỗi tuần" (`free_ai`).
@@ -58,7 +61,7 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Người mới: màn giới thiệu 3 đổi thành "Có sẵn bộ nút eFootball" (chụp một ảnh là tự đặt), màn 5 nói rõ nút Bắt đầu; bước 1 kích hoạt ghi đúng chỗ chạm 7 lần theo hãng (Samsung, Xiaomi/Redmi/POCO, OPPO/realme/OnePlus, vivo/iQOO, Huawei/Honor, còn lại); trang trò chơi bỏ chữ "49 thao tác · 3 layout" (giờ "3 bộ nút, đổi bằng D‑pad"), bỏ chữ "flick".
   · Sửa bài thử theo cách mới (k_buy, k_wide, e2e, server test). Máy chủ: `npm test` 13/13 đạt.
   · Trang trò chơi: dưới nút Chơi / Đặt nút và thẻ Đá AI chỉ còn "Tự đặt nút từ ảnh game" + dòng "Thiết lập nâng cao" (bấm để mở / thu gọn, nhớ lần sau). Gán nút, Bảng phím, Độ nhạy, Hiển thị khi chơi, Tự bật khi mở game nằm trong đó.
-  · CHƯA làm (để đợt sau): game màn dọc, D‑pad 8 hướng làm nút, tiếng Anh, chép tài liệu Project vào `docs/` (đợi kho riêng tư vì tài liệu có chiến lược bán hàng).
+  · CHƯA làm: xem mục Chờ sửa (game màn dọc, D‑pad 8 hướng, tiếng Anh, tài liệu vào `docs/`).
   · Cần người dùng thử: (1) eFootball vẫn đá như cũ khi đang dùng thử / đã mua; (2) khi máy chủ lên: hết thử (trang quản lý › máy › rút ngày) rồi bấm Bắt đầu: còn chạm, cần trái, Dash; RB+A, vuốt, pen không chạy; (3) Đá AI bản miễn phí dừng sau 2 trận.
 - **Mã cho shop (26/12)** (người dùng: tặng bằng mail khó, muốn đưa mã cho shop quảng bá, mỗi shop 5 lượt; sau này lên CH Play nhập mã vẫn miễn phí). Có ở PadMap Test, chỉ hiện khi máy chủ chạy và đã bật bán. Bản chính thức CHƯA có.
   · Nhập mã không cần đăng nhập: mã gắn với máy (tài khoản tạm `may:<máy>`), thêm email sau thì dồn quyền, tin nhắn sang. Mua bằng tiền vẫn cần email.
