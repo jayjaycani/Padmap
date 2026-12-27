@@ -152,7 +152,7 @@ class BuyActivity : Activity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val (title, text) = when {
             s == null || life == 0 && s.plan != "over" -> "PadMap đang miễn phí" to "Cứ dùng đủ mọi tính năng. Khi nào mở bán PadMap sẽ báo trong app."
-            s.plan == "over" -> "Hết ${s.trialDays} ngày dùng thử rồi" to "Bộ phím và vị trí nút của bạn vẫn còn nguyên. Mở khóa là chơi tiếp ngay."
+            s.plan == "over" -> "Hết ${s.trialDays} ngày dùng thử rồi" to "Bạn đang ở bản miễn phí: chạm, cần trái, giữ chạy, Đá AI ${s.freeAi} trận mỗi tuần. Mở khóa để có lại vuốt nhiều hướng, tổ hợp nút, pen, phạt góc, turbo, macro và Đá AI không giới hạn."
             s.plan == "trial" -> "Còn ${Gate.left(s.end - Cloud.now(this))} dùng thử" to "Ưng rồi thì mở khóa luôn cũng được, dữ liệu giữ nguyên."
             s.plan == "full" -> "Mua trọn đời" to "Gói hiện tại vẫn dùng tới hết hạn. Mua trọn đời thì khỏi phải nhớ gia hạn."
             else -> "Dùng thử ${s.trialDays} ngày trước đã" to "Ba ngày đủ mọi tính năng, tính từ lần chơi đầu tiên. Ưng thì mua sau.".replace("Ba ngày", "${s.trialDays} ngày")

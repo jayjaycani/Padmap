@@ -3,7 +3,8 @@ import { b64u, unb64u } from './util.js'
 
 export const DEFAULTS = {
   selling: false,            // bật bán hàng (khi tắt: ai cũng dùng đủ tính năng)
-  trial_days: 3,
+  trial_days: 5,
+  free_ai: 2,                // số trận Đá AI mỗi tuần cho người hết thử mà chưa mua (bản miễn phí)
   price_life: 99000,         // giá chính thức, mua một lần dùng mãi
   price_early: 49000,        // giá mở bán
   early_slots: 100,          // số suất giá mở bán, hết thì về giá chính thức

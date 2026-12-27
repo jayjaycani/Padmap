@@ -210,7 +210,7 @@ footer{background:var(--khoi);padding:34px 0 calc(34px + env(safe-area-inset-bot
   // ---------- Bản mới nhất và giá, lấy từ máy chủ ----------
   const vnd = n => n.toLocaleString('vi-VN') + 'đ'
   fetch('/api/thong-tin').then(r => r.json()).then(i => {
-    if (i.build) $('kem').textContent = `Bản ${i.build.name}${i.build.size ? ', ' + Math.round(i.build.size / 1e6) + ' MB' : ''}. Android 8 trở lên, không root.` + (i.selling ? ` Dùng thử ${i.trial_days} ngày, không cần tài khoản.` : '')
+    if (i.build) $('kem').textContent = `Bản ${i.build.name}${i.build.size ? ', ' + Math.round(i.build.size / 1e6) + ' MB' : ''}. Android 8 trở lên, không root.` + (i.selling ? ` Dùng thử ${i.trial_days} ngày, không cần tài khoản. Hết thử vẫn dùng bản miễn phí.` : '')
     else for (const a of document.querySelectorAll('a[href="/tai"]')) { a.removeAttribute('href'); a.textContent = 'Sắp có bản tải'; a.style.opacity = .6 }
     $('hoimay').textContent = `Không. Cài PadMap trên máy mới, đăng nhập bằng email đã mua là dùng tiếp. Mỗi tài khoản chơi trên một máy tại một thời điểm, chuyển sang máy khác được ${i.moves} lần trong 30 ngày.`
     if (!i.selling || !i.price) return

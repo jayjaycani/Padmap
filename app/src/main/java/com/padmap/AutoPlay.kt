@@ -532,6 +532,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             return 1
         }
         val newMatch = r.counts && now - lastCount > gapMs
+        if (newMatch && free >= 0 && Free.aiUsed() >= free) { log("► Tự đá: hết $free trận miễn phí tuần này"); endMsg = "Hết $free trận miễn phí tuần này, mở khóa để đá tiếp"; running = false; return -1 }
         if (newMatch && target > 0 && done >= target) { log("► Tự đá: đủ $target trận"); endMsg = "Đã đá đủ $target trận"; running = false; return -1 }
         run = if (r.id == lastRuleId) run + 1 else 1
         lastRuleId = r.id
@@ -554,7 +555,7 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
             else -> tap(px, py)
         }
         log("Tự đá: ${r.name}" + (if (r.id == "tomatch") " (trước đó: ${prevId.ifEmpty { "chưa có" }})" else "") + if (s == null) " [đọc chữ]" else "")
-        if (newMatch) { lastCount = now; done++; log("► Tự đá: vào trận $done/$target") }
+        if (newMatch) { lastCount = now; done++; if (free >= 0) Free.aiAdd(); log("► Tự đá: vào trận $done/$target") }
         busyUntil = SystemClock.uptimeMillis() + if (r.act == "swipe") 1500 else 2500
         return 0
     }
@@ -597,8 +598,12 @@ class AutoPlay(private val inj: TouchInjector, private val log: (String) -> Unit
         } catch (e: Throwable) { log("Tự đá: không gửi được ảnh màn: $e"); "ERR" }
     }
 
+    /** Số trận Đá AI miễn phí mỗi tuần khi không có vé; -1 = không giới hạn. Phần chạy nền đặt trước mỗi lần bắt đầu. */
+    @Volatile var free = -1
+
     fun start(json: String): String {
         stop()
+        if (free >= 0 && Free.aiUsed() >= free) return "Hết lượt: bản miễn phí được $free trận Đá AI mỗi tuần, tuần này đã dùng hết. Mở khóa để đá không giới hạn."
         val j = JSONObject(json)
         val arr = j.optJSONArray("rules") ?: JSONArray()
         val all = (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { j -> try { Rule(j) to j.optBoolean("on", true) } catch (_: Throwable) { null } }

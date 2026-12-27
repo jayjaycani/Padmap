@@ -525,15 +525,15 @@ class MainActivity : Activity() {
         return msg
     }
 
-    /** Hết dùng thử và chưa mua: nút chính đổi thành mở khóa. */
-    private fun locked() = Cloud.on && Cloud.state(this)?.plan == "over" && !Cloud.allowed(this)
+    /** Hết dùng thử giờ vẫn chơi được bản miễn phí (xem [Free]) nên nút chính không còn bị khóa. */
+    @Suppress("SameReturnValue") private fun locked() = false
 
     /** Chữ ở ô thứ ba trên sân khấu, và nó có ổn không. Đã mua hoặc đang miễn phí thì không cần nói gì. */
     private fun planText(s: Cloud.State?): Pair<String, Boolean>? = when {
         s == null -> null
         s.plan == "new" -> "Dùng thử ${s.trialDays} ngày" to true
         s.plan == "trial" -> { val left = s.end - Cloud.now(this); if (left <= 0) "Hết dùng thử" to false else "Còn ${Gate.left(left)} dùng thử" to (left > 86_400) }
-        s.plan == "over" -> "Hết dùng thử" to false
+        s.plan == "over" -> "Bản miễn phí · Mở khóa" to false
         s.plan == "blocked" -> "Tài khoản đang bị khóa" to false
         s.plan == "full" && !s.seat -> "Đang chơi ở máy khác" to false
         else -> null
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun aiSub() = prefs.getString("aiLast", null)?.let { "Lần trước: $it" } ?: "Để máy tự đá hết sự kiện"
+    private fun aiSub() = prefs.getString("aiLast", null)?.let { "Lần trước: $it" } ?: if (Cloud.free(this)) "Bản miễn phí: ${Cloud.state(this)?.freeAi ?: Free.AI_WEEK} trận mỗi tuần" else "Để máy tự đá hết sự kiện"
 
     private fun toggleAi() {
         val s = svc ?: run { aiAfter = true; activate(thenStart = false); return }

@@ -226,7 +226,7 @@ class AccountActivity : Activity() {
         fun planText(a: Activity, s: Cloud.State): String = when (s.plan) {
             "full" -> if (s.account?.optString("plan") == "life") "Bản đầy đủ, dùng mãi" else "Dùng đủ tính năng tới ${SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(s.end * 1000))}"
             "trial" -> "Đang dùng thử, còn ${Gate.left(s.end - Cloud.now(a))}"
-            "over" -> "Hết dùng thử"
+            "over" -> "Hết dùng thử, đang dùng bản miễn phí"
             "new" -> "Dùng thử ${s.trialDays} ngày, tính từ lần chơi đầu"
             "blocked" -> "Tài khoản đang bị khóa"
             else -> "Đang dùng miễn phí"

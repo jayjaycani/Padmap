@@ -54,6 +54,12 @@ class BindingsActivity : Activity(), NeedsPad {
         val lays = ConfigStore.layoutList(cfg)
         if (showLayout == null || lays.none { it.getString("id") == showLayout }) showLayout = lays.firstOrNull()?.getString("id")
         list.addView(Ui.text(this, "Bấm vào một thao tác rồi bấm nút thật trên tay cầm. Map phím tạm dừng khi ở màn này.", 14.5f, Ui.MUTED).apply { setPadding(Ui.dp(context, 4f), 0, Ui.dp(context, 4f), 0) })
+        if (Cloud.free(this)) list.addView(Ui.card(this).apply {
+            val p = Ui.dp(context, 16f); setPadding(p, p, p, p)
+            addView(Ui.text(context, "Bản miễn phí", 16f, bold = true))
+            addView(Ui.text(context, "Đang chạy: chạm, cần trái, giữ chạy và bộ nút đầu tiên. Vuốt, tổ hợp (RB + A…), turbo, macro, các bộ nút khác vẫn sửa được nhưng chỉ chạy khi mở khóa.", 14f, Ui.MUTED), Ui.lp(top = Ui.dp(context, 4f)))
+            addView(Ui.button(context, "Mở khóa", primary = true) { startActivity(android.content.Intent(context, BuyActivity::class.java)) }, Ui.lp(top = Ui.dp(context, 12f)))
+        }, Ui.lp(top = Ui.dp(this, 16f)))
         list.addView(dpadCard(lays).apply { tag = "c:dpad" }, Ui.lp(top = Ui.dp(this, 16f)))
         val acts = ConfigStore.actions(cfg)
         val groups = LinkedHashMap<String, MutableList<JSONObject>>()

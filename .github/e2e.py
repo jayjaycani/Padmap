@@ -53,7 +53,7 @@ if ok:
     if look('Có gì mới'): tap('Đã hiểu', exact=True)
     check(wait('Đã kích hoạt', 15) is not None, 'về Trang chủ, đã kích hoạt'); tap('Trò chơi', exact=True); check(wait('Trò cũ của tôi', 10) is not None, 'trò của app cũ đã sang app mới'); shot('e5_games'); tap('Trang chủ', exact=True)
 print('== dùng thử', flush=True)
-check(wait('Dùng thử 3 ngày', 10) is not None, 'chưa chơi thì ghi có 3 ngày dùng thử'); tap('Bắt đầu', exact=True); shot('e6_hint')
+check(wait('Dùng thử 5 ngày', 10) is not None, 'chưa chơi thì ghi có 5 ngày dùng thử'); tap('Bắt đầu', exact=True); shot('e6_hint')
 if wait('Đã hiểu', 6): tap('Đã hiểu', exact=True)
 ok = wait('Dừng', 15, exact=True) is not None; shot('e6_run'); check(ok, 'bấm Bắt đầu là chạy (vé kiểm tra được trong bản rút gọn)')
 o = ql('tong-quan'); check(o['trials'] == 1, f"máy chủ ghi 1 máy dùng thử: {o['trials']}"); print(sh('tail -n 4 /data/local/tmp/padmap.log').strip()); tap('Dừng', exact=True)

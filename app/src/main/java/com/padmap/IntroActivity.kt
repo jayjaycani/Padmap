@@ -22,9 +22,9 @@ class IntroActivity : Activity() {
     private val pages = listOf(
         Page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Chơi game cảm\u00A0ứng bằng tay\u00A0cầm", "PadMap biến nút tay cầm thành thao tác chạm trên màn hình. Không cần root, không cần máy tính."),
         Page(Stage.Look.NIGHT, Mascot.Mood.SLEEP, "Đánh thức một lần", "Lần đầu cần bật Gỡ lỗi không dây và ghép mã 6 số, app chỉ từng bước. Những lần sau PadMap tự kích hoạt."),
-        Page(Stage.Look.DAWN, Mascot.Mood.READY, "Đặt nút cho khớp game", "Vào game, kéo từng chấm tới đúng nút trên màn hình rồi Lưu. Mỗi game làm một lần.", 1),
+        Page(Stage.Look.DAWN, Mascot.Mood.READY, "Có sẵn bộ nút eFootball", "eFootball và FC Mobile có sẵn bộ nút. Máy khác cỡ thì vào màn cài nút của game, chụp một ảnh là PadMap tự đặt.", 1),
         Page(Stage.Look.DAWN, Mascot.Mood.READY, "Một nút làm nhiều việc", "Giữ nút phụ rồi bấm nút chính để ra tổ hợp. Bấm D‑pad để đổi cả bộ nút ngay trong trận.", 2),
-        Page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Xong rồi, vào chơi thôi", "Bấm nút tròn trên thẻ game: PadMap tự bật map phím và mở game cho bạn."),
+        Page(Stage.Look.DAY, Mascot.Mood.HAPPY, "Xong rồi, vào chơi thôi", "Bấm Bắt đầu ở Trang chủ, hoặc nút tròn trên thẻ game: PadMap tự bật map phím và mở game cho bạn."),
     )
     private var i = 0
     private lateinit var scene: SceneView

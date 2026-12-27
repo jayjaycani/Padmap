@@ -16,9 +16,9 @@ test('chưa bật bán: ai cũng dùng đủ, vé ký đúng', async t => {
 test('dùng thử: gỡ cài lại, xóa sạch máy vẫn không được thử lại; máy lô chung số máy không bị oan', async t => {
   const s = await start(); t.after(s.stop); await s.ql('cai-dat', { ...BANK, selling: true })
   const a = await new s.Phone('A', '1.1.1.1').install()
-  let r = await a.api('ping', {}); eq(r.plan, 'new'); eq(r.ticket, null); eq(r.trial.days, 3)
-  r = await a.start(); eq(r.plan, 'trial'); ok(Math.abs(r.end - r.now - 3 * 86400) < 5); eq(readTicket(r.ticket).e, r.end)
-  await s.dev('lui?ngay=2')
+  let r = await a.api('ping', {}); eq(r.plan, 'new'); eq(r.ticket, null); eq(r.trial.days, 5)
+  r = await a.start(); eq(r.plan, 'trial'); ok(Math.abs(r.end - r.now - 5 * 86400) < 5); eq(readTicket(r.ticket).e, r.end)
+  await s.dev('lui?ngay=4')
   // gỡ app cài lại: cùng mã Android
   const b = await new s.Phone('A', '1.1.1.1', { aid: a.aid, sn: a.sn }).install(); eq(b.id, a.id)
   r = await b.api('ping', {}); eq(r.plan, 'trial'); ok(r.end - r.now < 86400 + 5)
@@ -174,7 +174,7 @@ test('vào trang quản lý: mã quản lý + mã qua mail, cookie, trang lạ, 
   r = await a('vao', { key: 'quan-ly-thu', code: m.subject.slice(0, 6) }); eq(r.ok, true); ok(/HttpOnly/.test(A.set) && /SameSite=Strict/.test(A.set) && /Path=\/api\/ql/.test(A.set)); eq((await a('tong-quan')).status, 200)
   ok(!JSON.stringify((await s.db.prepare('SELECT * FROM admin_sessions').all()).results).includes(A.v), 'kho dữ liệu không giữ chìa thật'); ok(await wait(() => s.box.mails.some(x => x.subject === '[PadMap] Có máy mới vào trang quản lý' && x.text.includes('Chrome, điện thoại Android'))))
   // trang web khác mượn trình duyệt gửi lệnh
-  eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'https://trang-xau.com' })).status, 403); eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'null' })).status, 403); eq((await a('cai-dat')).trial_days, 3)
+  eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'https://trang-xau.com' })).status, 403); eq((await a('cai-dat', { trial_days: 30 }, 'POST', { origin: 'null' })).status, 403); eq((await a('cai-dat')).trial_days, 5)
   // máy thứ hai, xem danh sách, đuổi ra
   eq((await vao(b, 'quan-ly-thu')).ok, true); r = await a('bao-mat'); eq(r.sessions.length, 2); eq(r.sessions.filter(x => x.me).length, 1); ok(r.log.some(x => x.what.startsWith('Đăng nhập'))); eq(r.two, true)
   await a('ra', { others: true }); eq((await b('tong-quan')).status, 401); eq((await a('tong-quan')).status, 200)

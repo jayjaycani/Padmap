@@ -20,7 +20,7 @@ object Gate {
     /** Câu ngắn cho chỗ không mở được hộp thoại (thông báo, menu nổi, ô cài đặt nhanh). */
     fun reason(c: Context): String { val s = Cloud.state(c); return when {
         s == null -> "Cần mạng để bắt đầu. Mở PadMap khi có mạng."
-        s.plan == "over" -> "Hết dùng thử. Mở PadMap để mở khóa."
+        s.plan == "over" -> "Đang dùng bản miễn phí. Mở PadMap để mở khóa."
         s.plan == "blocked" -> "Tài khoản đang bị khóa. Mở PadMap để nhắn hỗ trợ."
         s.plan == "full" && !s.seat -> "Tài khoản đang chơi ở ${other(s)}. Mở PadMap để chuyển về máy này."
         else -> "Mở PadMap để bắt đầu."
@@ -31,15 +31,16 @@ object Gate {
     /** null = được chơi, khác null = lý do. Cho những chỗ bật map mà không mở app. Gọi ngoài luồng giao diện. */
     fun quiet(c: Context): String? {
         if (!Cloud.on) return null
-        if (Cloud.allowed(c)) { if (Cloud.age(c) > 600) thread { try { Cloud.start(c); after(c) } catch (_: Throwable) {} }; return null }
-        return try { Cloud.start(c); if (Cloud.allowed(c)) null else reason(c) }
+        if (Cloud.allowed(c) || Cloud.free(c)) { if (Cloud.age(c) > 600) thread { try { Cloud.start(c); after(c) } catch (_: Throwable) {} }; return null }
+        return try { Cloud.start(c); if (Cloud.allowed(c) || Cloud.free(c)) null else reason(c) }
         catch (e: Cloud.Fail) { if (e.net && Cloud.never(c)) null else if (e.net) reason(c) else e.message }
         catch (_: Throwable) { reason(c) }
     }
 
     /** Bấm Bắt đầu / Chơi trong app. [wait] = đang hỏi máy chủ (hiện vòng quay). */
     fun pass(a: Activity, wait: (Boolean) -> Unit, take: Boolean = false, go: () -> Unit) {
-        if (!Cloud.on || Cloud.allowed(a) && !take) {
+        if (!Cloud.on || (Cloud.allowed(a) || Cloud.free(a)) && !take) {
+            if (Cloud.free(a)) freeNote(a)
             go()
             // Vẫn báo máy chủ để giữ chỗ và nhận tình trạng mới, nhưng không bắt người chơi đợi
             if (Cloud.on) thread { try { Cloud.start(a.applicationContext) } catch (e: Cloud.Fail) { if (e.code == "may_khac" || e.code == "het_luot") try { Cloud.ping(a.applicationContext) } catch (_: Throwable) {} } catch (_: Throwable) {}; after(a.applicationContext) }
@@ -55,6 +56,7 @@ object Gate {
                 val e = f
                 when {
                     e == null && Cloud.allowed(a) -> go()
+                    e == null && Cloud.free(a) -> { freeNote(a); go() }
                     e == null -> blocked(a)
                     e.net && Cloud.never(a) -> go() // chưa nối được máy chủ lần nào: phần chạy nền cho dùng tạm một ngày
                     e.net -> Dlg(a).setTitle("Cần mạng để kiểm tra bản quyền").setMessage("Đã lâu PadMap chưa nối được máy chủ. Bật Wi‑Fi hoặc 4G rồi thử lại.")
@@ -68,6 +70,15 @@ object Gate {
                     else -> Dlg(a).setTitle("Chưa chơi được").setMessage(e.message ?: "").setPositiveButton("Nhắn cho PadMap") { _, _ -> Chat.open(a) }.setNegativeButton("Đóng", null).show()
                 }
             }
+        }
+    }
+
+    /** Lần đầu chơi bản miễn phí sau khi hết thử: nói một lần những gì còn và mất. Không chặn lượt chơi. */
+    private fun freeNote(a: Activity) {
+        val s = Cloud.state(a) ?: return
+        once(a, "freeTold", s.end) {
+            Dlg(a).setTitle("Đang dùng bản miễn phí").setMessage("Hết ${s.trialDays} ngày dùng thử. Bạn vẫn chơi được bằng tay cầm: chạm, cần trái, giữ chạy, một bộ nút, Đá AI ${s.freeAi} trận mỗi tuần.\n\nVuốt nhiều hướng, tổ hợp nút, pen, phạt góc, turbo, macro cần mở khóa. Bộ phím của bạn vẫn còn nguyên.")
+                .setPositiveButton("Mở khóa") { _, _ -> a.startActivity(Intent(a, BuyActivity::class.java)) }.setNegativeButton("Chơi bản miễn phí", null).show()
         }
     }
 
@@ -96,10 +107,9 @@ object Gate {
             MapSwitch.off()
             tell(c, "PadMap đã dừng ở máy này", if (s.plan == "blocked") "Tài khoản đang bị khóa." else "Tài khoản vừa chuyển sang chơi ở ${other(s)}.", MainActivity::class.java, loud = true)
         }
-        // Quá giờ đá nốt mà vẫn chưa tắt (để chạy qua ngày để khỏi mua): dừng
-        if (s.plan == "over" && s.end > 0 && Cloud.now(c) - s.end > Ve.SLACK && Bridge.running) { MapSwitch.off(); tell(c, "Hết dùng thử", "Mở khóa để chơi tiếp. Bộ phím và cài đặt vẫn còn nguyên.", BuyActivity::class.java, loud = true) }
-        else if (s.plan == "over" && Bridge.running) once(c, "overTold", s.end) { tell(c, "Hết dùng thử", "Trận này cứ đá nốt. Mở khóa để chơi tiếp từ trận sau.", BuyActivity::class.java) }
-        if (s.plan == "trial" && s.end - Cloud.now(c) in 0..86_400 && Bridge.running) once(c, "lastDayTold", s.end) { tell(c, "Còn chưa đầy một ngày dùng thử", "Mở khóa bây giờ thì chơi liền mạch, không bị ngắt.", BuyActivity::class.java) }
+        // Hết thử: không dừng gì cả. Trận này đá nốt đủ tính năng, lần bật sau là bản miễn phí
+        if (s.plan == "over" && Bridge.running) once(c, "overTold", s.end) { tell(c, "Hết dùng thử", "Trận này cứ đá nốt. Từ lần bật sau là bản miễn phí: chạm, cần trái, giữ chạy. Mở khóa để giữ vuốt, tổ hợp, pen.", BuyActivity::class.java) }
+        if (s.plan == "trial" && s.end - Cloud.now(c) in 0..86_400 && Bridge.running) once(c, "lastDayTold", s.end) { tell(c, "Còn chưa đầy một ngày dùng thử", "Hết hạn thì về bản miễn phí (không vuốt, không tổ hợp). Mở khóa để giữ đủ tính năng.", BuyActivity::class.java) }
         if (s.unread > 0) Chat.notify(c, s)
     }
 

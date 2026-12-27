@@ -39,7 +39,9 @@ object Cloud {
         val reply: JSONObject? = j.optJSONObject("reply")
         val selling = j.optBoolean("selling")
         val canLogin = j.optBoolean("login")
-        val trialDays = j.optJSONObject("trial")?.optInt("days", 3) ?: 3
+        val trialDays = j.optJSONObject("trial")?.optInt("days", 5) ?: 5
+        /** Số trận Đá AI miễn phí mỗi tuần cho người chưa mua. */
+        val freeAi = j.optInt("free_ai", Free.AI_WEEK)
         val account: JSONObject? = j.optJSONObject("account")
         val email: String? = account?.optString("email")?.takeIf { it.isNotEmpty() }
         /** Dùng bằng mã, chưa thêm email: quyền dùng gắn với riêng máy này. */
@@ -80,6 +82,8 @@ object Cloud {
     /** Vé đang giữ còn hạn: chơi được ngay, khỏi đợi mạng. */
     fun allowed(c: Context): Boolean = !on || state(c)?.plan !in STOPPED && Ve.read(ticket(c))?.let { it.tag == tag(c) && now(c) < it.exp } == true
     private val STOPPED = setOf("over", "new", "blocked")
+    /** Hết dùng thử mà chưa mua: vẫn chơi được bản miễn phí (xem [Free]). */
+    fun free(c: Context): Boolean = on && state(c)?.plan == "over"
     /** Chưa một lần nói chuyện được với máy chủ (mạng chặn, mới cài mà mất mạng): phần chạy nền cho dùng tạm một ngày. */
     fun never(c: Context) = on && state(c) == null
 

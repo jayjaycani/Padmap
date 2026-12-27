@@ -19,7 +19,7 @@ object AutoStart {
         if (!Settings.canDrawOverlays(ctx)) { done(false, "Cần quyền hiển thị trên ứng dụng khác"); return }
         val pkg = if (manual) null else GameApps.pkgOf(ctx, ConfigStore.activeId(ctx))?.takeIf { GameApps.installed(ctx, it) }
         val limit = ConfigStore.load(ctx).optInt("autoLimit", 0)
-        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual)
+        val json = org.json.JSONObject().put("matches", limit).put("rules", arr).put("pkg", pkg ?: "").put("manual", manual).put("freeAi", Cloud.state(ctx)?.freeAi ?: Free.AI_WEEK)
             .put("dim", ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiDim", false))
             .put("net", ConfigStore.isEfootball(ctx) && ctx.getSharedPreferences("padmap", Context.MODE_PRIVATE).getBoolean("aiNet", true))
         if (manual) Toast.makeText(ctx, "Vào bản game muốn đá, rồi bấm nút AI → Tiếp tục", Toast.LENGTH_LONG).show()

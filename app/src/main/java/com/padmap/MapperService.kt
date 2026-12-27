@@ -57,7 +57,8 @@ class MapperService() : IMapperService.Stub() {
         when {
             cmd == "pad" -> padInfo()
             cmd == "sn" -> serial()
-            cmd.startsWith("start ") -> denied(org.json.JSONObject(cmd.substring(6))) ?: autoPlay.handle(cmd)
+            // Không có vé (hết dùng thử, chưa mua): Đá AI được vài trận mỗi tuần
+            cmd.startsWith("start ") -> org.json.JSONObject(cmd.substring(6)).let { j -> autoPlay.free = if (denied(j) == null) -1 else j.optInt("freeAi", Free.AI_WEEK).coerceIn(0, 50); autoPlay.handle(cmd) }
             cmd.startsWith("cai ") -> install(cmd.substring(4).trim())
             cmd.startsWith("doi ") -> renew(cmd.substring(4).trim())
             cmd == "cu" -> sh("run-as com.padmap cat shared_prefs/padmap.xml")
@@ -188,10 +189,11 @@ class MapperService() : IMapperService.Stub() {
 
     @Synchronized
     override fun start(configJson: String): String {
-        val no = try { denied(org.json.JSONObject(configJson)) } catch (e: Exception) { "Lỗi config: ${e.message}" }
-        if (no != null) { wanted = false; stopInternal(); return no }
-        wanted = true; lastCfg = configJson
-        val r = startInner(configJson)
+        val j = try { org.json.JSONObject(configJson) } catch (e: Exception) { wanted = false; stopInternal(); return "Lỗi config: ${e.message}" }
+        // Không có vé: chạy bản miễn phí (chạm, cần trái, giữ chạy, một bộ nút) thay vì từ chối
+        val cfg = if (denied(j) == null) configJson else Free.strip(j).toString()
+        wanted = true; lastCfg = cfg
+        val r = startInner(cfg)
         if (!running) watchReconnect()
         return r
     }

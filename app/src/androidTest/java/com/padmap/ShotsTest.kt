@@ -756,27 +756,32 @@ class ShotsTest {
         // Phần chạy nền tự chặn khi không có vé, dù app có bị sửa để bỏ qua cửa
         val s = Bridge.svc!!; val good = ConfigStore.prepared(ctx); fun with(f: (org.json.JSONObject) -> Unit) = org.json.JSONObject(good).also(f).toString()
         check(!s.start(good).startsWith("HET"), "vé thật: phần chạy nền nhận"); s.stop()
-        check(s.start(with { it.remove("ve") }).startsWith("HET"), "không vé: phần chạy nền từ chối"); check(s.start(with { it.put("ve", it.getString("ve").dropLast(4) + "AAAA") }).startsWith("HET"), "vé sửa chữ ký: từ chối")
-        check(s.start(with { it.put("may", "0123456789abcdef") }).startsWith("HET"), "vé của máy khác: từ chối"); check(s.auto("start " + org.json.JSONObject().put("rules", org.json.JSONArray())).startsWith("HET"), "Đá AI cũng cần vé"); check(s.status() == "stopped", "từ chối thì không chạy gì")
+        // Không có vé hợp lệ: phần chạy nền chạy bản miễn phí (tự lọc cấu hình), không từ chối
+        check(!s.start(with { it.remove("ve") }).startsWith("HET"), "không vé: chạy bản miễn phí"); s.stop(); check(!s.start(with { it.put("ve", it.getString("ve").dropLast(4) + "AAAA") }).startsWith("HET"), "vé sửa chữ ký: chỉ bản miễn phí"); s.stop()
+        check(!s.start(with { it.put("may", "0123456789abcdef") }).startsWith("HET"), "vé của máy khác: chỉ bản miễn phí"); s.stop(); check(s.status() == "stopped", "dừng được")
+        Free.strip(org.json.JSONObject(good)).let { f -> val acts = f.getJSONArray("actions"); val all = (0 until acts.length()).map { acts.getJSONObject(it) }
+            check(all.isNotEmpty() && all.all { it.optString("id") == "dash" || it.optString("dir", "tap") in setOf("tap", "look") }, "bản miễn phí chỉ còn chạm, giữ chạy, xoay camera")
+            check(all.all { a -> a.optJSONArray("combos")?.let { c -> (0 until c.length()).none { c.getString(it).contains('+') } } ?: true }, "bản miễn phí không còn tổ hợp nút")
+            check((f.optJSONArray("layouts")?.length() ?: 0) <= 1 && f.optDouble("flickThreshold") > 2 && !f.optBoolean("rDrag", true), "bản miễn phí: một bộ nút, không flick") }
         cmd("rm -f /data/local/tmp/.padmap_tam"); check(!s.start(with { it.remove("ve"); it.put("tam", true) }).startsWith("HET"), "chưa nối được máy chủ lần nào: cho dùng tạm"); s.stop()
         ins.uiAutomation.executeShellCommandRwe("sh")[1].use { o -> android.os.ParcelFileDescriptor.AutoCloseOutputStream(o).use { it.write("echo 1000000000 > /data/local/tmp/.padmap_tam\n".toByteArray()) } }; Thread.sleep(500)
-        check(s.start(with { it.remove("ve"); it.put("tam", true) }).startsWith("HET"), "quá một ngày vẫn chưa nối được thì thôi: ${cmd("cat /data/local/tmp/.padmap_tam").trim()}")
+        check(!s.start(with { it.remove("ve"); it.put("tam", true) }).startsWith("HET"), "quá một ngày vẫn chưa nối được: về bản miễn phí"); s.stop()
         // Bật bán
         ql("cai-dat", "selling" to true); Cloud.ping(ctx); check(Cloud.state(ctx)?.plan == "new" && !Cloud.allowed(ctx), "bật bán: máy này được dùng thử, vé miễn phí bị thu")
-        home("k02_new") { Thread.sleep(500); check(shown("Dùng thử 3 ngày"), "Trang chủ ghi có 3 ngày dùng thử") }
+        home("k02_new") { Thread.sleep(500); check(shown("Dùng thử 5 ngày"), "Trang chủ ghi có 5 ngày dùng thử") }
         home("k03_trial") { main(); check(until(9000) { Bridge.running }, "bấm Bắt đầu: tính dùng thử rồi chạy"); if (shown("Đã hiểu")) tap("Đã hiểu"); check(Cloud.state(ctx)?.plan == "trial" && Cloud.allowed(ctx), "đang dùng thử"); Thread.sleep(700); save("k03_trial_run"); main(); Thread.sleep(1200); check(shown("dùng thử"), "ô nhỏ ghi còn bao lâu") }
         theme(1); home("k04_trial_light"); home("k05_settings_light", 2); theme(0); home("k05_settings", 2) { check(shown("Mua PadMap") && shown("Đăng nhập"), "Cài đặt có nhóm Tài khoản") }
         shot("k06_offer_trial", BuyActivity::class.java)
         // Cài lại app vẫn là máy cũ
         Cloud.forget(ctx); val again = Cloud.ping(ctx); check(again.plan == "trial" && again.end - again.j.getLong("now") > 0, "gỡ ra cài lại: vẫn tính tiếp, không được thử lại từ đầu")
         // Hết hạn
-        home("k07_over_run") { main(); until(9000) { Bridge.running }; web("/dev/lui?ngay=3"); Thread.sleep(1500); Cloud.ping(ctx); Gate.after(ctx); check(Cloud.state(ctx)?.plan == "over" && Bridge.running && Bridge.svc?.status() != "stopped", "hết thử giữa trận: không cắt ngang"); check(Bridge.reload(ctx)?.startsWith("HET") == false, "giữa trận vẫn chỉnh nút được"); Thread.sleep(500)
-            web("/dev/lui?ngay=1"); Cloud.ping(ctx); Gate.after(ctx); Thread.sleep(700); check(!Bridge.running && Bridge.svc?.status() == "stopped", "hết thử đã lâu mà vẫn để chạy: dừng") }
+        home("k07_over_run") { main(); until(9000) { Bridge.running }; web("/dev/lui?ngay=5"); Thread.sleep(1500); Cloud.ping(ctx); Gate.after(ctx); check(Cloud.state(ctx)?.plan == "over" && Bridge.running && Bridge.svc?.status() != "stopped", "hết thử giữa trận: không cắt ngang"); check(Bridge.reload(ctx)?.startsWith("HET") == false, "giữa trận vẫn chỉnh nút được"); Thread.sleep(500)
+            web("/dev/lui?ngay=1"); Cloud.ping(ctx); Gate.after(ctx); Thread.sleep(700); check(Bridge.running, "hết thử đã lâu: vẫn chạy, lần bật sau là bản miễn phí"); main(); Thread.sleep(900) }
         check(ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any { it.id == 8 }, "có thông báo hết dùng thử")
-        home("k08_over") { Thread.sleep(400); check(shown("Mở khóa để chơi") && shown("Hết dùng thử"), "Trang chủ: hết dùng thử, nút thành mở khóa") }; theme(1); home("k08_over_light"); theme(0)
-        check(MapSwitch.on(ctx)?.contains("Hết dùng thử") == true && !Bridge.running, "ô bật nhanh cũng không bật được"); check(Gate.quiet(ctx) != null, "tự bật và Đá AI cũng bị chặn")
+        home("k08_over") { Thread.sleep(400); check(shown("Bản miễn phí") && shown("Bắt đầu"), "Trang chủ: hết dùng thử, vẫn bắt đầu được bản miễn phí") }; theme(1); home("k08_over_light"); theme(0)
+        check(Gate.quiet(ctx) == null, "hết thử: tự bật và Đá AI chạy bản miễn phí")
         // Mua
-        home("k09_pay") { main(); Thread.sleep(1500); save("k09_offer"); check(shown("Hết 3 ngày dùng thử") && shown("49.000đ"), "bấm mở khóa ra trang giá"); theme(1) }
+        shot("k09_offer", BuyActivity::class.java) { Thread.sleep(800); check(shown("Hết 5 ngày dùng thử") && shown("49.000đ"), "trang giá khi hết thử") }; theme(1)
         shot("k09_offer_light", BuyActivity::class.java); theme(0)
         shot("k14_paid", BuyActivity::class.java) {
             tap("Mở khóa 49.000đ", 1500); save("k10_login"); typeIn("acc:mail", "sai"); tapExact("Gửi mã", 600); check(shown("Email chưa đúng"), "email sai thì nhắc")
@@ -938,7 +943,7 @@ class ShotsTest {
     @Test fun k_wide() {
         put2("== k_wide"); fresh(selling = true); Bridge.svc = Fake(); Cloud.ping(ctx); Cloud.start(ctx); land(); if (!wide()) forceWide(); check(wide(), "máy nằm ngang")
         home("k60_trial") { check(full(byTag("c:mainbtn")), "đang dùng thử: nút chính hiện trọn") }
-        web("/dev/lui?ngay=4"); Cloud.ping(ctx); home("k61_over") { check(shown("Mở khóa để chơi") && full(byTag("c:mainbtn")), "hết dùng thử: nút mở khóa hiện trọn") }; theme(1); home("k61_over_light")
+        web("/dev/lui?ngay=6"); Cloud.ping(ctx); home("k61_over") { check(shown("Bản miễn phí") && full(byTag("c:mainbtn")), "hết dùng thử: bản miễn phí, nút chính hiện trọn") }; theme(1); home("k61_over_light")
         shot("k62_offer_light", BuyActivity::class.java); theme(0)
         shot("k68_paid", BuyActivity::class.java) {
             save("k62_offer"); check(full(text("49.000đ")) && full(byTag("buy:go")), "trang giá: thấy giá và nút mua")

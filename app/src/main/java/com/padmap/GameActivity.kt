@@ -156,7 +156,7 @@ class GameActivity : Activity() {
             value = if (QuickPlace.steps(cfg, null).isNotEmpty() && !QuickPlace.done(this)) "Chưa đặt" else null, chevron = true) { startQuick() }.apply { tag = "c:capture" })
         card.addView(Ui.row(this, R.drawable.ic_keys, "Gán nút", "Phím, tổ hợp phím, layout D‑pad") { openBindings() })
         card.addView(Ui.row(this, R.drawable.ic_card, "Bảng phím", "Nút nào làm gì, gửi ảnh cho bạn bè") { startActivity(Intent(this, KeyChartActivity::class.java)) })
-        card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, flick, phạt góc" else "Cần, cò, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
+        card.addView(Ui.row(this, R.drawable.ic_tune, "Độ nhạy", if (efb) "Cần trái, vuốt, gạt cần phải, phạt góc" else "Cần, cò, độ dài và tốc độ vuốt") { startActivity(Intent(this, SensitivityActivity::class.java)) })
         card.addView(Ui.row(this, R.drawable.ic_text, "Hiển thị khi chơi", "Tên nút trên game, tên layout, rung") { displaySheet() })
         card.addView(Ui.switchRow(this, R.drawable.ic_bolt, "Tự bật khi mở game", if (pkg == null) "Chọn game trước để dùng" else "Vào game là chạy, thoát thì tắt", AutoMap.isOn(this, id), divider = !efb) { on ->
             val g = ConfigStore.activeGame(this)
@@ -327,7 +327,7 @@ class GameActivity : Activity() {
 
     private fun showAi() {
         val last = getSharedPreferences("padmap", MODE_PRIVATE).getString("aiLast", null)
-        val idle = if (last != null) "Lần trước: $last" else if (efb) "Để máy tự đá hết sự kiện" else "Tự chạm khi thấy đúng hình đã khoanh"
+        val idle = if (last != null) "Lần trước: $last" else if (efb && Cloud.free(this)) "Bản miễn phí: ${Cloud.state(this)?.freeAi ?: Free.AI_WEEK} trận mỗi tuần" else if (efb) "Để máy tự đá hết sự kiện" else "Tự chạm khi thấy đúng hình đã khoanh"
         ai.show(if (efb) "Đá AI" else "Tự bấm theo hình", if (aiOn || aiStatus.isNotEmpty()) aiStatus.ifEmpty { idle } else idle, aiOn)
     }
 
@@ -354,7 +354,7 @@ class GameActivity : Activity() {
         } }
         val cfg = ConfigStore.load(this)
         val n = ConfigStore.actions(cfg).length(); val l = ConfigStore.layoutList(cfg).size
-        sub.text = if (n == 0) "Chưa có nút nào" else "$n thao tác" + if (l > 1) " · $l layout" else ""
+        sub.text = if (n == 0) "Chưa đặt nút" else if (l > 1) "$l bộ nút, đổi bằng D‑pad" else "Đã có bộ nút"
     }
 
     /** Màn Bố trí nút cần đọc tay cầm trực tiếp: tạm dừng map phím, quay lại thì chạy tiếp. */

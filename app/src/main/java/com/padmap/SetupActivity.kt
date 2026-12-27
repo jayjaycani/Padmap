@@ -65,7 +65,7 @@ class SetupActivity : Activity() {
         }
         body.addView(status, Ui.lp(top = Ui.dp(this, 14f)))
 
-        steps += Step(1, "Bật Tùy chọn nhà phát triển", "Vào Thông tin phần mềm, chạm 7 lần vào \"Số hiệu bản tạo\" (Build number).",
+        steps += Step(1, "Bật Tùy chọn nhà phát triển", buildHint(),
             "Mở Thông tin điện thoại", "c:s1") { open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number") }
         steps += Step(2, "Bật Gỡ lỗi không dây", "Trong Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" (Wireless debugging) rồi chọn Cho phép.",
             "Tới Gỡ lỗi không dây", "c:s2") { openWireless() }
@@ -87,7 +87,7 @@ class SetupActivity : Activity() {
 
         val coach = listOf(
             Coach.Step(null, "Kích hoạt PadMap", "Để PadMap chạm thay bạn, Android cần cấp quyền qua \"Gỡ lỗi không dây\". Không cần máy tính, không cần root. Bước nào xong sẽ có dấu tích xanh."),
-            Coach.Step("c:s1", "Bước 1", "Mở Thông tin điện thoại, vào Thông tin phần mềm, chạm 7 lần vào \"Số hiệu bản tạo\" cho tới khi báo đã bật chế độ nhà phát triển."),
+            Coach.Step("c:s1", "Bước 1", buildHint() + " Chạm tới khi máy báo đã bật chế độ nhà phát triển (có máy hỏi mật khẩu màn khóa)."),
             Coach.Step("c:s2", "Bước 2", "Vào Tùy chọn nhà phát triển, bật \"Gỡ lỗi không dây\" rồi Cho phép. Máy phải đang bật Wi‑Fi."),
             Coach.Step("c:s3", "Bước 3", "Bấm \"Bắt đầu ghép nối\", trong Gỡ lỗi không dây chọn \"Ghép nối thiết bị bằng mã\", kéo thanh thông báo xuống, bấm \"Nhập mã\" ở thông báo PadMap rồi gõ 6 số đang hiện. Chỉ làm lần đầu."),
             Coach.Step("c:s4", "Bước 4", "Bấm \"Kích hoạt ngay\". Từ lần sau PadMap tự kích hoạt."),
@@ -113,6 +113,16 @@ class SetupActivity : Activity() {
     }
 
     /** Mở trang Cài đặt; [highlight] = khóa của mục cần cuộn tới và nháy sáng. */
+    /** Chỗ "chạm 7 lần" mỗi hãng một khác: chỉ đúng đường của máy đang cầm. */
+    private fun buildHint(): String = when (android.os.Build.MANUFACTURER.lowercase()) {
+        "samsung" -> "Bấm nút dưới, vào \"Thông tin phần mềm\", chạm 7 lần vào \"Số hiệu bản tạo\"."
+        "xiaomi", "redmi", "poco" -> "Bấm nút dưới (Giới thiệu điện thoại), chạm 7 lần vào \"Phiên bản HyperOS\" hoặc \"Phiên bản MIUI\"."
+        "oppo", "realme", "oneplus" -> "Bấm nút dưới (Giới thiệu thiết bị), vào \"Phiên bản\", chạm 7 lần vào \"Số phiên bản\"."
+        "vivo", "iqoo" -> "Bấm nút dưới (Về điện thoại), vào \"Phiên bản phần mềm\" nếu có, chạm 7 lần vào \"Phiên bản phần mềm\"."
+        "huawei", "honor" -> "Bấm nút dưới (Về điện thoại), chạm 7 lần vào \"Số bản tạo\"."
+        else -> "Bấm nút dưới (Giới thiệu về điện thoại), chạm 7 lần vào \"Số bản dựng\" (Build number). Không thấy thì tìm trong mục \"Phiên bản\" hoặc \"Thông tin phần mềm\"."
+    }
+
     private fun open(action: String, highlight: String? = null) {
         val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (highlight != null) {

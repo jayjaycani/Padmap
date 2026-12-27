@@ -188,7 +188,7 @@ export async function state(env, s, d, { withPrice = true } = {}) {
   const thr = await threadOf(env, d)
   const unread = thr ? (await one(env, 'SELECT COUNT(*) n FROM messages WHERE thread_id=? AND mine=0 AND read=0', thr.id)).n : 0
   const reply = unread ? await one(env, 'SELECT id,text,at FROM messages WHERE thread_id=? AND mine=0 AND read=0 ORDER BY id DESC LIMIT 1', thr.id) : null
-  const o = { now: t, plan, end, seat, ticket, unread, login: canLogin(s, env), selling: s.selling, trial: { days: s.trial_days, end: tr?.end || 0 }, min_build: s.min_build }
+  const o = { now: t, plan, end, seat, ticket, unread, login: canLogin(s, env), selling: s.selling, trial: { days: s.trial_days, end: tr?.end || 0 }, free_ai: s.free_ai, min_build: s.min_build }
   if (reply) o.reply = { id: reply.id, text: reply.text.slice(0, 400), at: reply.at }
   if (s.google_client_id) o.google = s.google_client_id
   if (s.notice_id && s.notice_title) o.notice = { id: s.notice_id, title: s.notice_title, text: s.notice_text }
