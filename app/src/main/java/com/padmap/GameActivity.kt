@@ -81,7 +81,7 @@ class GameActivity : Activity() {
         val gp = getSharedPreferences("padmap", MODE_PRIVATE)
         val adv = setup().apply { visibility = if (gp.getBoolean("gameAdv", false)) View.VISIBLE else View.GONE }
         val fold = Ui.card(this)
-        fun foldRow(): View = Ui.row(this, R.drawable.ic_tune, "Thiết lập nâng cao", "Gán nút, bảng phím, độ nhạy, tự bật khi mở game",
+        fun foldRow(): View = Ui.row(this, R.drawable.ic_tune, "Thiết lập nâng cao", "Gán nút, bảng phím, độ nhạy và vài tùy chọn khác",
             value = if (adv.visibility == View.VISIBLE) "Thu gọn" else "Mở", divider = false) {
             val open = adv.visibility != View.VISIBLE; adv.visibility = if (open) View.VISIBLE else View.GONE
             gp.edit().putBoolean("gameAdv", open).apply(); fold.removeViewAt(1); fold.addView(foldRow())
