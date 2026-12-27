@@ -57,7 +57,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
   · Màn Gán nút có thẻ "Bản miễn phí" + nút Mở khóa. Thẻ Đá AI ghi "Bản miễn phí: 2 trận mỗi tuần". Trang chủ ô nhỏ ghi "Bản miễn phí · Mở khóa". Nút chính không còn thành "Mở khóa để chơi".
   · Người mới: màn giới thiệu 3 đổi thành "Có sẵn bộ nút eFootball" (chụp một ảnh là tự đặt), màn 5 nói rõ nút Bắt đầu; bước 1 kích hoạt ghi đúng chỗ chạm 7 lần theo hãng (Samsung, Xiaomi/Redmi/POCO, OPPO/realme/OnePlus, vivo/iQOO, Huawei/Honor, còn lại); trang trò chơi bỏ chữ "49 thao tác · 3 layout" (giờ "3 bộ nút, đổi bằng D‑pad"), bỏ chữ "flick".
   · Sửa bài thử theo cách mới (k_buy, k_wide, e2e, server test). Máy chủ: `npm test` 13/13 đạt.
-  · CHƯA làm (để đợt sau): gập trang trò chơi vào "Nâng cao", game màn dọc, D‑pad 8 hướng làm nút, tiếng Anh, chép tài liệu Project vào `docs/` (đợi kho riêng tư vì tài liệu có chiến lược bán hàng).
+  · Trang trò chơi: dưới nút Chơi / Đặt nút và thẻ Đá AI chỉ còn "Tự đặt nút từ ảnh game" + dòng "Thiết lập nâng cao" (bấm để mở / thu gọn, nhớ lần sau). Gán nút, Bảng phím, Độ nhạy, Hiển thị khi chơi, Tự bật khi mở game nằm trong đó.
+  · CHƯA làm (để đợt sau): game màn dọc, D‑pad 8 hướng làm nút, tiếng Anh, chép tài liệu Project vào `docs/` (đợi kho riêng tư vì tài liệu có chiến lược bán hàng).
   · Cần người dùng thử: (1) eFootball vẫn đá như cũ khi đang dùng thử / đã mua; (2) khi máy chủ lên: hết thử (trang quản lý › máy › rút ngày) rồi bấm Bắt đầu: còn chạm, cần trái, Dash; RB+A, vuốt, pen không chạy; (3) Đá AI bản miễn phí dừng sau 2 trận.
 - **Mã cho shop (26/12)** (người dùng: tặng bằng mail khó, muốn đưa mã cho shop quảng bá, mỗi shop 5 lượt; sau này lên CH Play nhập mã vẫn miễn phí). Có ở PadMap Test, chỉ hiện khi máy chủ chạy và đã bật bán. Bản chính thức CHƯA có.
   · Nhập mã không cần đăng nhập: mã gắn với máy (tài khoản tạm `may:<máy>`), thêm email sau thì dồn quyền, tin nhắn sang. Mua bằng tiền vẫn cần email.

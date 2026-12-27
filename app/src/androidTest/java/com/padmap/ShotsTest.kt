@@ -45,7 +45,7 @@ class ShotsTest {
     @Before fun seed() {
         prefs.edit().clear()
             .putBoolean("introSeen", true).putBoolean("coachOff", true).putBoolean("termsOk", true).putBoolean("askedOverlay", true)
-            .putLong("updAt", System.currentTimeMillis()).putInt("theme", 0).putInt("newsSeen", 99).commit()
+            .putLong("updAt", System.currentTimeMillis()).putInt("theme", 0).putInt("newsSeen", 99).putBoolean("gameAdv", true).commit()
         File(ctx.filesDir, "icon_efootball.png").delete()
         ctx.filesDir.listFiles()?.filter { it.name.startsWith("icon_") }?.forEach { it.delete() }
         art("efootball", 0xFF1B0B6B.toInt(), 0xFFFF2BD6.toInt(), 0xFF17E3F0.toInt())
