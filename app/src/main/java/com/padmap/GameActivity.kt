@@ -85,7 +85,7 @@ class GameActivity : Activity() {
             value = if (adv.visibility == View.VISIBLE) "Thu gọn" else "Mở", divider = false) {
             val open = adv.visibility != View.VISIBLE; adv.visibility = if (open) View.VISIBLE else View.GONE
             gp.edit().putBoolean("gameAdv", open).apply(); fold.removeViewAt(1); fold.addView(foldRow())
-        }
+        }.apply { tag = "c:adv" }
         fold.addView(captureRow()); fold.addView(foldRow())
         body.addView(fold, inset(14f))
         body.addView(adv, inset(10f))
