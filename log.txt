@@ -1,0 +1,4 @@
+12-27 08:48:24.249  1942  1970 V BackupManagerService: restoreAtInstall pkg=vn.padmap.app token=1 restoreSet=0
+12-27 08:48:24.265  1942  3045 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:vn.padmap.app flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-27 08:48:24.322  1942  1970 V BackupManagerService: restoreAtInstall pkg=vn.padmap.app.test token=2 restoreSet=0
+12-27 08:48:24.337  1942  1954 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:vn.padmap.app.test flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
