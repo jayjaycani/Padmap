@@ -31,6 +31,8 @@ Bản vẽ giao diện: https://claude.ai/artifact/6hE2MR8J4YjTVGS4Y72w1C
 - (23/12) Khi làm một tính năng: tự nghĩ các tình huống hiển nhiên (rời game, thoát app, xoay màn, mất tay cầm, bấm nhầm, cách tắt / hủy…) và xử lý luôn trong cùng bản, đừng để người dùng phải thử ra.
 
 ## Chờ sửa
+- (30/12, người dùng báo) **Đá AI kẹt ở màn Home, chưa tự bấm vào Match.** Ảnh: `docs/anh/efb-home-2026-12-30.jpg` (S25 Ultra 2576x1189). Ô Match là ô xanh ngọc đầu tiên hàng dưới, tâm ô khoảng (0.179, 0.82), chữ "Match" ở (0.179, 0.94). Hàng đó còn My Team, Contracts, Missions, Daily Game, Community. Thanh trên có tab Home / Shop / Academy / Extras, banner sự kiện đổi liên tục. Hướng sửa: đọc chữ "Match" đứng riêng (đúng cả từ, không phải "To Match"), chỉ ở 1/4 dưới màn, bên trái; chạm vào tâm ô (lên trên chữ khoảng 0.12H). Không dựa mẫu hình của ô vì màu, icon có thể đổi.
+- (30/12, người dùng báo) **Màn Events: thẻ "Event - VS AI" đổi ảnh nền mỗi tuần** nên so mẫu hình dễ trượt. Ảnh: `docs/anh/efb-events-2026-12-30.jpg`. Hai thẻ cạnh nhau: "Event - VS AI" (chữ ở khoảng (0.34, 0.60), thẻ trái) và "Event - PvP" (chữ (0.58, 0.60), thẻ phải, KHÔNG được bấm). Hướng sửa: chỉ dùng chữ "Event - VS AI" (OCR, chấp nhận "VS Al" do chữ I / l), chạm vào chữ hoặc giữa thẻ chứa chữ; bỏ hẳn mẫu hình ảnh nền. Nếu đọc nhầm ra "PvP" thì không bấm. Thêm bài thử trên 2 ảnh này.
 - (27/12, người dùng đã duyệt "làm hết") Game màn dọc: màn chỉnh nút và động cơ chạy được khi game xoay dọc.
 - (27/12) D‑pad 8 hướng làm nút (chéo = hai hướng cùng lúc), chỉ khi D‑pad không dùng để đổi bộ nút.
 - (27/12) Tiếng Anh cho toàn app và bảng phím (cần trước khi bán ra nước ngoài), sau đó Bồ Đào Nha, Indonesia.
